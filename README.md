@@ -4,7 +4,7 @@
 
 Repeat & Crop is a small, professional Mac tool for printing cards, stickers, labels and anything else you cut from a sheet. Drop in your artwork, and it lays out as many copies as fit, adds bleed and crop marks, and writes a PDF at the exact sheet size, ready to print and cut on a guillotine.
 
-> **Status:** early development. The layout engine, crop marks, presets and the `repeatcrop` command line (layout and marks as JSON) work; PDF output and the app UI are next.
+> **Status:** early development. The `repeatcrop` command line works end to end: layout, bleed, crop marks, presets and print-ready PDF output. The app UI is next.
 
 ## Planned features
 

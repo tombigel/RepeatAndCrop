@@ -27,11 +27,12 @@ BUILD_ONLY=1 ./build.sh          # build into build/
 - `Sources/Core/`: `Resolver` (§6), `LayoutEngine` (§7, incl. `manual`), `MarksEngine` (§8). All 7 fixtures pass, marks included. Cross-checked against the web core on 10 extra variants: identical output.
 - `Sources/IO/`: `Inspector` (§5 inspect: JPEG/PNG via ImageIO headers, PDF page size via Core Graphics; sniffs bytes, enforces §13 limits), `ArtworkLoader` (project-relative paths that can't escape the folder, embedded base64).
 - `Sources/Presets/`: built-ins (tested against `spec/presets/builtin.json`), user store at `~/Library/Application Support/RepeatAndCrop/presets.json` (`REPEATCROP_PRESETS` overrides it, used by the tests).
-- `Sources/CLI.swift`: full §10 grammar except PDF output (`-o` says it isn't built yet). `./Tests/run.sh` also runs every fixture through the CLI binary with generated PNG/PDF artwork, plus option, save-project and presets checks (232 checks).
+- `Sources/Render/PDFRenderer.swift`: §9 with Core Graphics only. JPEG via `CGImage(jpegDataProviderSource:)` is embedded byte for byte (tested), PNG via the PNG provider (lossless), PDF pages drawn as vectors (CropBox, /Rotate), EXIF orientation applied, contain fills white, marks with butt caps and outline.
+- `Sources/CLI.swift`: the full §10 grammar, `-o` writes the PDF. `./Tests/run.sh` runs every fixture through the CLI binary with generated PNG/PDF artwork, plus option, save-project, presets and PDF checks (238 checks).
 - SVG artwork isn't supported yet (gets `load_failed`).
 
 ## Next
 
-1. PDF rendering (§9) with Core Graphics: vector PDF pages, JPEG passthrough, PNG lossless; wire to `-o`.
-2. SVG artwork (§9: vector where possible, else ≥ 600 dpi).
+1. SVG artwork (§9: vector where possible, else ≥ 600 dpi).
+2. A `render` fixture in the spec (PDF structure), then a check against it here.
 3. Then the app UI. UX is still to be designed; the HTML prototype (private web repo, `prototype/StepRepeat.html`) shows the current behaviour.

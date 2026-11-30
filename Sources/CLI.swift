@@ -327,10 +327,12 @@ enum LayoutCommand {
 
         // Inspect every artwork (§5).
         var infos: [ArtworkInfo] = []
+        var sources: [String: Data] = [:]
         for art in project.artwork {
             if let data = ArtworkLoader.data(for: art, projectFolder: projectFolder, explicit: explicit),
                let info = Inspector.inspect(data: data, id: art.id, page: art.source.page ?? 1) {
                 infos.append(info)
+                sources[art.id] = data
             }
         }
 
@@ -358,7 +360,17 @@ enum LayoutCommand {
         let problems = project.validationErrors()
         guard problems.isEmpty else { throw CLI.Failure(problems.joined(separator: "; ")) }
 
-        let layout = LayoutEngine.layout(project, infos: infos)
+        var layout = LayoutEngine.layout(project, infos: infos)
+        let marks = MarksEngine.marks(project, layout: layout)
+        var pdf: Data?
+        if !o.layoutJSON && !o.marksJSON {
+            let result = PDFRenderer.render(project, layout: layout, marks: marks, sources: sources)
+            for id in result.failed where !layout.warnings.contains(.init(code: .loadFailed, artwork: id)) {
+                layout.warnings.append(.init(code: .loadFailed, artwork: id))
+            }
+            guard !result.pdf.isEmpty else { throw CLI.Failure("could not create the PDF") }
+            pdf = result.pdf
+        }
         for w in layout.warnings {
             CLI.warn("warning: \(w.code.rawValue)" + (w.artwork.map { " (\($0))" } ?? ""))
         }
@@ -370,9 +382,11 @@ enum LayoutCommand {
         if o.layoutJSON {
             FileHandle.standardOutput.write(CLI.json(layout) + Data("\n".utf8))
         } else if o.marksJSON {
-            FileHandle.standardOutput.write(CLI.json(MarksEngine.marks(project, layout: layout)) + Data("\n".utf8))
-        } else if o.output != nil {
-            throw CLI.Failure("PDF output is not built yet; use --layout-json or --marks-json for now")
+            FileHandle.standardOutput.write(CLI.json(marks) + Data("\n".utf8))
+        } else if let output = o.output, let pdf {
+            do { try pdf.write(to: URL(fileURLWithPath: output), options: .atomic) } catch {
+                throw CLI.Failure("can't write \(output): \(error.localizedDescription)")
+            }
         }
         return 0
     }

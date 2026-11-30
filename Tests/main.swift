@@ -217,6 +217,39 @@ if FileManager.default.isExecutableFile(atPath: cliPath) {
         check(r.err.contains("load_failed"), "CLI: a path with .. is refused (load_failed)")
     }
 
+    // PDF output (§9).
+    let jpeg = scratch.appendingPathComponent("photo.jpg")
+    if let ctx = CGContext(data: nil, width: 1004, height: 650, bitsPerComponent: 8, bytesPerRow: 0,
+                           space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
+       let image = ctx.makeImage(),
+       let dest = CGImageDestinationCreateWithURL(jpeg as CFURL, "public.jpeg" as CFString, 1, nil) {
+        CGImageDestinationAddImage(dest, image, nil)
+        CGImageDestinationFinalize(dest)
+    }
+    let vector = scratch.appendingPathComponent("vector.pdf")
+    writePDF(vector, 85, 55)
+    let sheetPDF = scratch.appendingPathComponent("sheet.pdf")
+    let r5 = cli([jpeg.path, card.path, vector.path, "--copies", "7", "--marks", "outer,inner", "--mark-outline", "-o", sheetPDF.path])
+    if r5.code == 0, let bytes = try? Data(contentsOf: sheetPDF), let doc = CGPDFDocument(sheetPDF as CFURL),
+       let layoutData = cli([jpeg.path, card.path, vector.path, "--copies", "7", "--layout-json"]).out as Data?,
+       let layout = try? JSONDecoder().decode(Layout.self, from: layoutData) {
+        check(doc.numberOfPages == layout.sheets.count && layout.sheets.count > 1, "PDF: one page per sheet")
+        let box = doc.page(at: 1)?.getBoxRect(.mediaBox) ?? .zero
+        check(abs(box.width - 210 * 72 / 25.4) < 0.01 && abs(box.height - 297 * 72 / 25.4) < 0.01, "PDF: MediaBox is the sheet size")
+        if let original = try? Data(contentsOf: jpeg) {
+            check(bytes.range(of: original) != nil, "PDF: JPEG bytes embedded unchanged")
+        }
+        check(bytes.range(of: Data("/JavaScript".utf8)) == nil && bytes.range(of: Data("/Launch".utf8)) == nil
+              && bytes.range(of: Data("/EmbeddedFile".utf8)) == nil, "PDF: no JavaScript, launch actions or embedded files")
+    } else {
+        check(false, "PDF: render failed (\(r5.code)): \(r5.err)")
+    }
+    let missing = scratch.appendingPathComponent("missing.pdf")
+    let r6 = cli([scratch.appendingPathComponent("nope.png").path, "-o", missing.path])
+    check(r6.code == 0 && r6.err.contains("load_failed") && FileManager.default.fileExists(atPath: missing.path), "PDF: unreadable artwork warns and still writes")
+    check(cli([scratch.appendingPathComponent("nope.png").path, "--strict", "-o", scratch.appendingPathComponent("strict.pdf").path]).code == 1
+          && !FileManager.default.fileExists(atPath: scratch.appendingPathComponent("strict.pdf").path), "PDF: --strict with warnings writes nothing")
+
     // Presets.
     check(cli(["presets", "add", "sheet", "My stock", "230x330"]).code == 0, "presets add sheet")
     check(cli(["presets", "add", "artwork", "Sticker", "60x60", "--bleed", "2", "--bleed-around"]).code == 0, "presets add artwork")
