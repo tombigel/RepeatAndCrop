@@ -23,13 +23,13 @@ BUILD_ONLY=1 ./build.sh          # build into build/
 
 ## Status (30 Nov 2026)
 
-- Skeleton only, never compiled yet (written on a machine without swiftc): app shell window, CLI with `--validate`, `--version`, `--help`; `Project` and `Layout` models with validation; tests decode the fixtures; build/release scripts; macOS CI.
-- First job: run `./Tests/run.sh` and `BUILD_ONLY=1 ./build.sh`, fix any compile errors, check CI is green.
+- Compiles on Swift 6.4; CI (macos-latest) green.
+- `Sources/Core/`: `Resolver` (§6), `LayoutEngine` (§7, incl. `manual`), `MarksEngine` (§8). All 7 fixtures pass, marks included (`./Tests/run.sh`). Cross-checked against the web core on 10 extra variants (fitN/fitNMax, around, fill round robin, overrides, edge/inner marks, landscape, manual): identical output.
+- CLI still has only `--validate`, `--version`, `--help`.
 
 ## Next
 
-1. `Sources/Core/`: resolve sizes (spec §6), layout (§7), marks (§8). Make all fixtures pass, including `expected-marks.json`.
-2. CLI grammar (§10): options, `--layout-json`, `--marks-json`, `--save-project`, `--strict`, presets commands; `rnc` alias.
-3. PDF rendering (§9) with Core Graphics: vector PDF pages, JPEG passthrough.
-4. Artwork loading with the §13 limits.
-5. Then the app UI. UX is still to be designed; the HTML prototype (private web repo, `prototype/StepRepeat.html`) shows the current behaviour.
+1. CLI grammar (§10): options, `--layout-json`, `--marks-json`, `--save-project`, `--strict`, presets commands; `rnc` alias.
+2. PDF rendering (§9) with Core Graphics: vector PDF pages, JPEG passthrough.
+3. Artwork loading with the §13 limits.
+4. Then the app UI. UX is still to be designed; the HTML prototype (private web repo, `prototype/StepRepeat.html`) shows the current behaviour.

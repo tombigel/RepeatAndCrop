@@ -1,6 +1,6 @@
 // Tests (no Xcode needed): run ./Tests/run.sh
-// Today: every conformance fixture's project and expected layout decode and validate.
-// Next: run each fixture through the layout engine and compare (spec/SPEC.md §12).
+// Every conformance fixture's project decodes and validates, and its layout and
+// marks match the expected output (spec/SPEC.md §12).
 
 import Foundation
 
@@ -13,6 +13,41 @@ func check(_ condition: Bool, _ message: String) {
     } else {
         failures += 1
         print("✗ \(message)")
+    }
+}
+
+let tolerance = 0.01
+func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) <= tolerance + 1e-9 }
+
+func compareLayout(_ name: String, _ actual: Layout, _ expected: Layout) {
+    check(actual.sheets.count == expected.sheets.count, "\(name): \(actual.sheets.count) sheets, expected \(expected.sheets.count)")
+    for (s, sheet) in expected.sheets.enumerated() where s < actual.sheets.count {
+        let items = actual.sheets[s].items
+        check(items.count == sheet.items.count, "\(name): sheet \(s) has \(items.count) items, expected \(sheet.items.count)")
+        for (i, e) in sheet.items.enumerated() where i < items.count {
+            let a = items[i]
+            let ok = a.artwork == e.artwork && a.rotation == e.rotation
+                && near(a.x, e.x) && near(a.y, e.y) && near(a.w, e.w) && near(a.h, e.h) && near(a.bleed, e.bleed)
+            check(ok, "\(name): sheet \(s) item \(i) is \(a), expected \(e)")
+        }
+    }
+    let key = { (w: Layout.Warning) in "\(w.code.rawValue):\(w.artwork ?? "")" }
+    check(actual.warnings.map(key).sorted() == expected.warnings.map(key).sorted(), "\(name): warnings \(actual.warnings), expected \(expected.warnings)")
+}
+
+func compareMarks(_ name: String, _ actual: MarksOutput, _ expected: MarksOutput) {
+    check(actual.sheets.count == expected.sheets.count, "\(name): marks for \(actual.sheets.count) sheets, expected \(expected.sheets.count)")
+    for (s, segments) in expected.sheets.enumerated() where s < actual.sheets.count {
+        var remaining = actual.sheets[s]
+        check(remaining.count == segments.count, "\(name): sheet \(s) has \(remaining.count) mark segments, expected \(segments.count)")
+        for e in segments where e.count == 4 {
+            let index = remaining.firstIndex { a in
+                a.count == 4 && ((near(a[0], e[0]) && near(a[1], e[1]) && near(a[2], e[2]) && near(a[3], e[3]))
+                    || (near(a[0], e[2]) && near(a[1], e[3]) && near(a[2], e[0]) && near(a[3], e[1])))
+            }
+            check(index != nil, "\(name): sheet \(s) is missing mark segment \(e)")
+            if let index { remaining.remove(at: index) }
+        }
     }
 }
 
@@ -33,11 +68,19 @@ for name in names {
         check(false, "\(name): project.json: \(error.localizedDescription)")
     }
     do {
-        let data = try Data(contentsOf: dir.appendingPathComponent("expected-layout.json"))
-        let layout = try JSONDecoder().decode(Layout.self, from: data)
-        check(!layout.sheets.isEmpty, "\(name): expected layout has no sheets")
+        let project = try Project.load(from: dir.appendingPathComponent("project.json"))
+        let infos = try JSONDecoder().decode([ArtworkInfo].self, from: Data(contentsOf: dir.appendingPathComponent("artwork.json")))
+        let expected = try JSONDecoder().decode(Layout.self, from: Data(contentsOf: dir.appendingPathComponent("expected-layout.json")))
+        let actual = LayoutEngine.layout(project, infos: infos)
+        compareLayout(name, actual, expected)
+
+        let marksURL = dir.appendingPathComponent("expected-marks.json")
+        if FileManager.default.fileExists(atPath: marksURL.path) {
+            let expectedMarks = try JSONDecoder().decode(MarksOutput.self, from: Data(contentsOf: marksURL))
+            compareMarks(name, MarksEngine.marks(project, layout: actual), expectedMarks)
+        }
     } catch {
-        check(false, "\(name): expected-layout.json: \(error)")
+        check(false, "\(name): \(error)")
     }
 }
 
