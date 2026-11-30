@@ -2,7 +2,9 @@
 // Every conformance fixture's project decodes and validates, and its layout and
 // marks match the expected output (spec/SPEC.md §12).
 
+import CoreGraphics
 import Foundation
+import ImageIO
 
 var failures = 0
 var passed = 0
@@ -93,6 +95,150 @@ if let first = names.first,
     project.apiVersion = "1.0"
     project.marks.color = "red"
     check(project.validationErrors().contains { $0.contains("color") }, "a bad mark color is refused")
+}
+
+// MARK: - Built-in presets match spec/presets/builtin.json
+
+if let data = try? Data(contentsOf: root.appendingPathComponent("spec/presets/builtin.json")),
+   let file = try? JSONDecoder().decode(PresetsFile.self, from: data) {
+    check(file.sheets == BuiltinPresets.sheets, "built-in sheet presets differ from spec/presets/builtin.json")
+    check(file.artwork == BuiltinPresets.artwork, "built-in artwork presets differ from spec/presets/builtin.json")
+} else {
+    check(false, "spec/presets/builtin.json is missing or unreadable")
+}
+
+// MARK: - CLI, run as a separate process
+
+let cliPath = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : ""
+let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("repeatcrop-tests-\(ProcessInfo.processInfo.processIdentifier)")
+try? FileManager.default.removeItem(at: scratch)
+try? FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+defer { try? FileManager.default.removeItem(at: scratch) }
+
+@discardableResult
+func cli(_ args: [String], env: [String: String] = [:]) -> (code: Int32, out: Data, err: String) {
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: cliPath)
+    p.arguments = args
+    var environment = ProcessInfo.processInfo.environment
+    environment["REPEATCROP_PRESETS"] = scratch.appendingPathComponent("presets.json").path
+    for (k, v) in env { environment[k] = v }
+    p.environment = environment
+    let out = Pipe(), err = Pipe()
+    p.standardOutput = out
+    p.standardError = err
+    do { try p.run() } catch { return (127, Data(), "\(error)") }
+    let o = out.fileHandleForReading.readDataToEndOfFile()
+    let e = err.fileHandleForReading.readDataToEndOfFile()
+    p.waitUntilExit()
+    return (p.terminationStatus, o, String(decoding: e, as: UTF8.self))
+}
+
+/// A PNG of the given pixel size.
+func writePNG(_ url: URL, _ w: Int, _ h: Int) {
+    guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
+          let image = ctx.makeImage(),
+          let dest = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) else { return }
+    CGImageDestinationAddImage(dest, image, nil)
+    CGImageDestinationFinalize(dest)
+}
+
+/// A one-page PDF of the given size in mm.
+func writePDF(_ url: URL, _ wmm: Double, _ hmm: Double) {
+    var box = CGRect(x: 0, y: 0, width: wmm * 72 / 25.4, height: hmm * 72 / 25.4)
+    guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else { return }
+    ctx.beginPDFPage(nil); ctx.endPDFPage(); ctx.closePDF()
+}
+
+if FileManager.default.isExecutableFile(atPath: cliPath) {
+    for name in names {
+        let src = fixtures.appendingPathComponent(name)
+        let dir = scratch.appendingPathComponent(name)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        guard let project = try? Project.load(from: src.appendingPathComponent("project.json")),
+              let infos = try? JSONDecoder().decode([ArtworkInfo].self, from: Data(contentsOf: src.appendingPathComponent("artwork.json"))),
+              let expected = try? JSONDecoder().decode(Layout.self, from: Data(contentsOf: src.appendingPathComponent("expected-layout.json"))) else {
+            check(false, "\(name): can't read the fixture for the CLI test"); continue
+        }
+        try? FileManager.default.copyItem(at: src.appendingPathComponent("project.json"), to: dir.appendingPathComponent("project.json"))
+        for art in project.artwork {
+            guard let info = infos.first(where: { $0.id == art.id }), let path = art.source.path else { continue }
+            let url = dir.appendingPathComponent(path)
+            if info.kind == .raster { writePNG(url, Int(info.pixelWidth ?? 1), Int(info.pixelHeight ?? 1)) }
+            else { writePDF(url, info.pageWidth ?? 10, info.pageHeight ?? 10) }
+        }
+        let projectPath = dir.appendingPathComponent("project.json").path
+        let r = cli(["--project", projectPath, "--layout-json"])
+        if r.code == 0, let layout = try? JSONDecoder().decode(Layout.self, from: r.out) {
+            compareLayout("CLI \(name)", layout, expected)
+        } else {
+            check(false, "CLI \(name): --layout-json exited \(r.code): \(r.err)")
+        }
+        let marksURL = src.appendingPathComponent("expected-marks.json")
+        if let data = try? Data(contentsOf: marksURL), let expectedMarks = try? JSONDecoder().decode(MarksOutput.self, from: data) {
+            let m = cli(["--project", projectPath, "--marks-json"])
+            if let got = try? JSONDecoder().decode(MarksOutput.self, from: m.out) { compareMarks("CLI \(name)", got, expectedMarks) }
+            else { check(false, "CLI \(name): --marks-json exited \(m.code): \(m.err)") }
+        }
+        if !expected.warnings.isEmpty {
+            check(cli(["--project", projectPath, "--layout-json", "--strict"]).code == 1, "CLI \(name): --strict with warnings exits 1")
+        }
+    }
+
+    // Artwork files, options, units and save-project.
+    let card = scratch.appendingPathComponent("card.png")
+    writePNG(card, 1004, 650)
+    let r1 = cli([card.path, "--size", "3.5x2in", "--no-rotate", "--copies", "2", "--layout-json"])
+    if let l = try? JSONDecoder().decode(Layout.self, from: r1.out), let item = l.sheets.first?.items.first {
+        check(l.sheets[0].items.count == 2 && abs(item.w - 88.9) < 0.01 && abs(item.h - 50.8) < 0.01, "CLI: --size in inches and --copies N")
+    } else { check(false, "CLI: artwork-file run failed: \(r1.err)") }
+    let saved = scratch.appendingPathComponent("job.repeatcrop.json")
+    let r2 = cli([card.path, "--sheet", "a4", "--landscape", "--mark-color", "#f00", "--save-project", saved.path, "--marks-json"])
+    if let p = try? Project.load(from: saved) {
+        check(r2.code == 0 && p.artwork.first?.source.path == "card.png" && p.marks.color == "#FF0000"
+              && p.sheet.orientation == .landscape && p.sheet.size.preset == "A4", "CLI: --save-project writes the effective project")
+    } else { check(false, "CLI: --save-project wrote nothing: \(r2.err)") }
+    check(cli([card.path, "--save-project", "/tmp/elsewhere/x.json", "--layout-json"]).code == 2, "CLI: --save-project outside the artwork folder is refused")
+    let r3 = cli([card.path, "--per-sheet", "4", "--layout-json"])
+    check(r3.code == 0 && ((try? JSONDecoder().decode(Layout.self, from: r3.out))?.sheets.first?.items.count ?? 0) == 4, "CLI: --per-sheet takes the artwork's shape")
+    check(cli([card.path, "--size", "85x55", "--per-sheet", "4", "--layout-json"]).code == 2, "CLI: --size with --per-sheet is an error")
+    check(cli([card.path]).code == 2, "CLI: no output is an error")
+    check(cli([card.path, "--bogus", "--layout-json"]).code == 2, "CLI: an unknown option is an error")
+    check(cli([card.path, "--layout-json", "--marks-json"]).code == 2, "CLI: both JSON outputs is an error")
+
+    // A project path that escapes its folder is not read.
+    let escaping = scratch.appendingPathComponent("escape")
+    try? FileManager.default.createDirectory(at: escaping, withIntermediateDirectories: true)
+    if var p = try? Project.load(from: saved) {
+        p.artwork[0].source.path = "../card.png"
+        try? JSONEncoder().encode(p).write(to: escaping.appendingPathComponent("p.json"))
+        let r = cli(["--project", escaping.appendingPathComponent("p.json").path, "--layout-json"])
+        check(r.err.contains("load_failed"), "CLI: a path with .. is refused (load_failed)")
+    }
+
+    // Presets.
+    check(cli(["presets", "add", "sheet", "My stock", "230x330"]).code == 0, "presets add sheet")
+    check(cli(["presets", "add", "artwork", "Sticker", "60x60", "--bleed", "2", "--bleed-around"]).code == 0, "presets add artwork")
+    check(cli(["presets", "hide", "sheet", "A5"]).code == 0, "presets hide")
+    let list = String(decoding: cli(["presets", "list", "sheets"]).out, as: UTF8.self)
+    check(list.contains("My stock\t230x330") && !list.contains("A5\t") && list.contains("A4\t210x297"), "presets list: user added, hidden left out")
+    let artList = String(decoding: cli(["presets", "list", "artwork"]).out, as: UTF8.self)
+    check(artList.contains("Sticker\t60x60\tbleed 2\taround"), "presets list artwork shows bleed")
+    let r4 = cli([card.path, "--sheet", "my STOCK", "--size", "sticker", "--layout-json"])
+    if let l = try? JSONDecoder().decode(Layout.self, from: r4.out), let item = l.sheets.first?.items.first {
+        check(abs(item.w - 60) < 0.01 && abs(item.bleed - 2) < 0.01, "presets resolve case-insensitively, with the preset's bleed")
+    } else { check(false, "CLI with presets failed: \(r4.err)") }
+    check(cli(["presets", "delete", "sheet", "A4"]).code == 2, "deleting a built-in is an error")
+    let exported = scratch.appendingPathComponent("presets-export.json")
+    check(cli(["presets", "export", exported.path]).code == 0, "presets export")
+    check(cli(["presets", "delete", "sheet", "My stock"]).code == 0, "presets delete")
+    check(cli(["presets", "show", "sheet", "A5"]).code == 0, "presets show")
+    check(cli(["presets", "import", exported.path]).code == 0, "presets import")
+    let after = String(decoding: cli(["presets", "list", "sheets"]).out, as: UTF8.self)
+    check(after.contains("My stock") && !after.contains("A5\t"), "presets import merges presets and hidden names")
+} else {
+    check(false, "CLI binary not found at '\(cliPath)'; run ./Tests/run.sh")
 }
 
 print(failures == 0 ? "✓ \(passed) checks passed" : "✗ \(failures) failed, \(passed) passed")

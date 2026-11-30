@@ -2,4 +2,7 @@
 
 ## Unreleased
 
+- Layout engine, crop marks and size resolving (spec §6–8), passing every spec fixture.
+- `repeatcrop` command line: every layout option, `--layout-json`, `--marks-json`, `--save-project`, `--strict`, and `presets` commands.
+- Artwork inspection for JPEG, PNG and PDF, with size limits and safe project paths.
 - Project skeleton: app shell, `repeatcrop` CLI with `--validate`, `--version` and `--help`, project and layout models from API v1, tests against the spec fixtures, build and release scripts.

@@ -4,6 +4,8 @@
 set -euo pipefail
 cd "${0:A:h}/.."
 mkdir -p build
-sources=(${(f)"$(print -l Sources/**/*.swift | grep -v -e '^Sources/main.swift$')"})
+all=(${(f)"$(print -l Sources/**/*.swift)"})
+sources=(${all:#Sources/main.swift})
+swiftc -O -o build/repeatcrop "${all[@]}"
 swiftc -O -o build/repeatandcrop-tests Tests/main.swift "${sources[@]}"
-build/repeatandcrop-tests "$PWD"
+build/repeatandcrop-tests "$PWD" "$PWD/build/repeatcrop"

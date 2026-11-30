@@ -24,12 +24,14 @@ BUILD_ONLY=1 ./build.sh          # build into build/
 ## Status (30 Nov 2026)
 
 - Compiles on Swift 6.4; CI (macos-latest) green.
-- `Sources/Core/`: `Resolver` (§6), `LayoutEngine` (§7, incl. `manual`), `MarksEngine` (§8). All 7 fixtures pass, marks included (`./Tests/run.sh`). Cross-checked against the web core on 10 extra variants (fitN/fitNMax, around, fill round robin, overrides, edge/inner marks, landscape, manual): identical output.
-- CLI still has only `--validate`, `--version`, `--help`.
+- `Sources/Core/`: `Resolver` (§6), `LayoutEngine` (§7, incl. `manual`), `MarksEngine` (§8). All 7 fixtures pass, marks included. Cross-checked against the web core on 10 extra variants: identical output.
+- `Sources/IO/`: `Inspector` (§5 inspect: JPEG/PNG via ImageIO headers, PDF page size via Core Graphics; sniffs bytes, enforces §13 limits), `ArtworkLoader` (project-relative paths that can't escape the folder, embedded base64).
+- `Sources/Presets/`: built-ins (tested against `spec/presets/builtin.json`), user store at `~/Library/Application Support/RepeatAndCrop/presets.json` (`REPEATCROP_PRESETS` overrides it, used by the tests).
+- `Sources/CLI.swift`: full §10 grammar except PDF output (`-o` says it isn't built yet). `./Tests/run.sh` also runs every fixture through the CLI binary with generated PNG/PDF artwork, plus option, save-project and presets checks (232 checks).
+- SVG artwork isn't supported yet (gets `load_failed`).
 
 ## Next
 
-1. CLI grammar (§10): options, `--layout-json`, `--marks-json`, `--save-project`, `--strict`, presets commands; `rnc` alias.
-2. PDF rendering (§9) with Core Graphics: vector PDF pages, JPEG passthrough.
-3. Artwork loading with the §13 limits.
-4. Then the app UI. UX is still to be designed; the HTML prototype (private web repo, `prototype/StepRepeat.html`) shows the current behaviour.
+1. PDF rendering (§9) with Core Graphics: vector PDF pages, JPEG passthrough, PNG lossless; wire to `-o`.
+2. SVG artwork (§9: vector where possible, else ≥ 600 dpi).
+3. Then the app UI. UX is still to be designed; the HTML prototype (private web repo, `prototype/StepRepeat.html`) shows the current behaviour.
