@@ -1,0 +1,38 @@
+# Repeat & Crop
+
+**Fill a sheet with your artwork, add bleed and crop marks, export a print-ready PDF. Three clicks.**
+
+Repeat & Crop is a small, professional Mac tool for printing cards, stickers, labels and anything else you cut from a sheet. Drop in your artwork, and it lays out as many copies as fit, adds bleed and crop marks, and writes a PDF at the exact sheet size, ready to print and cut on a guillotine.
+
+> **Status:** early development. The app shell, the `repeatcrop` CLI and the project format are in place; the layout engine and PDF output are next.
+
+## Planned features
+
+- **Space-maximized layout:** fills the sheet, turning artwork 90° when more fit. Set a size, or say "8 per sheet" and it finds the largest size.
+- **Several designs on one sheet,** in one shared grid or each at its own size.
+- **Bleed done right:** inside the size or added around it.
+- **Crop marks:** outside the artwork, crosses on the artwork corners, or both. Your colour and weight.
+- **Print-ready PDF** at true sheet size, with your images and PDF artwork placed without resampling.
+- **Your own presets** for sheets and artwork sizes.
+- **Command line** for everything: `repeatcrop card.pdf --per-sheet 8 --bleed 3 --marks inner -o sheet.pdf`.
+- Free, open source, and makes no network connections.
+
+## Install
+
+Coming with the first release:
+
+```bash
+brew tap tombigel/tap
+brew trust tombigel/tap
+brew install --cask repeat-and-crop
+```
+
+This installs the app and the `repeatcrop` command line (also `rnc`). Requires macOS 13 or later.
+
+## How it's built
+
+The behaviour is defined in a separate, public spec: [tombigel/repeat-and-crop-spec](https://github.com/tombigel/repeat-and-crop-spec). This repository is the Swift implementation (app and CLI in one binary); it shares no code with other implementations, and both are checked against the spec's conformance fixtures. See [DEVELOPMENT.md](DEVELOPMENT.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE). Security: see [SECURITY.md](SECURITY.md).

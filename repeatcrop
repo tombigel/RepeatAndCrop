@@ -1,0 +1,3 @@
+#!/bin/zsh
+# Shortcut for the installed app's CLI: ./repeatcrop --help
+exec "$HOME/Applications/RepeatAndCrop.app/Contents/MacOS/RepeatAndCrop" "$@"

@@ -1,0 +1,228 @@
+// The project document (spec/SPEC.md §4, spec/schemas/project.schema.json).
+// All lengths are millimetres; mark weight is points.
+
+import Foundation
+
+struct Project: Codable, Equatable {
+    static let supportedAPIMajor = 1
+    /// Largest project file we read (embedded artwork included), spec §13.
+    static let maxFileBytes = 200 * 1024 * 1024
+
+    var apiVersion: String
+    var sheet: Sheet
+    var spacing: Spacing
+    var grid: Grid
+    var copies: Copies
+    var marks: Marks
+    var artwork: [Artwork]
+    var manual: Manual?
+
+    struct Sheet: Codable, Equatable {
+        var size: Size
+        var orientation: Orientation
+        var margin: Double
+    }
+
+    struct Size: Codable, Equatable {
+        var w: Double
+        var h: Double
+        /// Label only (spec §11): which preset filled in the numbers.
+        var preset: String?
+    }
+
+    enum Orientation: String, Codable { case portrait, landscape }
+
+    struct Spacing: Codable, Equatable {
+        var gapX: Double
+        var gapY: Double
+        var center: Bool
+    }
+
+    enum Sizing: String, Codable { case fixed, fitN, fitNMax }
+    enum BleedModel: String, Codable { case inside, around }
+
+    struct Grid: Codable, Equatable {
+        var sizing: Sizing
+        var w: Double
+        var h: Double
+        var preset: String?
+        var perSheet: Int
+        var bleed: Double
+        var bleedModel: BleedModel
+        var rotate: Bool
+    }
+
+    struct Override: Codable, Equatable {
+        var sizing: Sizing
+        var w: Double
+        var h: Double
+        var preset: String?
+        var perSheet: Int
+        var bleed: Double
+        var bleedModel: BleedModel
+        var rotate: Bool
+        var qty: Int
+    }
+
+    enum CopiesMode: String, Codable { case auto, fill, exact }
+
+    struct Copies: Codable, Equatable {
+        var mode: CopiesMode
+        var n: Int
+    }
+
+    enum MarkStyle: String, Codable { case item, edge }
+
+    struct Marks: Codable, Equatable {
+        struct Outer: Codable, Equatable {
+            var enabled: Bool
+            var style: MarkStyle
+            var offset: Double
+            var length: Double
+        }
+        struct Inner: Codable, Equatable {
+            var enabled: Bool
+            var size: Double
+        }
+        var outer: Outer
+        var inner: Inner
+        var weight: Double
+        var color: String
+        var outline: Bool
+    }
+
+    enum Fit: String, Codable { case cover, contain }
+
+    struct Source: Codable, Equatable {
+        var path: String?
+        var page: Int?
+        var data: String?
+        var type: String?
+    }
+
+    struct Artwork: Codable, Equatable {
+        var id: String
+        var name: String
+        var source: Source
+        var fit: Fit
+        var override: Override?
+    }
+
+    struct Manual: Codable, Equatable {
+        var sheets: Int
+        var items: [ManualItem]
+    }
+
+    struct ManualItem: Codable, Equatable {
+        var artwork: String
+        var sheet: Int
+        var x: Double
+        var y: Double
+        var rotation: Int
+    }
+}
+
+// MARK: - Loading and validation
+
+struct ProjectError: LocalizedError, Equatable {
+    let message: String
+    var errorDescription: String? { message }
+}
+
+extension Project {
+    static func load(from url: URL) throws -> Project {
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        if let size = attributes[.size] as? NSNumber, size.intValue > maxFileBytes {
+            throw ProjectError(message: "file is larger than \(maxFileBytes / 1024 / 1024) MB")
+        }
+        return try decode(Data(contentsOf: url))
+    }
+
+    static func decode(_ data: Data) throws -> Project {
+        let project: Project
+        do {
+            project = try JSONDecoder().decode(Project.self, from: data)
+        } catch let error as DecodingError {
+            throw ProjectError(message: "not a valid project file (\(describe(error)))")
+        }
+        let problems = project.validationErrors()
+        if !problems.isEmpty {
+            throw ProjectError(message: problems.joined(separator: "; "))
+        }
+        return project
+    }
+
+    /// Checks the rules the JSON structure alone can't express (spec §4, §5 `validate`).
+    func validationErrors() -> [String] {
+        var errors: [String] = []
+
+        let major = apiVersion.split(separator: ".").first.flatMap { Int($0) }
+        if major != Project.supportedAPIMajor {
+            errors.append("apiVersion \(apiVersion) is not supported (this app reads \(Project.supportedAPIMajor).x)")
+        }
+
+        func size(_ value: Double, _ name: String) {
+            if !(value > 0 && value <= 5000) { errors.append("\(name) must be between 0 and 5000 mm") }
+        }
+        func length(_ value: Double, _ name: String) {
+            if !(value >= 0 && value.isFinite) { errors.append("\(name) must be 0 or more") }
+        }
+
+        size(sheet.size.w, "sheet width")
+        size(sheet.size.h, "sheet height")
+        length(sheet.margin, "margin")
+        length(spacing.gapX, "gapX")
+        length(spacing.gapY, "gapY")
+        size(grid.w, "grid width")
+        size(grid.h, "grid height")
+        length(grid.bleed, "grid bleed")
+        if grid.perSheet < 1 { errors.append("grid perSheet must be at least 1") }
+        if copies.n < 0 { errors.append("copies n must be 0 or more") }
+        if !(marks.weight > 0 && marks.weight <= 10) { errors.append("mark weight must be between 0 and 10 pt") }
+        if marks.color.range(of: "^#[0-9A-Fa-f]{6}$", options: .regularExpression) == nil {
+            errors.append("mark color must look like #RRGGBB")
+        }
+
+        var ids = Set<String>()
+        for art in artwork {
+            if art.id.range(of: "^[A-Za-z0-9_-]{1,64}$", options: .regularExpression) == nil {
+                errors.append("artwork id '\(art.id)' is not allowed")
+            }
+            if !ids.insert(art.id).inserted { errors.append("artwork id '\(art.id)' is used twice") }
+            let hasPath = art.source.path != nil
+            let hasData = art.source.data != nil && art.source.type != nil
+            if hasPath == hasData { errors.append("artwork '\(art.id)' needs either source.path or source.data + type") }
+            if let o = art.override {
+                size(o.w, "artwork '\(art.id)' width")
+                size(o.h, "artwork '\(art.id)' height")
+                length(o.bleed, "artwork '\(art.id)' bleed")
+                if o.perSheet < 1 { errors.append("artwork '\(art.id)' perSheet must be at least 1") }
+                if o.qty < 0 { errors.append("artwork '\(art.id)' qty must be 0 or more") }
+            }
+        }
+
+        if let manual = manual {
+            if manual.sheets < 1 { errors.append("manual sheets must be at least 1") }
+            for item in manual.items {
+                if !ids.contains(item.artwork) { errors.append("manual item refers to unknown artwork '\(item.artwork)'") }
+                if item.rotation != 0 && item.rotation != 90 { errors.append("manual rotation must be 0 or 90") }
+                if item.sheet < 0 || item.sheet >= manual.sheets { errors.append("manual item sheet \(item.sheet) is out of range") }
+            }
+        }
+        return errors
+    }
+
+    private static func describe(_ error: DecodingError) -> String {
+        func path(_ context: DecodingError.Context) -> String {
+            let keys = context.codingPath.map { $0.intValue.map(String.init) ?? $0.stringValue }
+            return keys.isEmpty ? "root" : keys.joined(separator: ".")
+        }
+        switch error {
+        case .keyNotFound(let key, let context): return "missing '\(key.stringValue)' at \(path(context))"
+        case .typeMismatch(_, let context): return "wrong type at \(path(context))"
+        case .valueNotFound(_, let context): return "missing value at \(path(context))"
+        case .dataCorrupted(let context): return "unreadable value at \(path(context))"
+        @unknown default: return "unreadable"
+        }
+    }
+}

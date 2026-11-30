@@ -1,0 +1,25 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build-and-test:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+      - name: Tests (decode and validate the spec fixtures)
+        run: ./Tests/run.sh
+      - name: Build (unsigned, ad hoc)
+        env:
+          BUILD_ONLY: "1"
+        run: ./build.sh
+      - name: CLI smoke test
+        run: |
+          build/RepeatAndCrop.app/Contents/MacOS/RepeatAndCrop --version
+          build/RepeatAndCrop.app/Contents/MacOS/RepeatAndCrop --validate spec/fixtures/001-fill-rotated/project.json
