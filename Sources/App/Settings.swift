@@ -214,7 +214,7 @@ private struct SizesPane: View {
             }
             .padding(20)
         }
-        .onAppear { presets = (try? PresetsStore.load()) ?? Presets(user: PresetsFile()) }
+        .onAppear { presets = PresetsStore.loadSeeded() }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             guard case .success(let url) = result else { return }
             let scoped = url.startAccessingSecurityScopedResource()

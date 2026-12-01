@@ -18,18 +18,19 @@ struct SheetMenu: View {
         let mine = list.filter { $0.custom && !$0.favourite }
         UnitsReader { units in
             VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Text("Orientation")
-                    Spacer()
+                HStack(spacing: 8) {
+                    Text("Orientation").lineLimit(1).fixedSize()
+                    Spacer(minLength: 8)
                     Picker("Orientation", selection: $project.sheet.orientation) {
                         Text("Portrait").tag(Project.Orientation.portrait)
                         Text("Landscape").tag(Project.Orientation.landscape)
                     }
                     .pickerStyle(.segmented)
+                    .controlSize(.small)
                     .labelsHidden()
                     .fixedSize()
                 }
-                .padding(.horizontal, 10).padding(.vertical, 6)
+                .padding(.horizontal, 8).padding(.vertical, 4)
                 MenuSeparator()
                 if !favourites.isEmpty {
                     MenuHeader("Favourites")
@@ -41,57 +42,74 @@ struct SheetMenu: View {
                     ForEach(mine, id: \.preset.name) { row($0.preset, favourite: false, units: units) }
                     MenuSeparator()
                 }
-                MenuRow(action: { showAll.toggle() }) {
+                MenuRow(action: { showAll.toggle() }, open: showAll) {
+                    MenuCheck(on: false)
                     Text("All sizes")
                     Spacer()
-                    Image(systemName: "chevron.right").font(.caption)
+                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).menuDim()
                 }
                 .popover(isPresented: $showAll, arrowEdge: .trailing) {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(list, id: \.preset.name) { row($0.preset, favourite: $0.favourite, units: units) }
                     }
                     .padding(5)
-                    .frame(width: 260)
+                    .frame(width: 250)
                     .popoverSurface()
                 }
                 .accessibilityHint("Shows every sheet size")
                 MenuSeparator()
-                MenuRow(action: { customOpen.toggle() }) {
-                    Text("Custom size…")
+                MenuRow(action: { customOpen.toggle() }, open: customOpen) {
+                    MenuCheck(on: project.sheet.size.preset == nil)
+                    Text("Add custom size…")
                     Spacer()
                     if project.sheet.size.preset == nil {
-                        Text(units.format(project.sheet.size.w, project.sheet.size.h)).foregroundStyle(.secondary)
+                        Text(dims(project.sheet.size.w, project.sheet.size.h, units)).menuDim()
                     }
                 }
                 if customOpen {
                     CustomSheetSize(project: $project, presets: $presets)
-                        .padding(.horizontal, 10).padding(.bottom, 8)
+                        .padding(.horizontal, 10).padding(.vertical, 6)
                 }
                 MenuRow(action: {
                     settingsTab = SettingsView.Tab.sizes.rawValue
                     openSettings()
-                }) { Text("Edit sizes…") }
+                }) {
+                    MenuCheck(on: false)
+                    Text("Edit sizes…")
+                }
             }
+            .font(.system(size: 13))
             .padding(5)
+            .frame(width: 270)
         }
-        .onAppear { presets = (try? PresetsStore.load()) ?? Presets(user: PresetsFile()) }
+        .onAppear { presets = PresetsStore.loadSeeded() }
+    }
+
+    /// "210 × 297": the unit is the one chosen in Settings, so the menu leaves it out
+    /// (VoiceOver reads it).
+    private func dims(_ w: Double, _ h: Double, _ units: Units) -> String {
+        "\(units.format(w, withUnit: false)) × \(units.format(h, withUnit: false))"
     }
 
     private func row(_ p: SheetPreset, favourite: Bool, units: Units) -> some View {
         let current = isCurrent(p)
         return MenuRow(action: { project.sheet.size = .init(w: p.w, h: p.h, preset: p.name) }, selected: current) {
-            Image(systemName: "checkmark").font(.caption.weight(.semibold)).opacity(current ? 1 : 0).frame(width: 12)
-            Text(p.name)
-            Spacer()
-            Text(units.format(p.w, p.h)).font(.callout).foregroundStyle(.secondary)
+            MenuCheck(on: current)
+            Text(p.name).lineLimit(1)
+            Spacer(minLength: 8)
+            Text(dims(p.w, p.h, units)).font(.system(size: 12)).monospacedDigit().lineLimit(1).menuDim()
             Button {
                 try? presets.setFavourite(.sheet, p.name, !favourite)
                 try? PresetsStore.save(presets)
             } label: {
                 Image(systemName: favourite ? "star.fill" : "star")
-                    .foregroundStyle(favourite ? Color.orange : Color.secondary)
+                    .font(.system(size: 11))
+                    .foregroundStyle(favourite ? AnyShapeStyle(Color.orange) : AnyShapeStyle(.secondary))
+                    .frame(width: 16, height: 16)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
+            .focusEffectDisabled()
             .help(favourite ? "Remove from favourites" : "Add to favourites")
             .accessibilityLabel(favourite ? "Remove \(p.name) from favourites" : "Add \(p.name) to favourites")
         }
@@ -145,23 +163,62 @@ private struct CustomSheetSize: View {
 
 // MARK: - Menu-style rows
 
+/// A row like a macOS menu item: accent fill and white text on hover or keyboard focus
+/// (no focus ring, which a popover's rounded corners would cut).
 struct MenuRow<Content: View>: View {
     var action: () -> Void
     var selected = false
+    /// Its submenu or section is open.
+    var open = false
     @ViewBuilder var content: () -> Content
     @State private var hovering = false
+    @FocusState private var focused: Bool
 
     var body: some View {
+        let lit = hovering || focused || open
         Button(action: action) {
-            HStack(spacing: 8) { content() }
-                .padding(.horizontal, 8).padding(.vertical, 5)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(hovering ? Color.accentColor.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 5))
+            HStack(spacing: 6) { content() }
+                .padding(.horizontal, 6)
+                .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
+                .padding(.vertical, 1)
+                .foregroundStyle(lit ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .environment(\.menuRowLit, lit)
+                .background(lit ? Color.accentColor : .clear, in: RoundedRectangle(cornerRadius: 5))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .focused($focused)
         .onHover { hovering = $0 }
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct MenuRowLitKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var menuRowLit: Bool {
+        get { self[MenuRowLitKey.self] }
+        set { self[MenuRowLitKey.self] = newValue }
+    }
+}
+
+/// Secondary text in a menu row; white when the row is lit.
+private struct MenuDim: ViewModifier {
+    @Environment(\.menuRowLit) private var lit
+    func body(content: Content) -> some View {
+        content.foregroundStyle(lit ? AnyShapeStyle(Color.white.opacity(0.85)) : AnyShapeStyle(.secondary))
+    }
+}
+extension View {
+    func menuDim() -> some View { modifier(MenuDim()) }
+}
+
+/// The checkmark column, kept even when empty so names line up.
+struct MenuCheck: View {
+    let on: Bool
+    var body: some View {
+        Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold))
+            .opacity(on ? 1 : 0).frame(width: 12).accessibilityHidden(true)
     }
 }
 
@@ -169,14 +226,14 @@ struct MenuHeader: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            .padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 2)
+        Text(text).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+            .padding(.horizontal, 8).padding(.top, 4).padding(.bottom, 2)
             .accessibilityAddTraits(.isHeader)
     }
 }
 
 struct MenuSeparator: View {
-    var body: some View { Divider().padding(.vertical, 4).padding(.horizontal, 6) }
+    var body: some View { Divider().padding(.vertical, 5).padding(.horizontal, 6) }
 }
 
 /// An artwork thumbnail for lists (decorative: the name next to it is read instead).
@@ -194,5 +251,24 @@ struct ArtworkThumb: View {
         .frame(width: height * 1.6, height: height)
         .clipShape(RoundedRectangle(cornerRadius: 3))
         .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Default favourites
+
+extension PresetsStore {
+    /// The user's sizes; on first use (no favourites ever set) a few common sheet sizes
+    /// for the region are starred and saved, so the menu doesn't open empty. Removing
+    /// them all later leaves an empty list, not the defaults again.
+    static func loadSeeded() -> Presets {
+        var presets = (try? load()) ?? Presets(user: PresetsFile())
+        guard presets.user.favourites == nil else { return presets }
+        let names = Locale.current.measurementSystem == .us
+            ? ["US Letter", "US Legal", "Tabloid 11×17″"]
+            : ["A4", "A5", "A3"]
+        for n in names where presets.sheet(named: n) != nil { try? presets.setFavourite(.sheet, n, true) }
+        if presets.user.favourites == nil { presets.user.favourites = PresetsFile.Hidden() }
+        try? save(presets)
+        return presets
     }
 }

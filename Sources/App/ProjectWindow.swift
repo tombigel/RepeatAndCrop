@@ -99,35 +99,54 @@ struct ProjectWindow: View {
                 Label("Artwork \(document.project.artwork.count)", systemImage: "sidebar.left")
                     .labelStyle(.titleAndIcon)
             }
+            .buttonStyle(ToolbarTextButtonStyle())
             .help("Artwork list")
             .popover(isPresented: $showList, arrowEdge: .bottom) { artworkList.frame(width: 340).popoverSurface() }
         }
-        ToolbarItemGroup(placement: .primaryAction) {
-            Button { replacing = nil; importing = true } label: { Label("Add Artwork", systemImage: "plus") }
+        .withoutGlass()
+        ToolbarItem(placement: .primaryAction) {
+            Button { replacing = nil; importing = true } label: { Label("Add Artwork", systemImage: "plus").labelStyle(.iconOnly) }
+                .buttonStyle(ToolbarTextButtonStyle())
                 .help("Add artwork (⇧⌘A)")
                 .keyboardShortcut("a", modifiers: [.command, .shift])
+        }
+        .withoutGlass()
+        ToolbarItem(placement: .primaryAction) {
             Button { printSheets() } label: { Label("Print", systemImage: "printer").labelStyle(.titleAndIcon) }
+                .buttonStyle(ToolbarTextButtonStyle())
                 .help("Print (⌘P)")
                 .keyboardShortcut("p")
                 .disabled(document.project.artwork.isEmpty)
+        }
+        .withoutGlass()
+        ToolbarItem(placement: .primaryAction) {
             Button { export() } label: { Label("Export PDF", systemImage: "square.and.arrow.up").labelStyle(.titleAndIcon) }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(ToolbarTextButtonStyle(prominent: true))
                 .help("Export PDF (⌘E)")
                 .keyboardShortcut("e")
                 .disabled(document.project.artwork.isEmpty)
+        }
+        .withoutGlass()
+        ToolbarItem(placement: .primaryAction) {
             Button { showMessages.toggle() } label: {
                 if messages.isEmpty {
-                    Label("Messages", systemImage: "bell")
+                    Label("Messages", systemImage: "bell").labelStyle(.iconOnly)
                 } else {
                     Label("\(messages.count)", systemImage: "bell.badge").labelStyle(.titleAndIcon)
                 }
             }
+            .buttonStyle(ToolbarTextButtonStyle())
             .accessibilityLabel(messages.isEmpty ? "Messages, none" : "Messages, \(messages.count)")
             .help(messages.isEmpty ? "No messages" : "\(messages.count) messages")
             .popover(isPresented: $showMessages, arrowEdge: .bottom) { messageList(messages).frame(width: 340).popoverSurface() }
-            Button { showInspector.toggle() } label: { Label("Inspector", systemImage: "sidebar.trailing") }
+        }
+        .withoutGlass()
+        ToolbarItem(placement: .primaryAction) {
+            Button { showInspector.toggle() } label: { Label("Inspector", systemImage: "sidebar.trailing").labelStyle(.iconOnly) }
+                .buttonStyle(ToolbarTextButtonStyle())
                 .help(showInspector ? "Hide inspector" : "Show inspector")
         }
+        .withoutGlass()
     }
 
     private var artworkList: some View {
@@ -322,5 +341,56 @@ struct ProjectWindow: View {
         guard let op = pdf.printOperation(for: info, scalingMode: .pageScaleNone, autoRotate: false) else { return }
         op.jobTitle = fileURL?.deletingPathExtension().lastPathComponent ?? "Repeat & Crop"
         op.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
+    }
+}
+
+// MARK: - Toolbar look
+
+extension ToolbarContent {
+    /// On macOS 26 and later, no shared glass capsule behind the item.
+    @ToolbarContentBuilder
+    func withoutGlass() -> some ToolbarContent {
+        if #available(macOS 26, *) {
+            sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
+    }
+}
+
+/// A quiet toolbar button: no fill until hovered or pressed, balanced padding.
+/// `prominent` is the one main action (accent fill, white text).
+struct ToolbarTextButtonStyle: ButtonStyle {
+    var prominent = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        StyledLabel(configuration: configuration, prominent: prominent)
+    }
+
+    private struct StyledLabel: View {
+        let configuration: Configuration
+        let prominent: Bool
+        @State private var hovering = false
+        @Environment(\.isEnabled) private var enabled
+
+        var body: some View {
+            configuration.label
+                .font(.system(size: 13, weight: prominent ? .semibold : .regular))
+                .foregroundStyle(prominent ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .padding(.horizontal, 10)
+                .frame(minWidth: 28, minHeight: 26)
+                .background(background, in: RoundedRectangle(cornerRadius: 7))
+                .contentShape(RoundedRectangle(cornerRadius: 7))
+                .opacity(enabled ? 1 : 0.4)
+                .onHover { hovering = $0 }
+        }
+
+        private var background: AnyShapeStyle {
+            if prominent {
+                return AnyShapeStyle(Color.accentColor.opacity(configuration.isPressed ? 0.8 : 1))
+            }
+            if configuration.isPressed { return AnyShapeStyle(Color.primary.opacity(0.16)) }
+            return AnyShapeStyle(Color.primary.opacity(hovering && enabled ? 0.08 : 0))
+        }
     }
 }
