@@ -13,6 +13,7 @@ struct ProjectWindow: View {
     @State private var openBar: BarItem? = ProcessInfo.processInfo.environment["REPEATCROP_OPEN_POPOVER"].flatMap(BarItem.init(rawValue:))
     @State private var showList = false
     @State private var docStatus = DocumentStatus()
+    @State private var announcedSummary: String?
     @State private var showMessages = false
     @State private var importing = false
     @State private var replacing: String?
@@ -141,6 +142,15 @@ struct ProjectWindow: View {
                 await workspace.refreshPreview(p, density: workspace.previewDensity(for: p))
             }
             .onChange(of: fileURL) { _, url in workspace.fileURL = url }
+            // VoiceOver: say when a change alters the result (copies or sheets), once it settles.
+            .task(id: resultSummary(layout)) {
+                let summary = resultSummary(layout)
+                guard let last = announcedSummary else { announcedSummary = summary; return }
+                try? await Task.sleep(for: .milliseconds(900))
+                guard !Task.isCancelled, summary != last else { return }
+                announcedSummary = summary
+                AccessibilityNotification.Announcement(summary).post()
+            }
             // Once the job has been still for 2 s, build the print PDF in the background.
             .task(id: document.project) {
                 try? await Task.sleep(for: .seconds(2))
@@ -166,17 +176,24 @@ struct ProjectWindow: View {
             }
     }
 
+    private func resultSummary(_ layout: Layout) -> String {
+        let copies = layout.sheets.reduce(0) { $0 + $1.items.count }
+        let sheets = max(1, layout.sheets.count)
+        return "\(copies) \(copies == 1 ? "copy" : "copies") on \(sheets) \(sheets == 1 ? "sheet" : "sheets")"
+    }
+
     /// Floating progress while printing or exporting is being prepared.
     private func busyBar(_ busy: Workspace.Busy) -> some View {
         HStack(spacing: 12) {
             Text(busy.title)
             ProgressView(value: busy.progress).frame(width: 140)
             Button("Cancel") { workspace.cancelBusy() }
+                .keyboardShortcut(.cancelAction)
         }
         .font(.callout)
         .padding(.horizontal, 14).padding(.vertical, 8)
         .background(Color.floatingSurface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.separator, lineWidth: 0.5))
+        .floatingBorder(14)
         .shadow(color: .black.opacity(0.15), radius: 14, y: 6)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(busy.title) \(Int(busy.progress * 100)) percent")
@@ -262,7 +279,7 @@ struct ProjectWindow: View {
 
     private var artworkList: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Artwork").font(.headline).padding(.bottom, 4)
+            Text("Artwork").font(.headline).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
             if document.project.artwork.isEmpty {
                 Text("No artwork yet.").foregroundStyle(.secondary)
             }
@@ -309,7 +326,7 @@ struct ProjectWindow: View {
 
     private func messageList(_ messages: [Message]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Messages").font(.headline)
+            Text("Messages").font(.headline).accessibilityAddTraits(.isHeader)
             if messages.isEmpty { Text("Nothing to report.").foregroundStyle(.secondary) }
             ForEach(messages) { m in
                 VStack(alignment: .leading, spacing: 2) {
@@ -344,15 +361,16 @@ struct ProjectWindow: View {
                         if let id = m.artwork, document.project.artwork.contains(where: { $0.id == id }) {
                             Button("Show") { workspace.selection = id }
                                 .buttonStyle(.link)
+                                .accessibilityLabel("Show \(document.project.artwork.first { $0.id == id }?.name ?? "the artwork")")
                         }
                     }
                     Spacer(minLength: 0)
                     Button {
                         workspace.dismissed.insert(m.id)
                         fileErrors.removeAll { $0.id == m.id }
-                    } label: { Image(systemName: "xmark") }
+                    } label: { Image(systemName: "xmark").frame(width: 24, height: 24).contentShape(Rectangle()) }
                         .buttonStyle(.borderless)
-                        .accessibilityLabel("Dismiss")
+                        .accessibilityLabel("Dismiss \(m.title)")
                 }
                 .padding(12)
                 .frame(width: 300)

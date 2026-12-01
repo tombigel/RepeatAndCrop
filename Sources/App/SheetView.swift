@@ -128,16 +128,20 @@ struct SheetView: View {
         .font(.callout)
         .padding(.horizontal, 14).padding(.vertical, 8)
         .background(Color.floatingSurface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.separator, lineWidth: 0.5))
+        .floatingBorder(14)
         .shadow(color: .black.opacity(0.15), radius: 14, y: 6)
     }
 
     private func items(_ items: [Layout.Item], sheet: Int, scale: CGFloat, geometry: SheetGeometry) -> some View {
         let names = Dictionary(project.artwork.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+        let movable = project.groups.isEmpty
+        let units = Units.current
         return ForEach(Array(items.enumerated()), id: \.offset) { i, item in
             ItemButton(
                 name: names[item.artwork] ?? "Artwork",
-                label: "\(names[item.artwork] ?? "Artwork"), item \(i + 1) on sheet \(sheet + 1)",
+                label: "\(names[item.artwork] ?? "Artwork"), item \(i + 1) of \(items.count) on sheet \(sheet + 1)",
+                position: "at \(units.format(item.x)) across, \(units.format(item.y)) down",
+                movable: movable,
                 selected: workspace.selection == item.artwork,
                 pinned: project.manual != nil,
                 dragging: drag?.index == i,
@@ -192,14 +196,14 @@ struct SheetView: View {
     private func pager(index: Int, count: Int) -> some View {
         let copies = layout.sheets.reduce(0) { $0 + $1.items.count }
         return HStack(spacing: 10) {
-            Button { workspace.sheetIndex = index - 1 } label: { Image(systemName: "chevron.left") }
+            Button { workspace.sheetIndex = index - 1 } label: { Image(systemName: "chevron.left").frame(width: 24, height: 24).contentShape(Rectangle()) }
                 .disabled(index == 0)
                 .accessibilityLabel("Previous sheet")
             Text(pagerText(index: index, count: count, copies: copies))
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.primary.opacity(0.85))
                 .monospacedDigit()
-            Button { workspace.sheetIndex = index + 1 } label: { Image(systemName: "chevron.right") }
+            Button { workspace.sheetIndex = index + 1 } label: { Image(systemName: "chevron.right").frame(width: 24, height: 24).contentShape(Rectangle()) }
                 .disabled(index >= count - 1)
                 .accessibilityLabel("Next sheet")
         }
@@ -211,6 +215,10 @@ struct SheetView: View {
 private struct ItemButton: View {
     let name: String
     let label: String
+    /// "at 12 mm across, 40 mm down", for VoiceOver.
+    let position: String
+    /// False with page groups (placing by hand is off then).
+    let movable: Bool
     let selected: Bool
     let pinned: Bool
     let dragging: Bool
@@ -228,9 +236,12 @@ private struct ItemButton: View {
                 .fill(Color.accentColor.opacity(dragging ? 0.12 : 0))
                 .contentShape(Rectangle())
                 .overlay(Rectangle().strokeBorder(Color.accentColor, lineWidth: selected || dragging ? 2.5 : 0))
-                // Keyboard focus: a thin dashed line, so it isn't mistaken for the selection.
-                .overlay(Rectangle().strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                    .padding(-3).opacity(focused && !selected ? 1 : 0))
+                // Keyboard focus: its own ring outside the item (white, then the accent), shown
+                // whether or not the item is selected, so the focused copy is always clear.
+                .overlay(ZStack {
+                    Rectangle().strokeBorder(Color.white, lineWidth: 3).padding(-5)
+                    Rectangle().strokeBorder(Color.accentColor, lineWidth: 2).padding(-4.5)
+                }.opacity(focused ? 1 : 0))
         }
         .buttonStyle(.plain)
         .focusEffectDisabled()
@@ -243,6 +254,7 @@ private struct ItemButton: View {
                 .onEnded { dragEnded($0.translation) }
         )
         .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow], phases: [.down, .repeat]) { press in
+            guard movable else { return .ignored }
             let d: CGFloat = press.modifiers.contains(.shift) ? 10 : 1
             switch press.key {
             case .leftArrow: nudge(CGSize(width: -d, height: 0))
@@ -253,13 +265,13 @@ private struct ItemButton: View {
             return .handled
         }
         .accessibilityLabel(label)
-        .accessibilityValue(pinned ? "pinned" : "")
+        .accessibilityValue(pinned ? "\(position), pinned" : position)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityAction(named: "Move left") { nudge(CGSize(width: -1, height: 0)) }
-        .accessibilityAction(named: "Move right") { nudge(CGSize(width: 1, height: 0)) }
-        .accessibilityAction(named: "Move up") { nudge(CGSize(width: 0, height: -1)) }
-        .accessibilityAction(named: "Move down") { nudge(CGSize(width: 0, height: 1)) }
-        .help("\(name): drag or use the arrow keys to move it")
+        .modifier(MoveActions(enabled: movable, nudge: { d in
+            nudge(d)
+            AccessibilityNotification.Announcement("Moved \(d.width < 0 ? "left" : d.width > 0 ? "right" : d.height < 0 ? "up" : "down")").post()
+        }))
+        .help(movable ? "\(name): drag or use the arrow keys to move it" : name)
     }
 }
 
@@ -280,6 +292,23 @@ private struct FreeScrolling: NSViewRepresentable {
             guard let sv = enclosingScrollView else { return }
             sv.usesPredominantAxisScrolling = false
             found(sv)
+        }
+    }
+}
+
+/// VoiceOver's Move actions, only when items can be moved.
+private struct MoveActions: ViewModifier {
+    let enabled: Bool
+    let nudge: (CGSize) -> Void
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .accessibilityAction(named: "Move left") { nudge(CGSize(width: -1, height: 0)) }
+                .accessibilityAction(named: "Move right") { nudge(CGSize(width: 1, height: 0)) }
+                .accessibilityAction(named: "Move up") { nudge(CGSize(width: 0, height: -1)) }
+                .accessibilityAction(named: "Move down") { nudge(CGSize(width: 0, height: 1)) }
+        } else {
+            content
         }
     }
 }

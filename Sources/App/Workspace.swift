@@ -249,6 +249,7 @@ final class Workspace {
         let flag = CancelFlag()
         busyFlag = flag
         busy = Busy(title: title, progress: 0)
+        AccessibilityNotification.Announcement(title).post()
         Task { [weak self] in
             let result: Result<T, Error> = await Task.detached(priority: .userInitiated) {
                 do {
@@ -259,8 +260,9 @@ final class Workspace {
             guard let self, self.busyFlag === flag else { return }
             self.busy = nil
             self.busyFlag = nil
-            if flag.isCancelled { done(nil); return }
+            if flag.isCancelled { AccessibilityNotification.Announcement("Cancelled").post(); done(nil); return }
             if case .failure(let e) = result, e is CancellationError { done(nil); return }
+            if case .failure(let e) = result { AccessibilityNotification.Announcement("Failed: \(e.localizedDescription)").post() }
             done(result)
         }
     }

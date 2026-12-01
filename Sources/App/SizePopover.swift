@@ -128,7 +128,10 @@ private struct PhraseFieldSection: View {
             TextField("Size and count", text: $text, prompt: Text("85 × 55, 8 per sheet, 40 copies…"))
                 .labelsHidden()
                 .onSubmit {
-                    if let m = SizePhrase.parse(text, units: units, presets: presets) { take(m) } else { notUnderstood = !text.isEmpty }
+                    if let m = SizePhrase.parse(text, units: units, presets: presets) { take(m) } else {
+                        notUnderstood = !text.isEmpty
+                        if notUnderstood { AccessibilityNotification.Announcement("Not understood. Try 85 by 55, 8 per sheet, 40 copies or fill.").post() }
+                    }
                 }
                 .onChange(of: text) { notUnderstood = false }
                 .accessibilityLabel("Type size and count")
@@ -260,10 +263,10 @@ struct AppleIntelligenceMark: View {
 struct ExperimentalBadge: View {
     var body: some View {
         Text("EXPERIMENTAL")
-            .font(.system(size: 9, weight: .semibold))
-            .padding(.horizontal, 5).padding(.vertical, 1)
-            .background(Color.purple.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
-            .foregroundStyle(.purple)
+            .font(.system(size: 10, weight: .bold))
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(Color(red: 0.42, green: 0.18, blue: 0.62), in: RoundedRectangle(cornerRadius: 4))
+            .foregroundStyle(.white)
             .accessibilityLabel("Experimental")
     }
 }

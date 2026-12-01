@@ -107,27 +107,32 @@ struct SheetMenu: View {
 
     private func row(_ p: SheetPreset, favourite: Bool, units: Units) -> some View {
         let current = isCurrent(p)
-        return MenuRow(action: { project.sheet.size = .init(w: p.w, h: p.h, preset: p.name) }, selected: current) {
-            MenuCheck(on: current)
-            Text(p.name).lineLimit(1)
-            Spacer(minLength: 8)
-            Text(dims(p.w, p.h, units)).font(.system(size: 12)).monospacedDigit().lineLimit(1).menuDim()
-            Button {
-                try? presets.setFavourite(.sheet, p.name, !favourite)
-                try? PresetsStore.save(presets)
-            } label: {
+        let toggle = {
+            try? presets.setFavourite(.sheet, p.name, !favourite)
+            try? PresetsStore.save(presets)
+        }
+        // The star is its own button beside the row (not inside it), so VoiceOver and the
+        // keyboard reach it; the row also offers it as an action.
+        return HStack(spacing: 2) {
+            MenuRow(action: { project.sheet.size = .init(w: p.w, h: p.h, preset: p.name) }, selected: current) {
+                MenuCheck(on: current)
+                Text(p.name).lineLimit(1)
+                Spacer(minLength: 8)
+                Text(dims(p.w, p.h, units)).font(.system(size: 12)).monospacedDigit().lineLimit(1).menuDim()
+            }
+            .accessibilityLabel("\(p.name), \(units.format(p.w, p.h))")
+            .accessibilityAction(named: favourite ? "Remove from favourites" : "Add to favourites") { toggle() }
+            Button(action: toggle) {
                 Image(systemName: favourite ? "star.fill" : "star")
                     .font(.system(size: 11))
                     .foregroundStyle(favourite ? AnyShapeStyle(Color.orange) : AnyShapeStyle(.secondary))
-                    .frame(width: 16, height: 16)
+                    .frame(width: 24, height: 24)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .focusEffectDisabled()
             .help(favourite ? "Remove from favourites" : "Add to favourites")
             .accessibilityLabel(favourite ? "Remove \(p.name) from favourites" : "Add \(p.name) to favourites")
         }
-        .accessibilityLabel("\(p.name), \(units.format(p.w, p.h))")
     }
 
     private typealias Entry = (preset: SheetPreset, custom: Bool, favourite: Bool)
@@ -221,11 +226,12 @@ struct MenuRow<Content: View>: View {
         Button(action: action) {
             HStack(spacing: 6) { content() }
                 .padding(.horizontal, 6)
-                .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
                 .padding(.vertical, 1)
-                .foregroundStyle(lit ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                // The system's selection colours keep contrast with any accent colour.
+                .foregroundStyle(lit ? AnyShapeStyle(Color(nsColor: .alternateSelectedControlTextColor)) : AnyShapeStyle(.primary))
                 .environment(\.menuRowLit, lit)
-                .background(lit ? Color.accentColor : .clear, in: RoundedRectangle(cornerRadius: 5))
+                .background(lit ? Color(nsColor: .selectedContentBackgroundColor) : .clear, in: RoundedRectangle(cornerRadius: 5))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -248,7 +254,7 @@ extension EnvironmentValues {
 private struct MenuDim: ViewModifier {
     @Environment(\.menuRowLit) private var lit
     func body(content: Content) -> some View {
-        content.foregroundStyle(lit ? AnyShapeStyle(Color.white.opacity(0.85)) : AnyShapeStyle(.secondary))
+        content.foregroundStyle(lit ? AnyShapeStyle(Color(nsColor: .alternateSelectedControlTextColor).opacity(0.85)) : AnyShapeStyle(.secondary))
     }
 }
 extension View {

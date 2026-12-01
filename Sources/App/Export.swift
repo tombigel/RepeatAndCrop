@@ -113,7 +113,13 @@ enum Exporter {
                 try OutputFormat.write(format, dpi: dpi, project: project, layout: layout, marks: marks, sources: sources,
                                        to: url, printPDF: ready, progress: progress, isCancelled: cancelled)
             }, done: { result in
-                if case .failure(let e)? = result { failed(e.localizedDescription) }
+                switch result {
+                case .failure(let e)?: failed(e.localizedDescription)
+                case .success(let files)?:
+                    let what = files.count == 1 ? files[0].lastPathComponent : "\(files.count) files"
+                    AccessibilityNotification.Announcement("Exported \(what)").post()
+                case nil: break
+                }
             })
         }
         if let window { panel.beginSheetModal(for: window, completionHandler: finish) } else { finish(panel.runModal()) }

@@ -120,14 +120,13 @@ struct NumberBox: View {
                 .onKeyPress(.upArrow, phases: [.down, .repeat]) { press in nudge(press.modifiers.contains(.shift) ? 10 : 1); return .handled }
                 .onKeyPress(.downArrow, phases: [.down, .repeat]) { press in nudge(press.modifiers.contains(.shift) ? -10 : -1); return .handled }
                 .accessibilityLabel(title)
+                // VoiceOver's increment and decrement act on the field itself.
+                .accessibilityAdjustableAction { direction in nudge(direction == .increment ? 1 : -1) }
             Stepper(title, onIncrement: { nudge(1) }, onDecrement: { nudge(-1) })
                 .labelsHidden()
                 .accessibilityHidden(true) // the field itself is adjustable with the arrow keys
         }
         .accessibilityElement(children: .contain)
-        .accessibilityAdjustableAction { direction in
-            nudge(direction == .increment ? 1 : -1)
-        }
     }
 
     private func nudge(_ steps: Double) {
@@ -172,6 +171,7 @@ struct SizeField: View {
                     }
                     .toggleStyle(.button)
                     .buttonStyle(.borderless)
+                    .frame(minWidth: 24, minHeight: 24)
                     .foregroundStyle(ratio == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.accentColor))
                     .help(ratio == nil ? "Keep proportions" : "Proportions kept; click to change sides on their own")
                     .accessibilityLabel("Keep proportions")

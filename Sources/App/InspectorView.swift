@@ -75,6 +75,10 @@ private struct ArtworkInspector: View {
                     Button("Link to the File Instead…") { link(art.id) }
                         .disabled(workspace.fileURL == nil)
                         .help(workspace.fileURL == nil ? "Save the project first: links are kept relative to it." : "The file must be in the project's folder or a folder inside it.")
+                    // The reason, visibly (not only in a tooltip).
+                    Text(workspace.fileURL == nil ? "Save the project first: links are kept relative to it."
+                                                  : "The file must be in the project's folder or a folder inside it.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
                 Button("Replace File…") { replace(art.id) }
                 Button("Remove from Project", role: .destructive) {

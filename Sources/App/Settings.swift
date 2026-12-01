@@ -180,8 +180,10 @@ private struct SizesPane: View {
                         HStack {
                             Button { toggle { try $0.setFavourite(kind, r.name, !r.favourite) } } label: {
                                 Image(systemName: r.favourite ? "star.fill" : "star").foregroundStyle(r.favourite ? Color.orange : Color.secondary)
+                                    .frame(width: 24, height: 24).contentShape(Rectangle())
                             }
                             .buttonStyle(.borderless)
+                            .help(r.favourite ? "Remove from favourites" : "Add to favourites")
                             .accessibilityLabel(r.favourite ? "Remove \(r.name) from favourites" : "Add \(r.name) to favourites")
                             Text(r.name).foregroundStyle(r.hidden ? .secondary : .primary)
                             if r.custom { Text("yours").font(.caption).foregroundStyle(.secondary) }
@@ -189,13 +191,17 @@ private struct SizesPane: View {
                             Text(units.format(r.w, r.h)).foregroundStyle(.secondary)
                             Button { toggle { try $0.setHidden(kind, r.name, !r.hidden) } } label: {
                                 Image(systemName: r.hidden ? "eye.slash" : "eye")
+                                    .frame(width: 24, height: 24).contentShape(Rectangle())
                             }
                             .buttonStyle(.borderless)
                             .help(r.hidden ? "Show in menus" : "Hide from menus")
                             .accessibilityLabel(r.hidden ? "Show \(r.name)" : "Hide \(r.name)")
                             if r.custom {
-                                Button { toggle { try $0.delete(kind, r.name) } } label: { Image(systemName: "trash") }
+                                Button { toggle { try $0.delete(kind, r.name) } } label: {
+                                    Image(systemName: "trash").frame(width: 24, height: 24).contentShape(Rectangle())
+                                }
                                     .buttonStyle(.borderless)
+                                    .help("Delete this size")
                                     .accessibilityLabel("Delete \(r.name)")
                             }
                         }

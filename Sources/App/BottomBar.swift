@@ -46,7 +46,7 @@ struct BottomBar: View {
             }
             .padding(6)
             .background(Color.floatingSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.separator, lineWidth: 0.5))
+            .floatingBorder(16)
             .shadow(color: .black.opacity(0.15), radius: 14, y: 6)
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Layout")
@@ -71,7 +71,7 @@ struct BottomBar: View {
         .background(open == item ? Color.accentColor.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 10))
         .help("\(label): \(value)")
         .accessibilityLabel(label)
-        .accessibilityValue(value)
+        .accessibilityValue(open == item ? "\(value), open" : value)
         .popover(isPresented: isOpen, arrowEdge: .top) {
             // As narrow as each one's controls allow (long notes wrap instead of widening it).
             Group {
@@ -322,11 +322,11 @@ struct ZoomControl: View {
         HStack(spacing: 2) {
             if workspace.zoom > 1.001 && sheets > 1 {
                 let i = min(workspace.sheetIndex, sheets - 1)
-                Button { workspace.sheetIndex = i - 1 } label: { Image(systemName: "chevron.left").frame(width: 22, height: 28) }
+                Button { workspace.sheetIndex = i - 1 } label: { Image(systemName: "chevron.left").frame(width: 24, height: 28) }
                     .disabled(i == 0).accessibilityLabel("Previous sheet")
                 Text("\(i + 1) / \(sheets)").monospacedDigit().foregroundStyle(.secondary)
                     .accessibilityLabel("Sheet \(i + 1) of \(sheets)")
-                Button { workspace.sheetIndex = i + 1 } label: { Image(systemName: "chevron.right").frame(width: 22, height: 28) }
+                Button { workspace.sheetIndex = i + 1 } label: { Image(systemName: "chevron.right").frame(width: 24, height: 28) }
                     .disabled(i >= sheets - 1).accessibilityLabel("Next sheet")
                 Divider().frame(height: 18).padding(.horizontal, 4)
             }
@@ -349,7 +349,7 @@ struct ZoomControl: View {
         .font(.system(size: 13))
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(Color.floatingSurface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.separator, lineWidth: 0.5))
+        .floatingBorder(14)
         .shadow(color: .black.opacity(0.15), radius: 14, y: 6)
     }
 }
@@ -393,4 +393,19 @@ struct ToolButtons: View {
         .accessibilityLabel(label)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
+}
+
+/// The border of floating bars: stronger when Increase Contrast is on.
+struct FloatingBorder: ViewModifier {
+    var cornerRadius: CGFloat
+    @Environment(\.colorSchemeContrast) private var contrast
+    func body(content: Content) -> some View {
+        content.overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            .strokeBorder(contrast == .increased ? AnyShapeStyle(Color.primary.opacity(0.6)) : AnyShapeStyle(.separator),
+                          lineWidth: contrast == .increased ? 1 : 0.5))
+    }
+}
+
+extension View {
+    func floatingBorder(_ cornerRadius: CGFloat) -> some View { modifier(FloatingBorder(cornerRadius: cornerRadius)) }
 }
