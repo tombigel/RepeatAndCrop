@@ -74,6 +74,9 @@ struct SheetView: View {
                 if project.manual != nil { pinnedBanner.padding(.top, 14) }
             }
             .contentShape(Rectangle())
+            // A click anywhere that isn't an item or a control (the paper, the canvas
+            // around it) clears the selection. Items and buttons take their own clicks.
+            .onTapGesture { workspace.selection = nil }
             .gesture(
                 MagnifyGesture()
                     .onChanged { value in
