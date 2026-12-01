@@ -54,6 +54,13 @@ struct SheetView: View {
                 }
             }
             .onChange(of: fit, initial: true) { _, f in workspace.fitScale = f }
+            // Layout ▸ Move Selected Item: the menu asks, the sheet moves it.
+            .onChange(of: workspace.pendingNudge) { _, d in
+                guard let d, let sel = workspace.selectedItem, sel.sheet < layout.sheets.count,
+                      sel.index < layout.sheets[sel.sheet].items.count else { workspace.pendingNudge = nil; return }
+                move(sheet: sel.sheet, index: sel.index, item: layout.sheets[sel.sheet].items[sel.index], by: d, geometry: geometry)
+                workspace.pendingNudge = nil
+            }
             // Hand tool: one layer over the whole canvas takes every click and drag, so
             // nothing on the sheet can be selected; dragging moves the zoomed sheet.
             .overlay {
@@ -114,6 +121,11 @@ struct SheetView: View {
                 }
             }
             .accessibilityHidden(true)
+            // A sheet not drawn yet (just jumped to): a small spinner until its picture arrives.
+            if workspace.previewSheets[index] == nil, index < layout.sheets.count, !layout.sheets[index].items.isEmpty {
+                ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityLabel("Drawing sheet")
+            }
             if index < layout.sheets.count {
                 items(layout.sheets[index].items, sheet: index, scale: scale, geometry: geometry)
             }
@@ -152,7 +164,7 @@ struct SheetView: View {
                 dragging: drag?.index == i,
                 frame: CGRect(x: item.x * scale, y: item.y * scale, width: item.w * scale, height: item.h * scale),
                 offset: drag?.index == i ? drag!.offset : .zero,
-                select: { workspace.selection = item.artwork },
+                select: { workspace.selection = item.artwork; workspace.selectedItem = (sheet, i) },
                 dragChanged: { drag = (i, $0) },
                 dragEnded: { t in
                     drag = nil
@@ -160,7 +172,7 @@ struct SheetView: View {
                     workspace.selection = item.artwork
                 },
                 nudge: { move(sheet: sheet, index: i, item: item, by: $0, geometry: geometry) },
-                focusChanged: { if $0 { workspace.focusedItem = "item-\(sheet)-\(i)" } }
+                focusChanged: { if $0 { workspace.focusedItem = "item-\(sheet)-\(i)"; workspace.selectedItem = (sheet, i) } }
             )
             .id("item-\(sheet)-\(i)")
         }

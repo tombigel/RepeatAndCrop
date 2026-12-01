@@ -111,7 +111,9 @@ struct ProjectWindow: View {
             export: export,
             print: printSheets,
             open: { item in openBar = openBar == item ? nil : item },
-            toggleArtworkList: { showList.toggle() })
+            toggleArtworkList: { showList.toggle() },
+            toggleMessages: { showMessages.toggle() },
+            replace: { id in replacing = id; importing = true })
     }
 
     private func windowed<V: View>(_ view: V, editing: Binding<Project>, group: Int?) -> some View {
@@ -128,6 +130,7 @@ struct ProjectWindow: View {
                 document.project.syncPerArtworkGroups(infos: infos)
                 matchBackground()
             }
+            .onChange(of: layout.sheets.count, initial: true) { _, n in workspace.sheetCount = max(1, n) }
             .onChange(of: layout.sheets.map(\.group)) { _, groups in
                 // A group just added: show its first sheet.
                 if let wanted = workspace.wantedGroup, let i = groups.firstIndex(of: wanted) {

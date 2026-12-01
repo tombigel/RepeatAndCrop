@@ -77,6 +77,8 @@ struct WindowActions {
     var print: () -> Void
     var open: (BarItem) -> Void
     var toggleArtworkList: () -> Void
+    var toggleMessages: () -> Void
+    var replace: (String) -> Void
 }
 
 struct WindowActionsKey: FocusedValueKey { typealias Value = WindowActions }
@@ -91,6 +93,7 @@ extension FocusedValues {
 /// menu with the bottom bar's settings and common switches, and Help.
 struct ProjectCommands: Commands {
     @FocusedValue(\.windowActions) private var actions
+    @FocusedValue(\.workspace) private var workspace
     @Environment(\.openWindow) private var openWindow
     @AppStorage(Units.storageKey) private var unit = LengthUnit.regionDefault.rawValue
 
@@ -118,6 +121,16 @@ struct ProjectCommands: Commands {
             Button("Artwork List") { actions?.toggleArtworkList() }
                 .keyboardShortcut("l", modifiers: [.command, .option])
                 .disabled(actions == nil)
+            Button("Messages") { actions?.toggleMessages() }
+                .keyboardShortcut("m", modifiers: [.command, .option])
+                .disabled(actions == nil)
+            Divider()
+            Button("Next Sheet") { if let w = workspace { w.sheetIndex = min(w.sheetCount - 1, w.sheetIndex + 1) } }
+                .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
+                .disabled(workspace == nil || (workspace.map { $0.sheetIndex >= $0.sheetCount - 1 } ?? true))
+            Button("Previous Sheet") { if let w = workspace { w.sheetIndex = max(0, w.sheetIndex - 1) } }
+                .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
+                .disabled(workspace == nil || (workspace?.sheetIndex ?? 0) == 0)
             Divider()
             Picker("Units", selection: $unit) {
                 ForEach(LengthUnit.allCases) { Text($0.label).tag($0.rawValue) }
@@ -139,7 +152,10 @@ struct ProjectCommands: Commands {
             if let p = actions?.project {
                 // A native submenu: arrow keys, type-to-select and VoiceOver work whatever
                 // the system's keyboard navigation setting.
-                SheetSizeMenu(project: p)
+                SheetSizeMenu(project: p, customSize: {
+                    workspace?.openCustomSize = true
+                    actions?.open(.sheet)
+                })
                 Toggle("Landscape", isOn: Binding(get: { p.wrappedValue.sheet.orientation == .landscape },
                                                   set: { p.wrappedValue.sheet.orientation = $0 ? .landscape : .portrait }))
                     .keyboardShortcut("l", modifiers: [.command, .shift])
@@ -153,10 +169,31 @@ struct ProjectCommands: Commands {
                     ForEach(MarksPreset.allCases.filter { $0 != .custom }) { Text($0.menuLabel).tag($0) }
                 }
                 Divider()
+                Picker("Fit", selection: Binding(get: { p.wrappedValue.artwork.first?.fit ?? .cover }, set: { f in
+                    for i in p.wrappedValue.artwork.indices { p.wrappedValue.artwork[i].fit = f }
+                })) {
+                    Text("Cover (Fill, Crop Edges)").tag(Project.Fit.cover)
+                    Text("Contain (Whole Artwork)").tag(Project.Fit.contain)
+                }
                 Toggle("Turn 90° When More Fit", isOn: p.grid.rotate)
+                Toggle("Size Includes Bleed", isOn: Binding(get: { p.wrappedValue.grid.bleedModel == .inside },
+                                                            set: { p.wrappedValue.grid.bleedModel = $0 ? .inside : .around }))
                 Toggle("Keep Bleed Proportions", isOn: Binding(get: { p.wrappedValue.grid.bleedProportional ?? false },
                                                                set: { p.wrappedValue.grid.bleedProportional = $0 ? true : nil }))
                 Toggle("Centre on the Sheet", isOn: p.spacing.center)
+                Toggle("Background Colour", isOn: Binding(get: { p.wrappedValue.sheet.background != nil },
+                                                          set: { p.wrappedValue.sheet.background = $0 ? (p.wrappedValue.sheet.background ?? "#FFFFFF") : nil }))
+                Toggle("Automatic Mark Colour", isOn: Binding(get: { p.wrappedValue.marks.color == "auto" },
+                                                              set: { p.wrappedValue.marks.color = $0 ? "auto" : "#000000" }))
+                Toggle("White Outline on Marks", isOn: p.marks.outline)
+                Divider()
+                Menu("Move Selected Item") {
+                    Button("Left") { workspace?.pendingNudge = CGSize(width: -1, height: 0) }.keyboardShortcut(.leftArrow, modifiers: [.command, .control])
+                    Button("Right") { workspace?.pendingNudge = CGSize(width: 1, height: 0) }.keyboardShortcut(.rightArrow, modifiers: [.command, .control])
+                    Button("Up") { workspace?.pendingNudge = CGSize(width: 0, height: -1) }.keyboardShortcut(.upArrow, modifiers: [.command, .control])
+                    Button("Down") { workspace?.pendingNudge = CGSize(width: 0, height: 1) }.keyboardShortcut(.downArrow, modifiers: [.command, .control])
+                }
+                .disabled(workspace?.selectedItem == nil || !p.wrappedValue.groups.isEmpty)
                 Divider()
                 Button("Back to Automatic Layout") { p.wrappedValue.manual = nil }
                     .disabled(p.wrappedValue.manual == nil)
@@ -178,6 +215,37 @@ struct ProjectCommands: Commands {
             }
         }
 
+        CommandMenu("Artwork") {
+            if let p = actions?.project, let w = workspace {
+                let arts = p.wrappedValue.artwork
+                Picker("Select", selection: Binding(get: { w.selection ?? "" }, set: { w.selection = $0.isEmpty ? nil : $0 })) {
+                    ForEach(arts, id: \.id) { Text($0.name).tag($0.id) }
+                }
+                Button("Select Next Artwork") { w.selection = step(arts.map(\.id), from: w.selection, by: 1) }
+                    .keyboardShortcut("]", modifiers: [.command, .option])
+                    .disabled(arts.isEmpty)
+                Button("Select Previous Artwork") { w.selection = step(arts.map(\.id), from: w.selection, by: -1) }
+                    .keyboardShortcut("[", modifiers: [.command, .option])
+                    .disabled(arts.isEmpty)
+                Button("Deselect") { w.selection = nil }
+                    .keyboardShortcut("d", modifiers: [.command, .option])
+                    .disabled(w.selection == nil)
+                Divider()
+                Button("Replace File…") { if let id = w.selection { actions?.replace(id) } }
+                    .disabled(w.selection == nil)
+                Button("Remove from Project") {
+                    if let id = w.selection, let i = arts.firstIndex(where: { $0.id == id }) {
+                        let name = arts[i].name
+                        w.selection = nil
+                        p.wrappedValue.artwork.remove(at: i)
+                        AccessibilityNotification.Announcement("Removed \(name)").post()
+                    }
+                }
+                .keyboardShortcut(.delete, modifiers: [.command])
+                .disabled(w.selection == nil)
+            }
+        }
+
         CommandGroup(replacing: .help) {
             Button("Repeat & Crop Help") { openWindow(id: HelpView.windowID) }
                 .keyboardShortcut("?", modifiers: .command)
@@ -185,6 +253,13 @@ struct ProjectCommands: Commands {
     }
 
     private var isEmpty: Bool { actions?.project.wrappedValue.artwork.isEmpty ?? true }
+
+    /// The id after (or before) `current` in `ids`, wrapping around.
+    private func step(_ ids: [String], from current: String?, by d: Int) -> String? {
+        guard !ids.isEmpty else { return nil }
+        guard let c = current, let i = ids.firstIndex(of: c) else { return d > 0 ? ids.first : ids.last }
+        return ids[(i + d + ids.count) % ids.count]
+    }
 }
 
 // MARK: - Tabs
@@ -237,6 +312,7 @@ struct TabAdopter: NSViewRepresentable {
 /// Layout ▸ Sheet Size: favourites, then every size by group, then the user's own.
 struct SheetSizeMenu: View {
     let project: Binding<Project>
+    var customSize: () -> Void = {}
 
     var body: some View {
         let presets = PresetsStore.loadSeeded()
@@ -247,15 +323,19 @@ struct SheetSizeMenu: View {
                 guard let p = list.first(where: { $0.preset.name == name })?.preset else { return }
                 project.wrappedValue.sheet.size = .init(w: p.w, h: p.h, preset: p.name)
             })
+        let units = Units.current
         Menu("Sheet Size") {
-            Picker("Favourites", selection: current) {
-                ForEach(list.filter(\.favourite), id: \.preset.name) { Text($0.preset.name).tag($0.preset.name) }
+            Section("Favourites") {
+                Picker("Favourites", selection: current) {
+                    ForEach(list.filter(\.favourite), id: \.preset.name) { Text("\($0.preset.name) — \(units.format($0.preset.w, $0.preset.h))").tag($0.preset.name) }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
             }
-            .pickerStyle(.inline)
             ForEach([(SheetPreset.Group.paper, "Paper"), (.photo, "Photo"), (.large, "Large and Print Shop")], id: \.1) { g, title in
                 Menu(title) {
                     Picker(title, selection: current) {
-                        ForEach(list.filter { !$0.custom && $0.preset.group == g }, id: \.preset.name) { Text($0.preset.name).tag($0.preset.name) }
+                        ForEach(list.filter { !$0.custom && $0.preset.group == g }, id: \.preset.name) { Text("\($0.preset.name) — \(units.format($0.preset.w, $0.preset.h))").tag($0.preset.name) }
                     }
                     .pickerStyle(.inline)
                 }
@@ -264,11 +344,13 @@ struct SheetSizeMenu: View {
             if !mine.isEmpty {
                 Menu("My Sizes") {
                     Picker("My Sizes", selection: current) {
-                        ForEach(mine, id: \.preset.name) { Text($0.preset.name).tag($0.preset.name) }
+                        ForEach(mine, id: \.preset.name) { Text("\($0.preset.name) — \(units.format($0.preset.w, $0.preset.h))").tag($0.preset.name) }
                     }
                     .pickerStyle(.inline)
                 }
             }
+            Divider()
+            Button("Custom Size…") { customSize() }
         }
     }
 }

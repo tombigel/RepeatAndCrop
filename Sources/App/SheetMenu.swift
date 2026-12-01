@@ -96,7 +96,10 @@ struct SheetMenu: View {
             .font(.system(size: 13))
             .padding(5)
         }
-        .onAppear { presets = PresetsStore.loadSeeded() }
+        .onAppear {
+            presets = PresetsStore.loadSeeded()
+            if workspace.openCustomSize { customOpen = true; workspace.openCustomSize = false }
+        }
     }
 
     /// "210 × 297": the unit is the one chosen in Settings, so the menu leaves it out

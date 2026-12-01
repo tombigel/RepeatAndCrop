@@ -42,6 +42,14 @@ final class Workspace {
     /// The pointer tool: select and move items, or drag the zoomed sheet around.
     enum Tool { case select, hand }
     var tool: Tool = .select
+    /// Number of sheets in the current layout (for Next Sheet).
+    var sheetCount = 1
+    /// The item last clicked or focused (sheet, index), for Move Selected Item.
+    var selectedItem: (sheet: Int, index: Int)?
+    /// A move asked for by the menu; the sheet view performs it.
+    var pendingNudge: CGSize?
+    /// The Sheet popover should open with the custom size fields.
+    var openCustomSize = false
     /// The sheet item with keyboard focus ("item-sheet-index"), to scroll it into view.
     var focusedItem: String?
     /// A page group just added, to show once it has sheets.

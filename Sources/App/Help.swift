@@ -73,7 +73,10 @@ enum HelpTopics {
             "⌘+ Zoom In · ⌘− Zoom Out · ⌘0 Zoom to Fit · pinch to zoom",
             "⌥⌘L Artwork List · ⌃⌘U Switch Units (mm, in, px)",
             "Select an artwork to see its own settings in the sidebar; click empty space to close it.",
-            "On the sheet: arrow keys move the selected item (⇧ for 10 mm).",
+            "⌥⌘] / ⌥⌘[ Next / Previous Artwork · ⌥⌘D Deselect · ⌘⌫ Remove the Selected Artwork",
+            "⌥⌘→ / ⌥⌘← Next / Previous Sheet · ⌃⌘ arrows Move the Selected Item · ⌥⌘M Messages",
+            "On the sheet: arrow keys move the focused item (⇧ for 10 mm).",
+            "To Tab to every button and switch, turn on System Settings ▸ Keyboard ▸ Keyboard navigation. Everything in the bottom bar is also in the Layout menu.",
         ]),
         .init(id: "cli", title: "Command line", symbol: "terminal", paragraphs: [
             "The same engine runs from Terminal as repeatcrop (or rnc), installed with the app by Homebrew.",

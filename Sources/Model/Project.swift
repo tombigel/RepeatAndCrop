@@ -272,8 +272,7 @@ extension Project {
                 if !ids.contains(item.artwork) { errors.append("manual item refers to unknown artwork '\(item.artwork)'") }
                 if item.rotation != 0 && item.rotation != 90 { errors.append("manual rotation must be 0 or 90") }
                 if item.sheet < 0 || item.sheet >= manual.sheets { errors.append("manual item sheet \(item.sheet) is out of range") }
-                length(item.x, "manual item x")
-                length(item.y, "manual item y")
+                if !(abs(item.x) <= 5000 && abs(item.y) <= 5000) { errors.append("manual item position must be within ±5000 mm") }
             }
         }
         return errors

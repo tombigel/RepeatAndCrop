@@ -117,7 +117,8 @@ enum Exporter {
                     alert.informativeText = "One image per sheet is saved as \(OutputFormat.numbered(url, 1).lastPathComponent) and so on. "
                         + existing.prefix(3).map(\.lastPathComponent).joined(separator: ", ")
                         + (existing.count > 3 ? " and others already exist." : " already \(existing.count == 1 ? "exists" : "exist").")
-                    alert.addButton(withTitle: "Replace")
+                    alert.alertStyle = .warning
+                    alert.addButton(withTitle: "Replace").hasDestructiveAction = true
                     alert.addButton(withTitle: "Cancel")
                     guard alert.runModal() == .alertFirstButtonReturn else { return }
                 }
