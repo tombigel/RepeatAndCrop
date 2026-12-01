@@ -23,6 +23,7 @@ struct RepeatAndCropApp: App {
 struct SettingsView: View {
     @AppStorage(Units.storageKey) private var unit = LengthUnit.regionDefault.rawValue
     @AppStorage(Units.dpiKey) private var dpi = 300.0
+    @AppStorage(SmartField.settingKey) private var smart = true
 
     var body: some View {
         Form {
@@ -33,6 +34,11 @@ struct SettingsView: View {
             NumberField(title: "Pixels counted at", value: $dpi, suffix: "dpi", range: 1...10000)
             Text("Used when lengths show in px. Projects always store millimetres.")
                 .font(.callout).foregroundStyle(.secondary)
+            if SmartField.isAvailable {
+                Toggle("Smart field (experimental)", isOn: $smart)
+                Text("Describe the whole job in a sentence in the Size and count popover. Apple Intelligence reads it on this Mac. When off, the field reads short phrases only.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
         .frame(width: 440)
