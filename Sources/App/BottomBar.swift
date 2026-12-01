@@ -156,11 +156,16 @@ enum MarksPreset: String, CaseIterable, Identifiable {
         case .none: return "None"
         case .guillotine: return "Page edges"
         case .everyCard: return "Around each item"
-        case .crosses: return "Crosses on the items"
-        case .guillotineCrosses: return "Page edges and crosses"
-        case .everyCardCrosses: return "Around each item and crosses"
+        case .crosses: return "Crosses over the items"
+        case .guillotineCrosses: return "Page edges + crosses"
+        case .everyCardCrosses: return "Around each item + crosses"
         case .custom: return "Custom"
         }
+    }
+
+    /// The menu adds a hint where the name alone may not say what it's for.
+    var menuLabel: String {
+        self == .guillotine ? "Page edges (for a guillotine)" : label
     }
 
     static func of(_ m: Project.Marks) -> MarksPreset {
@@ -192,19 +197,10 @@ struct MarksPopover: View {
 
     var body: some View {
         Form {
-            // Two plain questions instead of a list of combinations: lines outside the
-            // artwork, and crosses on it.
-            Section {
-                Picker("Lines", selection: outer) {
-                    Text("None").tag(OuterMarks.none)
-                    Text("Page edges").tag(OuterMarks.page)
-                    Text("Each item").tag(OuterMarks.item)
+            Picker("Marks", selection: preset) {
+                ForEach(MarksPreset.allCases.filter { $0 != .custom || MarksPreset.of(project.marks) == .custom }) {
+                    Text($0.menuLabel).tag($0)
                 }
-                .pickerStyle(.segmented)
-                Text(outerNote).font(.callout).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Toggle("Crosses on the items", isOn: $project.marks.inner.enabled)
-                    .help("A small cross at the corners where items meet, printed over the artwork.")
             }
             if project.marks.outer.enabled {
                 LengthField(title: "Offset", mm: $project.marks.outer.offset, range: 0...100)
@@ -223,24 +219,8 @@ struct MarksPopover: View {
         .popoverForm()
     }
 
-    private enum OuterMarks { case none, page, item }
-
-    private var outer: Binding<OuterMarks> {
-        Binding(get: {
-            !project.marks.outer.enabled ? .none : project.marks.outer.style == .edge ? .page : .item
-        }, set: { v in
-            project.marks.outer.enabled = v != .none
-            if v == .page { project.marks.outer.style = .edge }
-            if v == .item { project.marks.outer.style = .item }
-        })
-    }
-
-    private var outerNote: String {
-        switch outer.wrappedValue {
-        case .none: return "No lines outside the artwork."
-        case .page: return "Short lines in the margin, in line with every cut (for a guillotine)."
-        case .item: return "Short lines at the corners of every item (for cutting each one by hand)."
-        }
+    private var preset: Binding<MarksPreset> {
+        Binding(get: { MarksPreset.of(project.marks) }, set: { $0.apply(to: &project.marks) })
     }
 
     private var autoColor: Binding<Bool> {
