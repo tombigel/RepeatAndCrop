@@ -7,6 +7,14 @@ enum BarItem: String, Identifiable, CaseIterable {
     case sheet, size, spacing, marks
     var id: String { rawValue }
 
+    var popoverWidth: CGFloat {
+        switch self {
+        case .sheet: return 240
+        case .size: return 330
+        case .spacing, .marks: return 290
+        }
+    }
+
     var symbol: String {
         switch self {
         case .sheet: return "doc"
@@ -61,12 +69,12 @@ struct BottomBar: View {
         .accessibilityLabel(label)
         .accessibilityValue(value)
         .popover(isPresented: isOpen, arrowEdge: .top) {
+            // As narrow as each one's controls allow (long notes wrap instead of widening it).
             Group {
-                // The sheet menu is as wide as its longest row; the forms share one width.
                 if item == .sheet {
                     popover(item).frame(minWidth: 220).fixedSize(horizontal: true, vertical: false)
                 } else {
-                    popover(item).frame(width: 360)
+                    popover(item).frame(width: item.popoverWidth)
                 }
             }
             .popoverSurface()

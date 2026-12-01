@@ -32,6 +32,7 @@ struct SheetView: View {
                 ScrollView(zoomed ? [.horizontal, .vertical] : []) {
                     sheet(index: index, scale: scale, size: size, geometry: geometry)
                         .padding(zoomed ? 32 : 0)
+                        .background(FreeScrolling())
                         .frame(minWidth: zoomed ? proxy.size.width : nil, minHeight: zoomed ? proxy.size.height - bottomInset - 96 : nil)
                 }
                 .scrollIndicators(zoomed ? .automatic : .hidden)
@@ -214,5 +215,20 @@ private struct ItemButton: View {
         .accessibilityAction(named: "Move up") { nudge(CGSize(width: 0, height: -1)) }
         .accessibilityAction(named: "Move down") { nudge(CGSize(width: 0, height: 1)) }
         .help("\(name): drag or use the arrow keys to move it")
+    }
+}
+
+/// Two-finger scrolling in any direction when zoomed: AppKit's scroll views lock to the
+/// main axis of a gesture by default (`usesPredominantAxisScrolling`).
+private struct FreeScrolling: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { Finder() }
+    func updateNSView(_ view: NSView, context: Context) { (view as? Finder)?.apply() }
+
+    final class Finder: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            apply()
+        }
+        func apply() { enclosingScrollView?.usesPredominantAxisScrolling = false }
     }
 }
