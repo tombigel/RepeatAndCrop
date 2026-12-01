@@ -6,7 +6,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension UTType {
-    static let repeatCropProject = UTType(exportedAs: "com.tombigel.repeatcrop.project", conformingTo: .json)
+    static let repeatCropProject = UTType(exportedAs: "com.tombigel.repeatcrop.project", conformingTo: .data)
 }
 
 struct ProjectDocument: FileDocument {
@@ -14,6 +14,8 @@ struct ProjectDocument: FileDocument {
     static var writableContentTypes: [UTType] { [.repeatCropProject] }
 
     var project: Project
+    /// Entries of the package this document was read from (§4), by name.
+    var archive: [String: Data] = [:]
 
     init() {
         project = AppDefaults.newProject()
@@ -21,14 +23,29 @@ struct ProjectDocument: FileDocument {
 
     init(configuration: ReadConfiguration) throws {
         guard let data = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
+        if ProjectPackage.isPackage(data) {
+            do {
+                (project, archive) = try ProjectPackage.read(data)
+            } catch let e as ProjectPackage.Failure {
+                throw ProjectError(message: e.message.prefix(1).uppercased() + e.message.dropFirst() + ".")
+            }
+            return
+        }
         guard data.count <= Project.maxFileBytes else {
             throw ProjectError(message: "The project is larger than \(Project.maxFileBytes / 1024 / 1024) MB.")
         }
         project = try Project.decode(data)
     }
 
+    /// Saves a package (§4): every embedded artwork stored under `artwork/`; linked
+    /// artwork (a path that isn't in the package) stays a link.
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: CLI.json(project))
+        let archive = self.archive
+        let (packed, entries) = ProjectPackage.embed(project, bytes: { art in
+            if let path = art.source.path, let entry = archive[path] { return entry }
+            return art.source.data.flatMap { Data(base64Encoded: $0, options: .ignoreUnknownCharacters) }
+        }, isLinked: { art in art.source.data == nil && art.source.path.map { archive[$0] == nil } ?? false })
+        return FileWrapper(regularFileWithContents: ProjectPackage.write(project: packed, entries: entries))
     }
 }
 

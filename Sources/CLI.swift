@@ -15,7 +15,7 @@ enum CLI {
       --bleed 3 [--bleed-around]   --no-rotate   --fit cover|contain
       --copies auto|fill|N
       --marks outer,inner|none   --mark-style item|edge   --mark-offset 2
-      --mark-length 5   --cross-size 6   --mark-weight 0.25   --mark-color '#000'
+      --mark-length 5   --cross-size 6   --mark-weight 0.25   --mark-color '#000'|auto
       --mark-outline          --background '#RRGGBB'|none
       --layout-json          print the Layout as JSON instead of writing a PDF
       --marks-json           print the crop-mark segments as JSON
@@ -214,7 +214,9 @@ enum LayoutCommand {
             case "--mark-weight":
                 guard let w = Double(try value(a)) else { throw CLI.Failure("--mark-weight takes a number of points") }
                 o.markWeight = w
-            case "--mark-color": o.markColor = try CLIValue.color(try value(a))
+            case "--mark-color":
+                let v = try value(a)
+                o.markColor = v.lowercased() == "auto" ? "auto" : try CLIValue.color(v)
             case "--mark-outline": o.markOutline = true
             case "--background":
                 let v = try value(a)
@@ -266,9 +268,10 @@ enum LayoutCommand {
         var project: Project
         var projectFolder: URL?
         var explicit: [String: URL] = [:]
+        var archive: [String: Data] = [:]
         if let path = o.projectPath {
             let url = URL(fileURLWithPath: path)
-            project = try Project.load(from: url)
+            (project, archive) = try Project.loadWithEntries(from: url)
             projectFolder = url.deletingLastPathComponent()
         } else {
             project = defaultProject(art: o.art)
@@ -335,7 +338,7 @@ enum LayoutCommand {
         var infos: [ArtworkInfo] = []
         var sources: [String: Data] = [:]
         for art in project.artwork {
-            if let data = ArtworkLoader.data(for: art, projectFolder: projectFolder, explicit: explicit),
+            if let data = ArtworkLoader.data(for: art, projectFolder: projectFolder, explicit: explicit, archive: archive),
                let info = Inspector.inspect(data: data, id: art.id, page: art.source.page ?? 1) {
                 infos.append(info)
                 sources[art.id] = data
@@ -383,7 +386,14 @@ enum LayoutCommand {
         if o.strict && !layout.warnings.isEmpty { return 1 }
 
         if let savePath = o.savePath {
-            try save(project, to: URL(fileURLWithPath: savePath), projectFolder: projectFolder, explicit: explicit)
+            let url = URL(fileURLWithPath: savePath)
+            if url.pathExtension.lowercased() == "repeatcrop" {
+                // A package with every artwork embedded (§10).
+                let (packed, entries) = ProjectPackage.embed(project, bytes: { sources[$0.id] }, isLinked: { _ in false })
+                try ProjectPackage.write(project: packed, entries: entries).write(to: url, options: .atomic)
+            } else {
+                try save(project, to: url, projectFolder: projectFolder, explicit: explicit)
+            }
         }
         if o.layoutJSON {
             FileHandle.standardOutput.write(CLI.json(layout) + Data("\n".utf8))

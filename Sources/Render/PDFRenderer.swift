@@ -106,22 +106,65 @@ enum PDFRenderer {
             ctx.translateBy(x: 0, y: sheet.height)
             ctx.scaleBy(x: 1, y: -1)
 
-            if let bg = project.sheet.background {
-                ctx.setFillColor(color(bg))
-                ctx.fill(CGRect(x: sheet.margin, y: sheet.margin, width: sheet.printableWidth, height: sheet.printableHeight))
-            }
-            for item in page.items {
-                guard let d = drawables[item.artwork] else { continue }
-                draw(d, item: item, fit: fits[item.artwork] ?? .cover, in: ctx)
-            }
+            drawContent(page, project: project, sheet: sheet, drawables: drawables, fits: fits, in: ctx)
             if index < marks.sheets.count {
-                strokeMarks(marks.sheets[index], project.marks, in: ctx)
+                let segments = marks.sheets[index]
+                var colors: [CGColor]? = nil
+                if project.marks.color == "auto" {
+                    colors = autoColors(segments, page: page, project: project, sheet: sheet, drawables: drawables, fits: fits)
+                }
+                strokeMarks(segments, project.marks, colors: colors, in: ctx)
             }
             ctx.restoreGState()
             ctx.endPDFPage()
         }
         ctx.closePDF()
         return Result(pdf: out as Data, failed: failed)
+    }
+
+    /// Background and artwork of one sheet, in the sheet frame (mm, y down).
+    private static func drawContent(_ page: Layout.Sheet, project: Project, sheet: SheetGeometry,
+                                    drawables: [String: Drawable], fits: [String: Project.Fit], in ctx: CGContext) {
+        if let bg = project.sheet.background {
+            ctx.setFillColor(color(bg))
+            ctx.fill(CGRect(x: sheet.margin, y: sheet.margin, width: sheet.printableWidth, height: sheet.printableHeight))
+        }
+        for item in page.items {
+            guard let d = drawables[item.artwork] else { continue }
+            draw(d, item: item, fit: fits[item.artwork] ?? .cover, in: ctx)
+        }
+    }
+
+    /// `marks.color` = `auto` (§9): draws the sheet at 4 px per mm, then gives each
+    /// segment black or white by the luminance under it (widened by 1 mm).
+    private static func autoColors(_ segments: [[Double]], page: Layout.Sheet, project: Project, sheet: SheetGeometry,
+                                   drawables: [String: Drawable], fits: [String: Project.Fit]) -> [CGColor] {
+        let k = 4.0
+        let w = Int((sheet.width * k).rounded(.up)), h = Int((sheet.height * k).rounded(.up))
+        let black = CGColor(red: 0, green: 0, blue: 0, alpha: 1), white = CGColor(red: 1, green: 1, blue: 1, alpha: 1)
+        guard let bmp = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let raw = bmp.data else { return segments.map { _ in black } }
+        bmp.setFillColor(white)
+        bmp.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        bmp.translateBy(x: 0, y: CGFloat(h))
+        bmp.scaleBy(x: k, y: -k)
+        drawContent(page, project: project, sheet: sheet, drawables: drawables, fits: fits, in: bmp)
+        let px = raw.assumingMemoryBound(to: UInt8.self)
+        func linear(_ c: Double) -> Double { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        return segments.map { s in
+            guard s.count == 4 else { return black }
+            let x0 = max(0, Int(((min(s[0], s[2]) - 1) * k).rounded(.down))), x1 = min(w - 1, Int(((max(s[0], s[2]) + 1) * k).rounded(.up)))
+            let y0 = max(0, Int(((min(s[1], s[3]) - 1) * k).rounded(.down))), y1 = min(h - 1, Int(((max(s[1], s[3]) + 1) * k).rounded(.up)))
+            guard x0 <= x1, y0 <= y1 else { return black }
+            var r = 0.0, g = 0.0, b = 0.0, n = 0.0
+            for y in y0...y1 { for x in x0...x1 {
+                let o = (y * w + x) * 4
+                r += Double(px[o]); g += Double(px[o + 1]); b += Double(px[o + 2]); n += 1
+            } }
+            let L = 0.2126 * linear(r / n / 255) + 0.7152 * linear(g / n / 255) + 0.0722 * linear(b / n / 255)
+            return L > 0.179 ? black : white
+        }
     }
 
     /// One item (§9 placement), in the sheet frame (mm, y down).
@@ -196,26 +239,40 @@ enum PDFRenderer {
     }
 
     /// Crop marks (§9): butt caps; with outline, every segment in white at 3× first.
-    private static func strokeMarks(_ segments: [[Double]], _ marks: Project.Marks, in ctx: CGContext) {
+    /// `colors`: one per segment for `auto`; nil uses `marks.color`.
+    private static func strokeMarks(_ segments: [[Double]], _ marks: Project.Marks, colors: [CGColor]? = nil, in ctx: CGContext) {
         guard !segments.isEmpty else { return }
         let width = marks.weight * 25.4 / 72
-        let path = CGMutablePath()
-        for s in segments where s.count == 4 {
-            path.move(to: CGPoint(x: s[0], y: s[1]))
-            path.addLine(to: CGPoint(x: s[2], y: s[3]))
+        let white = CGColor(red: 1, green: 1, blue: 1, alpha: 1), black = CGColor(red: 0, green: 0, blue: 0, alpha: 1)
+        let fixed = color(marks.color)
+        // Group segments by colour so the drawing order stays: all outlines, then all marks.
+        func path(_ pick: (Int) -> Bool) -> CGPath {
+            let p = CGMutablePath()
+            for (i, s) in segments.enumerated() where s.count == 4 && pick(i) {
+                p.move(to: CGPoint(x: s[0], y: s[1]))
+                p.addLine(to: CGPoint(x: s[2], y: s[3]))
+            }
+            return p
         }
+        let isBlack: (Int) -> Bool = { i in colors.map { $0[i] == black } ?? true }
         ctx.saveGState()
         ctx.setLineCap(.butt)
         if marks.outline {
-            ctx.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
             ctx.setLineWidth(width * 3)
-            ctx.addPath(path)
-            ctx.strokePath()
+            if colors == nil {
+                ctx.setStrokeColor(white); ctx.addPath(path { _ in true }); ctx.strokePath()
+            } else {
+                ctx.setStrokeColor(white); ctx.addPath(path { isBlack($0) }); ctx.strokePath()
+                ctx.setStrokeColor(black); ctx.addPath(path { !isBlack($0) }); ctx.strokePath()
+            }
         }
-        ctx.setStrokeColor(color(marks.color))
         ctx.setLineWidth(width)
-        ctx.addPath(path)
-        ctx.strokePath()
+        if colors == nil {
+            ctx.setStrokeColor(fixed); ctx.addPath(path { _ in true }); ctx.strokePath()
+        } else {
+            ctx.setStrokeColor(black); ctx.addPath(path { isBlack($0) }); ctx.strokePath()
+            ctx.setStrokeColor(white); ctx.addPath(path { !isBlack($0) }); ctx.strokePath()
+        }
         ctx.restoreGState()
     }
 

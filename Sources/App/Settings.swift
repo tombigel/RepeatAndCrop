@@ -138,7 +138,10 @@ private struct MarkSettings: View {
                     ForEach(MarksPreset.allCases.filter { $0 != .custom }) { Text($0.label).tag($0.rawValue) }
                 }
                 NumberField(title: "Weight", value: $weight, suffix: "pt", range: 0.05...10, step: 0.05)
-                ColorPicker("Colour", selection: Binding(get: { Color(hex: color) }, set: { color = $0.hex }), supportsOpacity: false)
+                Toggle("Automatic colour (black or white)", isOn: Binding(get: { color == "auto" }, set: { color = $0 ? "auto" : "#000000" }))
+                if color != "auto" {
+                    ColorPicker("Colour", selection: Binding(get: { Color(hex: color) }, set: { color = $0.hex }), supportsOpacity: false)
+                }
                 Toggle("White outline", isOn: $outline)
             }
         }

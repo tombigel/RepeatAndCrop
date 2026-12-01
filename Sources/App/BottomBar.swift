@@ -177,7 +177,10 @@ struct MarksPopover: View {
                 LengthField(title: "Cross size", mm: $project.marks.inner.size, range: 0.1...100)
             }
             NumberField(title: "Weight", value: $project.marks.weight, suffix: "pt", range: 0.05...10, step: 0.05)
-            ColorPicker("Colour", selection: color, supportsOpacity: false)
+            Toggle("Automatic colour (black or white)", isOn: autoColor)
+            if project.marks.color != "auto" {
+                ColorPicker("Colour", selection: color, supportsOpacity: false)
+            }
             Toggle("White outline", isOn: $project.marks.outline)
         }
         .formStyle(.grouped)
@@ -186,6 +189,10 @@ struct MarksPopover: View {
 
     private var preset: Binding<MarksPreset> {
         Binding(get: { MarksPreset.of(project.marks) }, set: { $0.apply(to: &project.marks) })
+    }
+
+    private var autoColor: Binding<Bool> {
+        Binding(get: { project.marks.color == "auto" }, set: { project.marks.color = $0 ? "auto" : "#000000" })
     }
 
     private var color: Binding<Color> {

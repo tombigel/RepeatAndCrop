@@ -5,6 +5,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import CryptoKit
 
 var failures = 0
 var passed = 0
@@ -19,6 +20,7 @@ func check(_ condition: Bool, _ message: String) {
 }
 
 let tolerance = 0.01
+func sha256Hex(_ d: Data) -> String { SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined() }
 func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) <= tolerance + 1e-9 }
 
 func compareLayout(_ name: String, _ actual: Layout, _ expected: Layout) {
@@ -373,6 +375,34 @@ if FileManager.default.isExecutableFile(atPath: cliPath) {
         }
     } else { check(false, "background render failed: \(rbg.err)") }
     check(cli(svgArgs + ["--background", "green", "--layout-json"]).code == 2, "--background rejects a non-colour")
+    // Automatic mark colour (§9): white over a dark background, black over a light one.
+    func autoMarkGrays(_ background: String) -> [Int]? {
+        let pdf = scratch.appendingPathComponent("auto-\(background.dropFirst()).pdf")
+        let args = svgArgs + ["--background", background, "--marks", "inner,outer", "--mark-weight", "2", "--copies", "4"]
+        guard cli(args + ["--mark-color", "auto", "-o", pdf.path]).code == 0, let page = CGPDFDocument(pdf as CFURL)?.page(at: 1),
+              let segs = (try? JSONDecoder().decode(MarksOutput.self, from: cli(args + ["--marks-json"]).out))?.sheets.first, !segs.isEmpty else { return nil }
+        let s = 4.0, W = 840, H = 1188
+        guard let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.setFillColor(CGColor(gray: 1, alpha: 1)); ctx.fill(CGRect(x: 0, y: 0, width: W, height: H))
+        ctx.scaleBy(x: s * 25.4 / 72, y: s * 25.4 / 72)
+        ctx.drawPDFPage(page)
+        let px = ctx.data!.assumingMemoryBound(to: UInt8.self)
+        return segs.map { seg in
+            let mx = (seg[0] + seg[2]) / 2, my = (seg[1] + seg[3]) / 2
+            return Int(px[(Int(my * s) * W + Int(mx * s)) * 4 + 1])
+        }
+    }
+    if let dark = autoMarkGrays("#101010"), let light = autoMarkGrays("#F0F0F0") {
+        check(dark.allSatisfy { $0 > 200 } && light.allSatisfy { $0 < 60 }, "auto marks: white on dark \(dark.prefix(4)), black on light \(light.prefix(4))")
+    } else { check(false, "auto marks render failed") }
+    // --save-project to .repeatcrop writes a package that --project reads back.
+    let pkg = scratch.appendingPathComponent("job.repeatcrop")
+    let rPkg = cli(svgArgs + ["--save-project", pkg.path, "--layout-json"])
+    let lPkg = cli(["--project", pkg.path, "--layout-json"])
+    check(rPkg.code == 0 && ProjectPackage.isPackage((try? Data(contentsOf: pkg)) ?? Data()) && lPkg.code == 0 && lPkg.out == rPkg.out,
+          "--save-project .repeatcrop writes a package that opens with the same layout")
+
     let r8 = cli([svgURL.path, "--per-sheet", "1", "--layout-json"])
     if let l = try? JSONDecoder().decode(Layout.self, from: r8.out), let item = l.sheets.first?.items.first {
         let ratio = item.rotation == 90 ? item.h / item.w : item.w / item.h
@@ -489,6 +519,39 @@ do {
     let clear = png { _ in }
     check(EdgeColor.of(data: clear) == nil, "no edge colour for transparent edges")
     check(EdgeColor.isWhite("#FDFEFF") && !EdgeColor.isWhite("#1F4E5F"), "near-white is white")
+}
+
+
+// Project packages (§4): every case in spec/packages opens or is refused as listed.
+do {
+    struct Cases: Decodable { struct Case: Decodable { var file: String; var ok: Bool; var why: String }; var artworkSha256: [String: String]; var cases: [Case] }
+    let dir = root.appendingPathComponent("spec/packages")
+    if let data = try? Data(contentsOf: dir.appendingPathComponent("cases.json")), let list = try? JSONDecoder().decode(Cases.self, from: data) {
+        check(list.cases.count >= 10, "package cases found")
+        for c in list.cases {
+            let bytes = (try? Data(contentsOf: dir.appendingPathComponent(c.file))) ?? Data()
+            let result = try? ProjectPackage.read(bytes)
+            if c.ok, let r = result, let art = r.project.artwork.first,
+               let entry = ArtworkLoader.data(for: art, projectFolder: nil, explicit: [:], archive: r.entries) {
+                let hex = sha256Hex(entry)
+                check(hex == list.artworkSha256[art.id], "package \(c.file): artwork bytes match")
+            } else {
+                check(!c.ok && result == nil, "package \(c.file): \(c.ok ? "should open" : "should be refused") (\(c.why))")
+            }
+        }
+    } else { check(false, "spec/packages/cases.json missing; update the spec submodule") }
+    // Write then read: the same project, the bytes under artwork/.
+    var p = LayoutCommand.defaultProject(art: [])
+    let bytes = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3])
+    p.artwork = [.init(id: "a1", name: "card.png", source: .init(path: nil, page: nil, data: bytes.base64EncodedString(), type: "image/png"), fit: .cover, override: nil),
+                 .init(id: "a2", name: "card.png", source: .init(path: nil, page: nil, data: bytes.base64EncodedString(), type: "image/png"), fit: .cover, override: nil)]
+    let (packed, entries) = ProjectPackage.embed(p, bytes: { Data(base64Encoded: $0.source.data ?? "") }, isLinked: { _ in false })
+    let zip = ProjectPackage.write(project: packed, entries: entries)
+    if let back = try? ProjectPackage.read(zip) {
+        check(back.project.artwork.map { $0.source.path ?? "" } == ["artwork/card.png", "artwork/2-card.png"] && back.project.artwork.allSatisfy { $0.source.data == nil }
+              && back.entries["artwork/card.png"] == bytes, "package round trip: unique names, bytes kept, no base64")
+    } else { check(false, "package round trip reads back") }
+    check((try? ProjectPackage.read(Data("PK\u{3}\u{4}xx".utf8))) == nil, "a broken package is refused")
 }
 
 print(failures == 0 ? "✓ \(passed) checks passed" : "✗ \(failures) failed, \(passed) passed")

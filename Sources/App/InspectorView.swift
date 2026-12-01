@@ -9,11 +9,12 @@ struct InspectorView: View {
     let messages: [Message]
     @Bindable var workspace: Workspace
     var replace: (String) -> Void
+    var link: (String) -> Void
 
     var body: some View {
         UnitsReader { units in
             if let id = workspace.selection, let i = project.artwork.firstIndex(where: { $0.id == id }) {
-                ArtworkInspector(project: $project, index: i, layout: layout, workspace: workspace, units: units, replace: replace)
+                ArtworkInspector(project: $project, index: i, layout: layout, workspace: workspace, units: units, replace: replace, link: link)
             } else {
                 ProjectInfo(project: project, layout: layout, messages: messages, workspace: workspace, units: units)
             }
@@ -72,7 +73,7 @@ private struct ProjectInfo: View {
             }
             Section("Output") {
                 LabeledContent("PDF", value: "\(layout.sheets.count) \(layout.sheets.count == 1 ? "page" : "pages")")
-                LabeledContent("Crop marks", value: "\(MarksPreset.of(project.marks).label), \(Units.trimmed(project.marks.weight, digits: 2)) pt")
+                LabeledContent("Crop marks", value: "\(MarksPreset.of(project.marks).label), \(Units.trimmed(project.marks.weight, digits: 2)) pt, \(project.marks.color == "auto" ? "automatic colour" : project.marks.color)")
                 LabeledContent("Messages", value: messages.isEmpty ? "None" : "\(messages.count)")
             }
         }
@@ -101,9 +102,11 @@ private struct ArtworkInspector: View {
     let workspace: Workspace
     let units: Units
     var replace: (String) -> Void
+    var link: (String) -> Void
 
     var body: some View {
         let art = project.artwork[index]
+        let linked = art.source.data == nil && art.source.path.map { workspace.archive[$0] == nil } ?? false
         let placed = layout.sheets.flatMap(\.items).filter { $0.artwork == art.id }.count
         Form {
             Section {
@@ -131,7 +134,16 @@ private struct ArtworkInspector: View {
                     }
                 }
             }
-            Section {
+            Section("File") {
+                LabeledContent("Kept", value: linked ? "Linked: \(art.source.path ?? "")" : "In the project")
+                if linked {
+                    Button("Keep a Copy in the Project") { embedCopy() }
+                        .disabled(workspace.data(art) == nil)
+                } else {
+                    Button("Link to the File Instead…") { link(art.id) }
+                        .disabled(workspace.fileURL == nil)
+                        .help(workspace.fileURL == nil ? "Save the project first: links are kept relative to it." : "The file must be in the project's folder or a folder inside it.")
+                }
                 Button("Replace File…") { replace(art.id) }
                 Button("Remove from Project", role: .destructive) {
                     workspace.selection = nil
@@ -140,6 +152,12 @@ private struct ArtworkInspector: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    private func embedCopy() {
+        let art = project.artwork[index]
+        guard let data = workspace.data(art), let type = Project.Artwork.mimeType(of: data) else { return }
+        project.artwork[index].source = .init(path: nil, page: art.source.page, data: data.base64EncodedString(), type: type)
     }
 
     private func fileDescription(_ art: Project.Artwork) -> String {

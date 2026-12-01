@@ -14,6 +14,7 @@ struct ProjectWindow: View {
     @State private var showMessages = false
     @State private var importing = false
     @State private var replacing: String?
+    @State private var linking: String?
     @State private var exporting = false
     @State private var exportFile: PDFFile?
     /// Problems with files the user tried to add (not layout warnings).
@@ -25,7 +26,9 @@ struct ProjectWindow: View {
     init(document: Binding<ProjectDocument>, fileURL: URL?) {
         _document = document
         self.fileURL = fileURL
-        _workspace = State(initialValue: Workspace(fileURL: fileURL))
+        let ws = Workspace(fileURL: fileURL)
+        ws.archive = document.wrappedValue.archive
+        _workspace = State(initialValue: ws)
     }
 
     var body: some View {
@@ -52,7 +55,8 @@ struct ProjectWindow: View {
         .frame(minWidth: 720, minHeight: 560)
         .inspector(isPresented: $showInspector) {
             InspectorView(project: $document.project, layout: layout, messages: messages, workspace: workspace,
-                          replace: { id in replacing = id; importing = true })
+                          replace: { id in replacing = id; importing = true },
+                          link: { id in linking = id; importing = true })
                 .inspectorColumnWidth(min: 250, ideal: 290, max: 380)
         }
         .toolbar { toolbar(messages: messages) }
@@ -69,9 +73,12 @@ struct ProjectWindow: View {
             }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: Self.artworkTypes,
-                      allowsMultipleSelection: replacing == nil) { result in
-            if case .success(let urls) = result { add(urls) }
+                      allowsMultipleSelection: replacing == nil && linking == nil) { result in
+            if case .success(let urls) = result {
+                if let id = linking, let url = urls.first { link(id, to: url) } else { add(urls) }
+            }
             replacing = nil
+            linking = nil
         }
         .fileExporter(isPresented: $exporting, document: exportFile, contentType: .pdf,
                       defaultFilename: (fileURL?.deletingPathExtension().lastPathComponent ?? "Sheets") + ".pdf") { _ in
@@ -272,6 +279,22 @@ struct ProjectWindow: View {
         document.project.sheet.background = color
         workspace.autoBackground = color
         workspace.dismissed.remove("auto-background")
+    }
+
+    /// Links an artwork to a file in the project's folder (or below), by relative path (§4, §13).
+    private func link(_ id: String, to url: URL) {
+        guard let folder = fileURL?.deletingLastPathComponent(), let i = document.project.artwork.firstIndex(where: { $0.id == id }) else { return }
+        guard let rel = ArtworkLoader.relativePath(of: url, to: folder) else {
+            fileErrors.append(Message(id: "link:\(UUID().uuidString)", title: "\(url.lastPathComponent) can't be linked",
+                                      detail: "Linked files must be in the project's folder or a folder inside it.", artwork: id))
+            return
+        }
+        guard let data = Inspector.read(url: url), Inspector.inspect(data: data, id: "check") != nil else {
+            fileErrors.append(Message(id: "link:\(UUID().uuidString)", title: "\(url.lastPathComponent) can't be used",
+                                      detail: "Use a JPEG, PNG, PDF or SVG file under 200 MB.", artwork: id))
+            return
+        }
+        document.project.artwork[i].source = .init(path: rel, page: document.project.artwork[i].source.page, data: nil, type: nil)
     }
 
     private func export() {

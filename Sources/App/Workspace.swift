@@ -18,6 +18,8 @@ struct Message: Identifiable, Equatable {
 final class Workspace {
     /// The document's file, to find artwork stored by path next to it.
     var fileURL: URL?
+    /// The package's entries (embedded artwork by path).
+    @ObservationIgnored var archive: [String: Data] = [:]
     /// Selected artwork id; nil shows project info in the inspector.
     var selection: String?
     /// The sheet shown.
@@ -46,7 +48,7 @@ final class Workspace {
     func data(_ art: Project.Artwork) -> Data? {
         let k = Self.key(art)
         if let hit = dataCache[art.id], hit.key == k { return hit.data }
-        let d = ArtworkLoader.data(for: art, projectFolder: fileURL?.deletingLastPathComponent(), explicit: [:])
+        let d = ArtworkLoader.data(for: art, projectFolder: fileURL?.deletingLastPathComponent(), explicit: [:], archive: archive)
         dataCache[art.id] = (k, d)
         return d
     }

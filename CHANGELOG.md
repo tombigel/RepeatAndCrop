@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Project packages (spec 7e36921): `.repeatcrop` files are ZIP packages with `project.json` and the artwork under `artwork/` (stored as is). The app saves packages; each artwork is kept in the project or linked to a file in the project's folder (inspector: "Link to the File Instead…" / "Keep a Copy in the Project"). Every reading rule of §4 is checked; all of `spec/packages` opens or is refused as listed. The CLI reads packages with `--project` and writes one with `--save-project FILE.repeatcrop`.
+- Automatic mark colour (`marks.color` = `auto`, `--mark-color auto`): each mark is black or white by the luminance under it; the outline takes the other colour. Toggle in the Crop marks popover and in Settings.
 - UX pass (1 Dec 2026): the Sheet menu follows the mock (orientation, favourites with stars, your sizes, All sizes one level down, custom size, Edit sizes); popovers and notifications are opaque; every number field has a stepper and steps with ↑ ↓ (⇧ for 10); the toolbar shows text (Artwork N, Print, a prominent Export PDF); Settings has General, New projects, Crop marks and Sizes (manage favourites, hide, add, delete, import, export); View ▸ Switch Units (⌃⌘U). New projects start from your defaults: sheet from the region, 3 mm bleed around, guillotine marks.
 - Drag an item, or move it with the arrow keys or VoiceOver actions, to pin the layout where you put it (the spec's `manual`); "Back to automatic" returns to auto layout.
 - Automatic background: when every artwork has one solid edge colour, the background takes it, with a notification and "Remove background" (Settings can turn this off). "Warn below" sets the low-dpi threshold.

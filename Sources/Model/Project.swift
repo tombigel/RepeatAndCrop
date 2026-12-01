@@ -135,11 +135,21 @@ struct ProjectError: LocalizedError, Equatable {
 
 extension Project {
     static func load(from url: URL) throws -> Project {
+        try loadWithEntries(from: url).project
+    }
+
+    /// The project and, for a package (§4), its archive entries.
+    static func loadWithEntries(from url: URL) throws -> (project: Project, entries: [String: Data]) {
         let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
-        if let size = attributes[.size] as? NSNumber, size.intValue > maxFileBytes {
-            throw ProjectError(message: "file is larger than \(maxFileBytes / 1024 / 1024) MB")
+        if let size = attributes[.size] as? NSNumber, size.intValue > ProjectPackage.maxTotalBytes {
+            throw ProjectError(message: "file is larger than 1 GB")
         }
-        return try decode(Data(contentsOf: url))
+        let data = try Data(contentsOf: url)
+        if ProjectPackage.isPackage(data) {
+            do { return try ProjectPackage.read(data) } catch let e as ProjectPackage.Failure { throw ProjectError(message: e.message) }
+        }
+        guard data.count <= maxFileBytes else { throw ProjectError(message: "file is larger than \(maxFileBytes / 1024 / 1024) MB") }
+        return (try decode(data), [:])
     }
 
     static func decode(_ data: Data) throws -> Project {
@@ -183,8 +193,8 @@ extension Project {
         if grid.perSheet < 1 { errors.append("grid perSheet must be at least 1") }
         if copies.n < 0 { errors.append("copies n must be 0 or more") }
         if !(marks.weight > 0 && marks.weight <= 10) { errors.append("mark weight must be between 0 and 10 pt") }
-        if marks.color.range(of: "^#[0-9A-Fa-f]{6}$", options: .regularExpression) == nil {
-            errors.append("mark color must look like #RRGGBB")
+        if marks.color != "auto", marks.color.range(of: "^#[0-9A-Fa-f]{6}$", options: .regularExpression) == nil {
+            errors.append("mark color must look like #RRGGBB or be auto")
         }
         if let bg = sheet.background, bg.range(of: "^#[0-9A-Fa-f]{6}$", options: .regularExpression) == nil {
             errors.append("sheet background must look like #RRGGBB")

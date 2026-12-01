@@ -26,7 +26,8 @@ enum ArtworkLoader {
 
     /// The artwork's bytes: embedded data, a file the user named (`explicit`), or a
     /// path relative to the project folder. Nil when it cannot be read.
-    static func data(for art: Project.Artwork, projectFolder: URL?, explicit: [String: URL]) -> Data? {
+    static func data(for art: Project.Artwork, projectFolder: URL?, explicit: [String: URL], archive: [String: Data] = [:]) -> Data? {
+        if let path = art.source.path, let entry = archive[path] { return entry }
         if let b64 = art.source.data {
             guard b64.utf8.count <= ArtworkLimits.maxFileBytes / 3 * 4 + 4 else { return nil }
             return Data(base64Encoded: b64, options: .ignoreUnknownCharacters)
