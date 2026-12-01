@@ -46,23 +46,30 @@ struct SheetView: View {
                             .frame(minWidth: proxy.size.width, minHeight: proxy.size.height)
                     }
                     .frame(width: proxy.size.width, height: proxy.size.height)
-                    // Hand tool: dragging anywhere moves the sheet.
-                    .overlay {
-                        if workspace.tool == .hand {
-                            Color.clear.contentShape(Rectangle())
-                                .gesture(DragGesture(minimumDistance: 0)
-                                    .onChanged { v in
-                                        let last = handLast ?? .zero
-                                        workspace.pan(by: CGSize(width: v.translation.width - last.width, height: v.translation.height - last.height))
-                                        handLast = v.translation
-                                    }
-                                    .onEnded { _ in handLast = nil })
-                                .onHover { inside in if inside { NSCursor.openHand.push() } else { NSCursor.pop() } }
-                        }
-                    }
                 }
             }
             .onChange(of: fit, initial: true) { _, f in workspace.fitScale = f }
+            // Hand tool: one layer over the whole canvas takes every click and drag, so
+            // nothing on the sheet can be selected; dragging moves the zoomed sheet.
+            .overlay {
+                if workspace.tool == .hand {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .gesture(DragGesture(minimumDistance: 0)
+                            .onChanged { v in
+                                let last = handLast ?? .zero
+                                workspace.pan(by: CGSize(width: v.translation.width - last.width, height: v.translation.height - last.height))
+                                handLast = v.translation
+                                NSCursor.closedHand.set()
+                            }
+                            .onEnded { _ in handLast = nil; NSCursor.openHand.set() })
+                        .onContinuousHover { phase in
+                            if case .active = phase { (handLast == nil ? NSCursor.openHand : NSCursor.closedHand).set() }
+                            else { NSCursor.arrow.set() }
+                        }
+                        .accessibilityHidden(true)
+                }
+            }
             .contentShape(Rectangle())
             .gesture(
                 MagnifyGesture()

@@ -302,6 +302,10 @@ struct ProjectWindow: View {
                 document.project.artwork[i].name = String(name.prefix(256))
                 replacing = nil
             } else {
+                // The first artwork sets the item's shape.
+                if document.project.artwork.isEmpty, let info = Inspector.inspect(data: data, id: "first") {
+                    document.project.adoptShape(of: info)
+                }
                 let used = Set(document.project.artwork.map(\.id))
                 let id = (1...).lazy.map { "a\($0)" }.first { !used.contains($0) }!
                 document.project.artwork.append(.init(id: id, name: String(name.prefix(256)), source: source, fit: .cover, override: nil))

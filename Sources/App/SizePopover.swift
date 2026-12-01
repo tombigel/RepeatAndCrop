@@ -6,6 +6,8 @@ import SwiftUI
 
 struct SizePopover: View {
     @Binding var project: Project
+    /// The first artwork, for "Artwork's shape".
+    var firstArtwork: ArtworkInfo? = nil
     @AppStorage(SmartField.settingKey) private var smartEnabled = true
     @State private var artworkPresets: [ArtworkPreset] = []
     @State private var sheetPresets: [SheetPreset] = []
@@ -24,6 +26,10 @@ struct SizePopover: View {
                     if project.grid.sizing == .fixed {
                         Picker("Preset", selection: preset) {
                             Text("Custom").tag("")
+                            if ArtworkShape.aspect(firstArtwork) != nil {
+                                Text("Artwork's shape").tag(Self.artworkShapeTag)
+                            }
+                            Divider()
                             ForEach(artworkPresets, id: \.name) { p in
                                 Text("\(p.name) (\(units.format(p.w, p.h)))").tag(p.name)
                             }
@@ -81,8 +87,14 @@ struct SizePopover: View {
         Binding(get: { project.grid.sizing == .fitNMax }, set: { project.grid.sizing = $0 ? .fitNMax : .fitN })
     }
 
+    static let artworkShapeTag = "\u{1}artwork"
+
     private var preset: Binding<String> {
         Binding(get: { project.grid.preset ?? "" }, set: { name in
+            if name == Self.artworkShapeTag, let info = firstArtwork {
+                project.adoptShape(of: info)
+                return
+            }
             guard let p = artworkPresets.first(where: { $0.name == name }) else { project.grid.preset = nil; return }
             SizePhrase.apply(.size(w: p.w, h: p.h, preset: p.name, bleed: p.bleed, bleedModel: p.bleedModel), to: &project)
         })

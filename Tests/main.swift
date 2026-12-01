@@ -647,5 +647,21 @@ do {
     } else { check(false, "--bleed-proportional failed: \(r.err)") }
 }
 
+// Item shape from the artwork (the first artwork added sets it).
+do {
+    let photo = ArtworkInfo(id: "p", kind: .raster, pixelWidth: 4000, pixelHeight: 2828)
+    let a = ArtworkShape.size(for: photo, keepingLongSide: 85, printable: (190, 277))
+    check(a.map { near($0.w, 85) && near($0.h, 60.1) } == true, "photo shape keeps the long side: \(String(describing: a))")
+    let tall = ArtworkInfo(id: "t", kind: .raster, pixelWidth: 1000, pixelHeight: 2000)
+    let b = ArtworkShape.size(for: tall, keepingLongSide: 85, printable: (190, 277))
+    check(b.map { near($0.w, 42.5) && near($0.h, 85) } == true, "portrait photo shape: \(String(describing: b))")
+    let poster = ArtworkInfo(id: "v", kind: .vector, pageWidth: 300, pageHeight: 200)
+    let c = ArtworkShape.size(for: poster, keepingLongSide: 85, printable: (190, 277))
+    check(c.map { near($0.w, 277) && near($0.h, 184.7) } == true, "vector keeps its real size, shrunk to fit: \(String(describing: c))")
+    let card = ArtworkInfo(id: "c", kind: .vector, pageWidth: 90, pageHeight: 50)
+    check(ArtworkShape.size(for: card, keepingLongSide: 85, printable: (190, 277)).map { near($0.w, 90) && near($0.h, 50) } == true,
+          "vector that fits keeps its size")
+}
+
 print(failures == 0 ? "✓ \(passed) checks passed" : "✗ \(failures) failed, \(passed) passed")
 exit(failures == 0 ? 0 : 1)
