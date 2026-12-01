@@ -61,9 +61,12 @@ private struct ProjectInfo: View {
                 }
                 ForEach(project.artwork, id: \.id) { art in
                     Button { workspace.selection = art.id } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(art.name).lineLimit(1)
-                            Text(quality(art)).font(.caption).foregroundStyle(.secondary)
+                        HStack(spacing: 10) {
+                            ArtworkThumb(image: workspace.thumbnail(art), height: 26)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(art.name).lineLimit(1)
+                                Text(quality(art)).font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
@@ -73,7 +76,9 @@ private struct ProjectInfo: View {
             }
             Section("Output") {
                 LabeledContent("PDF", value: "\(layout.sheets.count) \(layout.sheets.count == 1 ? "page" : "pages")")
-                LabeledContent("Crop marks", value: "\(MarksPreset.of(project.marks).label), \(Units.trimmed(project.marks.weight, digits: 2)) pt, \(project.marks.color == "auto" ? "automatic colour" : project.marks.color)")
+                LabeledContent("Crop marks", value: MarksPreset.of(project.marks).label)
+                LabeledContent("Mark weight", value: "\(Units.trimmed(project.marks.weight, digits: 2)) pt")
+                LabeledContent("Mark colour", value: project.marks.color == "auto" ? "Automatic" : project.marks.color)
                 LabeledContent("Messages", value: messages.isEmpty ? "None" : "\(messages.count)")
             }
         }
@@ -110,7 +115,10 @@ private struct ArtworkInspector: View {
         let placed = layout.sheets.flatMap(\.items).filter { $0.artwork == art.id }.count
         Form {
             Section {
-                TextField("Name", text: $project.artwork[index].name)
+                HStack(spacing: 12) {
+                    ArtworkThumb(image: workspace.thumbnail(art), height: 40)
+                    TextField("Name", text: $project.artwork[index].name)
+                }
                 LabeledContent("File", value: fileDescription(art))
                 LabeledContent("On the sheets", value: "\(placed) \(placed == 1 ? "copy" : "copies")")
             }

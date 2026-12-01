@@ -141,6 +141,7 @@ private struct ItemButton: View {
     let dragChanged: (CGSize) -> Void
     let dragEnded: (CGSize) -> Void
     let nudge: (CGSize) -> Void
+    @FocusState private var focused: Bool
 
     var body: some View {
         Button(action: select) {
@@ -148,8 +149,13 @@ private struct ItemButton: View {
                 .fill(Color.accentColor.opacity(dragging ? 0.12 : 0))
                 .contentShape(Rectangle())
                 .overlay(Rectangle().strokeBorder(Color.accentColor, lineWidth: selected || dragging ? 2.5 : 0))
+                // Keyboard focus: a thin dashed line, so it isn't mistaken for the selection.
+                .overlay(Rectangle().strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                    .padding(-3).opacity(focused && !selected ? 1 : 0))
         }
         .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .focused($focused)
         .frame(width: frame.width, height: frame.height)
         .offset(x: frame.minX + offset.width, y: frame.minY + offset.height)
         .highPriorityGesture(

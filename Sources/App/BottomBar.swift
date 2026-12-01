@@ -122,7 +122,7 @@ struct BleedPopover: View {
 }
 
 enum MarksPreset: String, CaseIterable, Identifiable {
-    case none, guillotine, everyCard, crosses, guillotineCrosses, custom
+    case none, guillotine, everyCard, crosses, guillotineCrosses, everyCardCrosses, custom
     var id: String { rawValue }
 
     var label: String {
@@ -132,6 +132,7 @@ enum MarksPreset: String, CaseIterable, Identifiable {
         case .everyCard: return "Every card"
         case .crosses: return "Crosses only"
         case .guillotineCrosses: return "Guillotine and crosses"
+        case .everyCardCrosses: return "Every card and crosses"
         case .custom: return "Custom"
         }
     }
@@ -143,7 +144,7 @@ enum MarksPreset: String, CaseIterable, Identifiable {
         case (true, .item, false): return .everyCard
         case (false, _, true): return .crosses
         case (true, .edge, true): return .guillotineCrosses
-        default: return .custom
+        case (true, .item, true): return .everyCardCrosses
         }
     }
 
@@ -154,6 +155,7 @@ enum MarksPreset: String, CaseIterable, Identifiable {
         case .everyCard: m.outer.enabled = true; m.outer.style = .item; m.inner.enabled = false
         case .crosses: m.outer.enabled = false; m.inner.enabled = true
         case .guillotineCrosses: m.outer.enabled = true; m.outer.style = .edge; m.inner.enabled = true
+        case .everyCardCrosses: m.outer.enabled = true; m.outer.style = .item; m.inner.enabled = true
         case .custom: break
         }
     }

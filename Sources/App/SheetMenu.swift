@@ -178,3 +178,21 @@ struct MenuHeader: View {
 struct MenuSeparator: View {
     var body: some View { Divider().padding(.vertical, 4).padding(.horizontal, 6) }
 }
+
+/// An artwork thumbnail for lists (decorative: the name next to it is read instead).
+struct ArtworkThumb: View {
+    let image: CGImage?
+    var height: CGFloat = 22
+    var body: some View {
+        Group {
+            if let image {
+                Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: .fit)
+            } else {
+                Image(systemName: "questionmark.square.dashed").foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: height * 1.6, height: height)
+        .clipShape(RoundedRectangle(cornerRadius: 3))
+        .accessibilityHidden(true)
+    }
+}

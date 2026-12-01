@@ -50,7 +50,8 @@ enum EdgeColor {
     /// Near white: matching it changes nothing worth a notification.
     static func isWhite(_ hex: String) -> Bool { same(hex, "#FFFFFF") }
 
-    private static func thumbnail(data: Data, page: Int) -> CGImage? {
+    /// A small upright image of the artwork (about 192 px on its long side).
+    static func thumbnail(data: Data, page: Int) -> CGImage? {
         switch Inspector.kind(of: data) {
         case .image:
             guard let src = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }

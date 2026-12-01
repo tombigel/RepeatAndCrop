@@ -32,6 +32,16 @@ final class Workspace {
     @ObservationIgnored private var dataCache: [String: (key: String, data: Data?)] = [:]
     @ObservationIgnored private var infoCache: [String: (key: String, info: ArtworkInfo?)] = [:]
     @ObservationIgnored private var edgeCache: [String: (key: String, color: String?)] = [:]
+    @ObservationIgnored private var thumbCache: [String: (key: String, image: CGImage?)] = [:]
+
+    /// A small picture of the artwork for lists.
+    func thumbnail(_ art: Project.Artwork) -> CGImage? {
+        let k = Self.key(art)
+        if let hit = thumbCache[art.id], hit.key == k { return hit.image }
+        let image = data(art).flatMap { EdgeColor.thumbnail(data: $0, page: art.source.page ?? 1) }
+        thumbCache[art.id] = (k, image)
+        return image
+    }
     /// The user removed an automatic background in this window: don't set it again.
     var autoBackgroundDeclined = false
     /// The colour the app last set automatically, to offer removing it.

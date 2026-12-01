@@ -116,9 +116,13 @@ struct ProjectWindow: View {
                 .keyboardShortcut("e")
                 .disabled(document.project.artwork.isEmpty)
             Button { showMessages.toggle() } label: {
-                Label(messages.isEmpty ? "Messages" : "Messages (\(messages.count))",
-                      systemImage: messages.isEmpty ? "bell" : "bell.badge")
+                if messages.isEmpty {
+                    Label("Messages", systemImage: "bell")
+                } else {
+                    Label("\(messages.count)", systemImage: "bell.badge").labelStyle(.titleAndIcon)
+                }
             }
+            .accessibilityLabel(messages.isEmpty ? "Messages, none" : "Messages, \(messages.count)")
             .help(messages.isEmpty ? "No messages" : "\(messages.count) messages")
             .popover(isPresented: $showMessages, arrowEdge: .bottom) { messageList(messages).frame(width: 340).popoverSurface() }
             Button { showInspector.toggle() } label: { Label("Inspector", systemImage: "sidebar.trailing") }
@@ -136,6 +140,7 @@ struct ProjectWindow: View {
             ForEach(Array(document.project.artwork.enumerated()), id: \.element.id) { i, art in
                 let placed = placedLayout.sheets.flatMap(\.items).filter { $0.artwork == art.id }.count
                 HStack(spacing: 8) {
+                    ArtworkThumb(image: workspace.thumbnail(art))
                     Button { workspace.selection = art.id; showList = false } label: {
                         Text(art.name).lineLimit(1)
                             .frame(maxWidth: .infinity, alignment: .leading)
