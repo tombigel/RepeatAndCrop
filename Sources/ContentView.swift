@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Placeholder window until the layout engine and the UX are built.
+/// Placeholder window until the UX is designed; the CLI covers every feature.
 struct ContentView: View {
     var body: some View {
         VStack(spacing: 12) {
@@ -10,7 +10,7 @@ struct ContentView: View {
             Text("Fill a sheet with your artwork, add bleed and crop marks, export a print-ready PDF.")
                 .multilineTextAlignment(.center)
                 .foregroundColor(.secondary)
-            Text("Version \(AppVersion.string). The layout engine is not built yet.")
+            Text("Version \(AppVersion.string). The app window comes with the UX design; the repeatcrop command does everything today.")
                 .font(.footnote)
                 .foregroundColor(.secondary)
         }
