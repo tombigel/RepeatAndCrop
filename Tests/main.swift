@@ -718,5 +718,34 @@ do {
     check(stopped.pdf.isEmpty, "a cancelled render returns no PDF")
 }
 
+// Security limits (§13), from the security review.
+do {
+    var p = LayoutCommand.defaultProject(art: [])
+    p.grid.sizing = .fitN; p.grid.perSheet = 4_000_000_000
+    check(!p.validationErrors().isEmpty, "perSheet over 5,000 is refused")
+    var q = LayoutCommand.defaultProject(art: []); q.copies = .init(mode: .exact, n: 4_000_000_000)
+    check(!q.validationErrors().isEmpty, "copies over 5,000 are refused")
+    var r = LayoutCommand.defaultProject(art: []); r.manual = .init(sheets: 30_000_000, items: [])
+    check(!r.validationErrors().isEmpty, "manual sheets over 5,000 are refused")
+    // Even unvalidated, layout stays bounded and quick.
+    q.artwork = [.init(id: "a1", name: "a", source: .init(path: "a.png"), fit: .cover, override: nil)]
+    let start = Date()
+    let l = LayoutEngine.layout(q, infos: [ArtworkInfo(id: "a1", kind: .raster, pixelWidth: 100, pixelHeight: 100)])
+    check(Date().timeIntervalSince(start) < 5 && l.sheets.flatMap(\.items).count <= 5000, "huge copies stop at the 5,000-item limit quickly")
+    // A PNG header claiming 25,000 × 20,000 px (500 MP) is refused before decoding.
+    func pngHeader(_ w: UInt32, _ h: UInt32) -> Data {
+        var d = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        var ihdr = Data("IHDR".utf8)
+        for v in [w, h] { ihdr += withUnsafeBytes(of: v.bigEndian) { Data($0) } }
+        ihdr += Data([8, 2, 0, 0, 0])
+        d += withUnsafeBytes(of: UInt32(13).bigEndian) { Data($0) } + ihdr + withUnsafeBytes(of: CRC32.of(ihdr).bigEndian) { Data($0) }
+        return d
+    }
+    check(Inspector.inspect(data: pngHeader(25_000, 20_000), id: "b") == nil, "a 500 MP image is refused")
+    // CSS references to anything but the document or data: are neutralised.
+    let css = SVG.cleanCSS("fill: url(http://x/a.svg#p); @import url('http://x/s.css'); stroke: url(#ok); background: url(data:image/png;base64,AA)")
+    check(!css.contains("http") && css.contains("url(#ok)") && css.contains("data:image/png"), "CSS url() and @import cleaned: \(css)")
+}
+
 print(failures == 0 ? "✓ \(passed) checks passed" : "✗ \(failures) failed, \(passed) passed")
 exit(failures == 0 ? 0 : 1)

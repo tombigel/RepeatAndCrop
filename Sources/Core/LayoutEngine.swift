@@ -116,7 +116,7 @@ enum LayoutEngine {
         let offset: Double
         if let manual = project.manual {
             placed = manualItems(manual, oriented)
-            sheetCount = max(1, manual.sheets)
+            sheetCount = min(max(1, manual.sheets), maxItems) // validated ≤ 5,000; clamped here too
             offset = 0
         } else {
             placed = autoPlace(project, oriented, aw: aw, ah: ah, gx: gx, gy: gy)
@@ -198,14 +198,14 @@ enum LayoutEngine {
         for art in shared {
             guard let o = oriented[art.id] else { continue }
             let k = art.copies.map { max(0, $0) } ?? sharedCopies
-            for _ in 0..<k where placed.count < maxItems { _ = place(o, mayAddSheet: true) }
+            for _ in 0..<min(k, maxItems) { if placed.count >= maxItems { break }; _ = place(o, mayAddSheet: true) }
         }
         for art in overrides {
             guard let o = oriented[art.id], let g = art.override else { continue }
             let fitMode = g.sizing != .fixed
             if fitMode && itemsOnSheet[s] > 0 { newSheet() }
             let k = fitMode ? g.perSheet : max(1, g.qty)
-            for _ in 0..<max(0, k) where placed.count < maxItems { _ = place(o, mayAddSheet: true) }
+            for _ in 0..<min(max(0, k), maxItems) { if placed.count >= maxItems { break }; _ = place(o, mayAddSheet: true) }
         }
 
         // Fill pass.

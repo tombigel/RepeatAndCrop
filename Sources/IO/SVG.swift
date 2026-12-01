@@ -52,7 +52,7 @@ enum SVG {
         default: return nil
         }
         let limit = Double(ArtworkLimits.maxPixels)
-        guard px.0 > 0, px.1 > 0, px.0 <= limit, px.1 <= limit else { return nil }
+        guard px.0 > 0, px.1 > 0, px.0 <= limit, px.1 <= limit, px.0 * px.1 <= ArtworkLimits.maxArea else { return nil }
 
         let warnings = checkWarnings(root)
         let dpi = imageDpi(root: root, natural: px, viewBox: viewBox)
@@ -289,10 +289,20 @@ enum SVG {
             let value = (attr.stringValue ?? "").trimmingCharacters(in: trimSet).lowercased()
             if name.hasPrefix("on") || (name == "href" && !value.hasPrefix("#") && !value.hasPrefix("data:")) {
                 element.removeAttribute(forName: attr.name ?? "")
+            } else if value.contains("url(") || value.contains("@import"), let raw = attr.stringValue {
+                // style="…", fill="url(…)": only same-document and data: references stay.
+                attr.stringValue = cleanCSS(raw)
             }
         }
         for child in element.children ?? [] {
-            guard let e = child as? XMLElement else { continue }
+            guard let e = child as? XMLElement else {
+                // Text inside <style>: the same CSS cleaning.
+                if (element.localName ?? "").lowercased() == "style", let text = child.stringValue,
+                   text.lowercased().contains("url(") || text.lowercased().contains("@import") {
+                    child.stringValue = cleanCSS(text)
+                }
+                continue
+            }
             let local = (e.localName ?? "").lowercased()
             if local == "script" || local == "foreignobject" {
                 e.detach()
@@ -300,5 +310,18 @@ enum SVG {
                 sanitize(e)
             }
         }
+    }
+
+    /// Defence in depth (§9 step 6): CSS `url(…)` that isn't `#…` or `data:` becomes
+    /// `url(#none)`, and `@import` rules are dropped. The renderers fetch nothing anyway.
+    static func cleanCSS(_ css: String) -> String {
+        var out = css
+        if let re = try? NSRegularExpression(pattern: #"url\(\s*(['"]?)\s*(?!#|data:)[^)]*\)"#, options: .caseInsensitive) {
+            out = re.stringByReplacingMatches(in: out, range: NSRange(out.startIndex..., in: out), withTemplate: "url(#none)")
+        }
+        if let re = try? NSRegularExpression(pattern: #"@import[^;]*;?"#, options: .caseInsensitive) {
+            out = re.stringByReplacingMatches(in: out, range: NSRange(out.startIndex..., in: out), withTemplate: "")
+        }
+        return out
     }
 }

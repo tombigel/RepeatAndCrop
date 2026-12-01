@@ -62,7 +62,8 @@ enum PDFRenderer {
             let image = isJPEG
                 ? CGImage(jpegDataProviderSource: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
                 : CGImage(pngDataProviderSource: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
-            guard let image, image.width <= ArtworkLimits.maxPixels, image.height <= ArtworkLimits.maxPixels else { return nil }
+            guard let image, image.width <= ArtworkLimits.maxPixels, image.height <= ArtworkLimits.maxPixels,
+                  Double(image.width) * Double(image.height) <= ArtworkLimits.maxArea else { return nil }
             var orientation = 1
             if let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
                let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
@@ -196,7 +197,8 @@ enum PDFRenderer {
     /// segment black or white by the luminance under it (widened by 1 mm).
     private static func autoColors(_ segments: [[Double]], page: Layout.Sheet, project: Project, sheet: SheetGeometry,
                                    drawables: [String: Drawable], fits: [String: Project.Fit]) -> [CGColor] {
-        let k = 4.0
+        // 4 px per mm, lowered for very large sheets so the bitmap stays under 64 MP (§13).
+        let k = min(4.0, (64_000_000 / max(1, sheet.width * sheet.height)).squareRoot())
         let w = Int((sheet.width * k).rounded(.up)), h = Int((sheet.height * k).rounded(.up))
         let black = CGColor(red: 0, green: 0, blue: 0, alpha: 1), white = CGColor(red: 1, green: 1, blue: 1, alpha: 1)
         guard let bmp = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,

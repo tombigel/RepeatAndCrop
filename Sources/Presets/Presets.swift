@@ -234,6 +234,12 @@ enum PresetsStore {
 
     static func load() throws -> Presets {
         guard FileManager.default.fileExists(atPath: url.path) else { return Presets(user: PresetsFile()) }
+        // Check the size and type before reading (1 MB limit, regular files only).
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        guard (attributes[.type] as? FileAttributeType) == .typeRegular,
+              ((attributes[.size] as? NSNumber)?.intValue ?? 0) <= 1_048_576 else {
+            throw ProjectError(message: "the presets file is not a regular file under 1 MB")
+        }
         return Presets(user: try PresetsFile.decode(Data(contentsOf: url)))
     }
 

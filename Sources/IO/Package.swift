@@ -92,6 +92,8 @@ enum ProjectPackage {
         var out: [String: Data] = [:]
         for e in central {
             guard u32(e.offset) == 0x0403_4B50 else { throw fail("a damaged entry") }
+            // The local header must agree with the central directory: no encryption, same method.
+            guard u16(e.offset + 6) & 1 == 0, UInt16(u16(e.offset + 8)) == e.method else { throw fail("'\(e.name)' has a local header that disagrees") }
             let start = e.offset + 30 + u16(e.offset + 26) + u16(e.offset + 28)
             guard start >= 0, start + e.compressed <= b.count else { throw fail("an entry past the end") }
             let raw = Data(b[start..<(start + e.compressed)])

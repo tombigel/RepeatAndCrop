@@ -159,6 +159,8 @@ extension Project {
     /// The project and, for a package (§4), its archive entries.
     static func loadWithEntries(from url: URL) throws -> (project: Project, entries: [String: Data]) {
         let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        // Only regular files (a FIFO or device would read without end), within the limit.
+        guard (attributes[.type] as? FileAttributeType) == .typeRegular else { throw ProjectError(message: "not a regular file") }
         if let size = attributes[.size] as? NSNumber, size.intValue > ProjectPackage.maxTotalBytes {
             throw ProjectError(message: "file is larger than 1 GB")
         }
@@ -208,8 +210,12 @@ extension Project {
         size(grid.w, "grid width")
         size(grid.h, "grid height")
         length(grid.bleed, "grid bleed")
-        if grid.perSheet < 1 { errors.append("grid perSheet must be at least 1") }
-        if copies.n < 0 { errors.append("copies n must be 0 or more") }
+        // §13 project limits: counts that drive loops are capped at 5,000.
+        func count(_ v: Int, _ name: String, min lo: Int) {
+            if !(lo...5000).contains(v) { errors.append("\(name) must be \(lo) to 5000") }
+        }
+        count(grid.perSheet, "grid perSheet", min: 1)
+        count(copies.n, "copies n", min: 0)
         if !(marks.weight > 0 && marks.weight <= 10) { errors.append("mark weight must be between 0 and 10 pt") }
         if marks.color != "auto", marks.color.range(of: "^#[0-9A-Fa-f]{6}$", options: .regularExpression) == nil {
             errors.append("mark color must look like #RRGGBB or be auto")
@@ -220,6 +226,7 @@ extension Project {
 
         var ids = Set<String>()
         for art in artwork {
+            if art.name.count > 256 { errors.append("artwork '\(art.id)' name is longer than 256 characters") }
             if art.id.range(of: "^[A-Za-z0-9_-]{1,64}$", options: .regularExpression) == nil {
                 errors.append("artwork id '\(art.id)' is not allowed")
             }
@@ -232,22 +239,24 @@ extension Project {
                 size(o.w, "artwork '\(art.id)' width")
                 size(o.h, "artwork '\(art.id)' height")
                 length(o.bleed, "artwork '\(art.id)' bleed")
-                if o.perSheet < 1 { errors.append("artwork '\(art.id)' perSheet must be at least 1") }
-                if o.qty < 0 { errors.append("artwork '\(art.id)' qty must be 0 or more") }
+                count(o.perSheet, "artwork '\(art.id)' perSheet", min: 1)
+                count(o.qty, "artwork '\(art.id)' qty", min: 0)
             }
         }
 
+        if groups.count > 100 { errors.append("at most 100 page groups") }
         for (i, g) in groups.enumerated() {
+            if (g.name?.count ?? 0) > 80 { errors.append("page group \(i + 1) name is longer than 80 characters") }
             size(g.grid.w, "page group \(i + 1) width")
             size(g.grid.h, "page group \(i + 1) height")
             length(g.grid.bleed, "page group \(i + 1) bleed")
-            if g.grid.perSheet < 1 { errors.append("page group \(i + 1) perSheet must be at least 1") }
-            if g.copies.n < 0 { errors.append("page group \(i + 1) copies n must be 0 or more") }
+            count(g.grid.perSheet, "page group \(i + 1) perSheet", min: 1)
+            count(g.copies.n, "page group \(i + 1) copies n", min: 0)
             for id in g.artwork ?? [] where !ids.contains(id) { errors.append("page group \(i + 1) refers to unknown artwork '\(id)'") }
         }
         if !groups.isEmpty && manual != nil { errors.append("manual layout can't be used together with page groups") }
         if let manual = manual {
-            if manual.sheets < 1 { errors.append("manual sheets must be at least 1") }
+            count(manual.sheets, "manual sheets", min: 1)
             for item in manual.items {
                 if !ids.contains(item.artwork) { errors.append("manual item refers to unknown artwork '\(item.artwork)'") }
                 if item.rotation != 0 && item.rotation != 90 { errors.append("manual rotation must be 0 or 90") }

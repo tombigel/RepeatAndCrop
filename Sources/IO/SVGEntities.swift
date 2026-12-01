@@ -8,6 +8,8 @@ import Foundation
 enum SVGEntities {
     /// Total characters entity references may expand to.
     static let maxExpansion = 1_000_000
+    /// §9 step 1: entity references nested at most this deep.
+    static let maxDepth = 64
 
     private static let predefined: Set<String> = ["amp", "lt", "gt", "quot", "apos"]
 
@@ -145,6 +147,8 @@ enum SVGEntities {
         mutating func length(of n: String) throws -> Int {
             if let l = lengths[n] { return l }
             guard case .internal(let literal)? = entities[n], !open.contains(n) else { throw Failed() }
+            // §9 step 1: references nested more than 64 deep fail (and keep this recursion shallow).
+            guard open.count < SVGEntities.maxDepth else { throw Failed() }
             open.insert(n)
             let text = try replacementText(literal)
             guard !text.contains(0x3C) else { throw Failed() } // <

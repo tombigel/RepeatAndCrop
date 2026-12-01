@@ -11,6 +11,8 @@ enum ArtworkLimits {
     static let maxFileBytes = 200 * 1024 * 1024
     static let maxSVGBytes = 20 * 1024 * 1024
     static let maxPixels = 50_000
+    /// §13: width × height at most 400 million pixels (decompression bombs).
+    static let maxArea = 400_000_000.0
     static let maxPDFPages = 500
 }
 
@@ -50,7 +52,8 @@ enum Inspector {
     }
 
     private static func inspectImage(data: Data, id: String) -> ArtworkInfo? {
-        guard let size = pixelSize(of: data), size.0 <= Double(ArtworkLimits.maxPixels), size.1 <= Double(ArtworkLimits.maxPixels) else { return nil }
+        guard let size = pixelSize(of: data), size.0 <= Double(ArtworkLimits.maxPixels), size.1 <= Double(ArtworkLimits.maxPixels),
+              size.0 * size.1 <= ArtworkLimits.maxArea else { return nil }
         return ArtworkInfo(id: id, kind: .raster, pixelWidth: size.0, pixelHeight: size.1)
     }
 

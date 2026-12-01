@@ -23,6 +23,7 @@ struct ProjectDocument: FileDocument {
 
     init(configuration: ReadConfiguration) throws {
         guard let data = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
+        guard data.count <= ProjectPackage.maxTotalBytes else { throw ProjectError(message: "The project is larger than 1 GB.") }
         if ProjectPackage.isPackage(data) {
             do {
                 (project, archive) = try ProjectPackage.read(data)

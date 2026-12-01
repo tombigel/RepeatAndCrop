@@ -102,7 +102,7 @@ enum Resolver {
         guard g.sizing != .fixed else { return 1 }
         let (bx, by) = g.bleeds
         let (exw, exh) = g.bleedModel == .around ? (2 * bx, 2 * by) : (0, 0)
-        let n = max(1, g.perSheet)
+        let n = min(max(1, g.perSheet), 5000) // §13 limit, clamped even if not validated
         var orientations = [(g.w, g.h, exw, exh)]
         if g.rotate { orientations.append((g.h, g.w, exh, exw)) }
         var best = -Double.infinity
