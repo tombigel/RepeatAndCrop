@@ -76,8 +76,6 @@ struct WindowActions {
     var export: () -> Void
     var print: () -> Void
     var open: (BarItem) -> Void
-    var toggleInspector: () -> Void
-    var inspectorShown: Bool
     var toggleArtworkList: () -> Void
 }
 
@@ -117,9 +115,6 @@ struct ProjectCommands: Commands {
         }
 
         CommandGroup(after: .sidebar) {
-            Button(actions?.inspectorShown == false ? "Show Inspector" : "Hide Inspector") { actions?.toggleInspector() }
-                .keyboardShortcut("i", modifiers: [.command, .option])
-                .disabled(actions == nil)
             Button("Artwork List") { actions?.toggleArtworkList() }
                 .keyboardShortcut("l", modifiers: [.command, .option])
                 .disabled(actions == nil)

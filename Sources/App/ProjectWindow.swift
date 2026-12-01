@@ -8,7 +8,6 @@ import UniformTypeIdentifiers
 struct ProjectWindow: View {
     @Binding var document: ProjectDocument
     @State private var workspace: Workspace
-    @State private var showInspector = true
     /// REPEATCROP_OPEN_POPOVER=size (etc.) opens that popover at launch, so a screenshot
     /// can check it without UI scripting.
     @State private var openBar: BarItem? = ProcessInfo.processInfo.environment["REPEATCROP_OPEN_POPOVER"].flatMap(BarItem.init(rawValue:))
@@ -34,16 +33,32 @@ struct ProjectWindow: View {
 
     var body: some View {
         let (layout, _) = workspace.compute(document.project)
-        let autoBG = workspace.autoBackground.flatMap { c in document.project.sheet.background == c ? c : nil }
-        let messages = fileErrors
-            + (autoBG.map { [Message(id: "auto-background", title: "Background set to \($0)", detail: "It matches the artwork edges, so slightly off cuts don't show white.", artwork: nil)] } ?? [])
-            + workspace.messages(document.project, layout: layout)
+        let messages = allMessages(layout)
         let floating = messages.filter { !workspace.dismissed.contains($0.id) }
         // With page groups, the bar and the inspector edit the group of the sheet shown.
-        let group = layout.sheets.indices.contains(workspace.sheetIndex) ? layout.sheets[workspace.sheetIndex].group : layout.sheets.first?.group
+        let group = shownGroup(layout)
         let editing = Binding(get: { document.project.editing(group: group) },
                               set: { document.project.apply($0, group: group) })
+        // Split into parts so the compiler type-checks each in reasonable time (CI).
+        let main = canvas(layout: layout, editing: editing, floating: floating)
+            // The inspector shows only for a selected artwork (nothing selected: no sidebar).
+            .inspector(isPresented: Binding(get: { workspace.selection != nil }, set: { if !$0 { workspace.selection = nil } })) { inspectorPane(layout: layout, messages: messages, editing: editing) }
+            .toolbar { toolbar(messages: messages) }
+        return handlers(windowed(main, editing: editing, group: group), layout: layout, floating: floating)
+    }
 
+    private func allMessages(_ layout: Layout) -> [Message] {
+        let autoBG = workspace.autoBackground.flatMap { c in document.project.sheet.background == c ? c : nil }
+        let auto = autoBG.map { [Message(id: "auto-background", title: "Background set to \($0)",
+                                         detail: "It matches the artwork edges, so slightly off cuts don't show white.", artwork: nil)] } ?? []
+        return fileErrors + auto + workspace.messages(document.project, layout: layout)
+    }
+
+    private func shownGroup(_ layout: Layout) -> Int? {
+        layout.sheets.indices.contains(workspace.sheetIndex) ? layout.sheets[workspace.sheetIndex].group : layout.sheets.first?.group
+    }
+
+    private func canvas(layout: Layout, editing: Binding<Project>, floating: [Message]) -> some View {
         ZStack(alignment: .bottom) {
             Color.canvas
                 .ignoresSafeArea()
@@ -64,36 +79,25 @@ struct ProjectWindow: View {
             if document.project.artwork.isEmpty { emptyState }
         }
         .frame(minWidth: 720, minHeight: 560)
-        .inspector(isPresented: $showInspector) {
-            InspectorView(project: editing, layout: layout, messages: messages, workspace: workspace,
-                          replace: { id in replacing = id; importing = true },
-                          link: { id in linking = id; importing = true },
-                          open: { openBar = $0 }, export: export, print: printSheets)
-                .inspectorColumnWidth(min: 250, ideal: 290, max: 380)
-                // The zoomed sheet shows through, blurred, under a light tint.
-                .background {
-                    ZStack {
-                        Rectangle().fill(.ultraThinMaterial)
-                        Color(nsColor: .windowBackgroundColor).opacity(0.55)
-                    }
-                    .ignoresSafeArea()
+    }
+
+    private func inspectorPane(layout: Layout, messages: [Message], editing: Binding<Project>) -> some View {
+        InspectorView(project: editing, layout: layout, messages: messages, workspace: workspace,
+                      replace: { id in replacing = id; importing = true },
+                      link: { id in linking = id; importing = true })
+            .inspectorColumnWidth(min: 250, ideal: 290, max: 380)
+            // The zoomed sheet shows through, blurred, under a light tint.
+            .background {
+                ZStack {
+                    Rectangle().fill(.ultraThinMaterial)
+                    Color(nsColor: .windowBackgroundColor).opacity(0.55)
                 }
-        }
-        .toolbar { toolbar(messages: messages) }
-        .background(TabAdopter())
-        .background(WindowReader { docStatus.attach($0) })
-        .focusedSceneValue(\.workspace, workspace)
-        .onChange(of: document.project.artwork.map(\.id)) {
-            document.project.syncPerArtworkGroups(infos: infos)
-        }
-        .onChange(of: layout.sheets.map(\.group)) { _, groups in
-            // A group just added: show its first sheet.
-            if let wanted = workspace.wantedGroup, let i = groups.firstIndex(of: wanted) {
-                workspace.sheetIndex = i
-                workspace.wantedGroup = nil
+                .ignoresSafeArea()
             }
-        }
-        .focusedSceneValue(\.windowActions, WindowActions(
+    }
+
+    private func actions(editing: Binding<Project>, group: Int?) -> WindowActions {
+        WindowActions(
             project: editing,
             whole: $document.project,
             group: group,
@@ -103,33 +107,53 @@ struct ProjectWindow: View {
             export: export,
             print: printSheets,
             open: { item in openBar = openBar == item ? nil : item },
-            toggleInspector: { showInspector.toggle() },
-            inspectorShown: showInspector,
-            toggleArtworkList: { showList.toggle() }))
-        .task(id: document.project) {
-            try? await Task.sleep(for: .milliseconds(120))
-            guard !Task.isCancelled else { return }
-            await workspace.refreshPreview(document.project)
-        }
-        .onChange(of: fileURL) { _, url in workspace.fileURL = url }
-        .onChange(of: document.project.artwork.map(\.id)) { _, _ in matchBackground() }
-        .onChange(of: floating.map(\.id)) { old, new in
-            for m in floating where !old.contains(m.id) {
-                AccessibilityNotification.Announcement("\(m.title). \(m.detail)").post()
+            toggleArtworkList: { showList.toggle() })
+    }
+
+    private func windowed<V: View>(_ view: V, editing: Binding<Project>, group: Int?) -> some View {
+        view
+            .background(TabAdopter())
+            .background(WindowReader { docStatus.attach($0) })
+            .focusedSceneValue(\.workspace, workspace)
+            .focusedSceneValue(\.windowActions, actions(editing: editing, group: group))
+    }
+
+    private func handlers<V: View>(_ view: V, layout: Layout, floating: [Message]) -> some View {
+        view
+            .onChange(of: document.project.artwork.map(\.id)) {
+                document.project.syncPerArtworkGroups(infos: infos)
+                matchBackground()
             }
-        }
-        .fileImporter(isPresented: $importing, allowedContentTypes: Self.artworkTypes,
-                      allowsMultipleSelection: replacing == nil && linking == nil) { result in
-            if case .success(let urls) = result {
-                if let id = linking, let url = urls.first { link(id, to: url) } else { add(urls) }
+            .onChange(of: layout.sheets.map(\.group)) { _, groups in
+                // A group just added: show its first sheet.
+                if let wanted = workspace.wantedGroup, let i = groups.firstIndex(of: wanted) {
+                    workspace.sheetIndex = i
+                    workspace.wantedGroup = nil
+                }
             }
-            replacing = nil
-            linking = nil
-        }
-        .dropDestination(for: URL.self) { urls, _ in
-            add(urls)
-            return true
-        }
+            .task(id: document.project) {
+                try? await Task.sleep(for: .milliseconds(120))
+                guard !Task.isCancelled else { return }
+                await workspace.refreshPreview(document.project)
+            }
+            .onChange(of: fileURL) { _, url in workspace.fileURL = url }
+            .onChange(of: floating.map(\.id)) { old, _ in
+                for m in floating where !old.contains(m.id) {
+                    AccessibilityNotification.Announcement("\(m.title). \(m.detail)").post()
+                }
+            }
+            .fileImporter(isPresented: $importing, allowedContentTypes: Self.artworkTypes,
+                          allowsMultipleSelection: replacing == nil && linking == nil) { result in
+                if case .success(let urls) = result {
+                    if let id = linking, let url = urls.first { link(id, to: url) } else { add(urls) }
+                }
+                replacing = nil
+                linking = nil
+            }
+            .dropDestination(for: URL.self) { urls, _ in
+                add(urls)
+                return true
+            }
     }
 
     // MARK: Toolbar
@@ -206,12 +230,6 @@ struct ProjectWindow: View {
             .accessibilityLabel(messages.isEmpty ? "Messages, none" : "Messages, \(messages.count)")
             .help(messages.isEmpty ? "No messages" : "\(messages.count) messages")
             .popover(isPresented: $showMessages, arrowEdge: .bottom) { messageList(messages).frame(width: 340).popoverSurface() }
-        }
-        .withoutGlass()
-        ToolbarItem(placement: .primaryAction) {
-            Button { showInspector.toggle() } label: { Label("Inspector", systemImage: "sidebar.trailing").labelStyle(.iconOnly) }
-                .buttonStyle(ToolbarTextButtonStyle())
-                .help(showInspector ? "Hide inspector" : "Show inspector")
         }
         .withoutGlass()
     }
@@ -298,7 +316,7 @@ struct ProjectWindow: View {
                             .buttonStyle(.link)
                         }
                         if let id = m.artwork, document.project.artwork.contains(where: { $0.id == id }) {
-                            Button("Show") { workspace.selection = id; showInspector = true }
+                            Button("Show") { workspace.selection = id }
                                 .buttonStyle(.link)
                         }
                     }
