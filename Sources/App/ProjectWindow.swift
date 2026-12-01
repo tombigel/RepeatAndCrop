@@ -64,8 +64,14 @@ struct ProjectWindow: View {
                           replace: { id in replacing = id; importing = true },
                           link: { id in linking = id; importing = true })
                 .inspectorColumnWidth(min: 250, ideal: 290, max: 380)
-                // Solid, so the zoomed sheet doesn't show through it.
-                .background(Color(nsColor: .windowBackgroundColor).ignoresSafeArea())
+                // The zoomed sheet shows through, blurred, under a light tint.
+                .background {
+                    ZStack {
+                        Rectangle().fill(.ultraThinMaterial)
+                        Color(nsColor: .windowBackgroundColor).opacity(0.55)
+                    }
+                    .ignoresSafeArea()
+                }
         }
         .toolbar { toolbar(messages: messages) }
         .background(TabAdopter())
