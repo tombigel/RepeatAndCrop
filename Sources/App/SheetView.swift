@@ -145,7 +145,7 @@ struct SheetView: View {
                 dragging: drag?.index == i,
                 frame: CGRect(x: item.x * scale, y: item.y * scale, width: item.w * scale, height: item.h * scale),
                 offset: drag?.index == i ? drag!.offset : .zero,
-                select: { workspace.selection = workspace.selection == item.artwork ? nil : item.artwork },
+                select: { workspace.selection = item.artwork },
                 dragChanged: { drag = (i, $0) },
                 dragEnded: { t in
                     drag = nil
