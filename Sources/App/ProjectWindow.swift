@@ -88,7 +88,7 @@ struct ProjectWindow: View {
                 Label("Artwork (\(document.project.artwork.count))", systemImage: "square.stack")
             }
             .help("Artwork list")
-            .popover(isPresented: $showList, arrowEdge: .bottom) { artworkList.frame(width: 300) }
+            .popover(isPresented: $showList, arrowEdge: .bottom) { artworkList.frame(width: 340) }
         }
         ToolbarItemGroup(placement: .primaryAction) {
             Button { replacing = nil; importing = true } label: { Label("Add Artwork", systemImage: "plus") }
@@ -119,21 +119,38 @@ struct ProjectWindow: View {
             if document.project.artwork.isEmpty {
                 Text("No artwork yet.").foregroundStyle(.secondary)
             }
-            ForEach(document.project.artwork, id: \.id) { art in
-                let placed = workspace.compute(document.project).0.sheets.flatMap(\.items).filter { $0.artwork == art.id }.count
-                Button { workspace.selection = art.id; showList = false } label: {
-                    HStack {
+            let placedLayout = workspace.compute(document.project).0
+            ForEach(Array(document.project.artwork.enumerated()), id: \.element.id) { i, art in
+                let placed = placedLayout.sheets.flatMap(\.items).filter { $0.artwork == art.id }.count
+                HStack(spacing: 8) {
+                    Button { workspace.selection = art.id; showList = false } label: {
                         Text(art.name).lineLimit(1)
-                        Spacer()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(workspace.selection == art.id ? .isSelected : [])
+                    if art.override == nil {
+                        Text(art.copies == nil ? "auto · \(placed)" : "× \(placed)")
+                            .foregroundStyle(.secondary).monospacedDigit()
+                            .accessibilityHidden(true)
+                        Stepper("Copies of \(art.name)",
+                                onIncrement: { document.project.artwork[i].copies = min(5000, (art.copies ?? placed) + 1) },
+                                onDecrement: { document.project.artwork[i].copies = max(0, (art.copies ?? placed) - 1) })
+                            .labelsHidden()
+                            .accessibilityValue(art.copies == nil ? "automatic, \(placed)" : "\(placed)")
+                        if art.copies != nil {
+                            Button { document.project.artwork[i].copies = nil } label: { Image(systemName: "arrow.uturn.backward") }
+                                .buttonStyle(.borderless)
+                                .help("Back to the shared count")
+                                .accessibilityLabel("Use the shared count for \(art.name)")
+                        }
+                    } else {
                         Text("× \(placed)").foregroundStyle(.secondary).monospacedDigit()
                     }
-                    .padding(.vertical, 5).padding(.horizontal, 8)
-                    .background(workspace.selection == art.id ? Color.accentColor.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 6))
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(art.name), \(placed) copies")
-                .accessibilityAddTraits(workspace.selection == art.id ? .isSelected : [])
+                .padding(.vertical, 4).padding(.horizontal, 8)
+                .background(workspace.selection == art.id ? Color.accentColor.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 6))
             }
             Divider().padding(.vertical, 4)
             Button("Add Artwork…") { showList = false; replacing = nil; importing = true }

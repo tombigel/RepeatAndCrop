@@ -16,7 +16,7 @@ enum CLI {
       --copies auto|fill|N
       --marks outer,inner|none   --mark-style item|edge   --mark-offset 2
       --mark-length 5   --cross-size 6   --mark-weight 0.25   --mark-color '#000'
-      --mark-outline
+      --mark-outline          --background '#RRGGBB'|none
       --layout-json          print the Layout as JSON instead of writing a PDF
       --marks-json           print the crop-mark segments as JSON
       --save-project FILE    write the effective project file
@@ -29,6 +29,7 @@ enum CLI {
     repeatcrop presets add artwork "Round sticker 60" 60x60 [--bleed 2] [--bleed-around]
     repeatcrop presets delete sheet|artwork NAME
     repeatcrop presets hide|show sheet|artwork NAME
+    repeatcrop presets favourite|unfavourite sheet|artwork NAME
     repeatcrop presets export [FILE]
     repeatcrop presets import FILE [--replace]
 
@@ -125,12 +126,12 @@ enum CLIValue {
         return (w * factor(g[3]), h * factor(g[3]))
     }
 
-    static func color(_ s: String) throws -> String {
+    static func color(_ s: String, option: String = "--mark-color") throws -> String {
         if match(s, "#[0-9a-f]{6}") != nil { return s.uppercased() }
         if match(s, "#[0-9a-f]{3}") != nil {
             return "#" + s.dropFirst().map { "\($0)\($0)" }.joined().uppercased()
         }
-        throw CLI.Failure("--mark-color: '\(s)' is not #RGB or #RRGGBB")
+        throw CLI.Failure("\(option): '\(s)' is not #RGB or #RRGGBB")
     }
 }
 
@@ -161,6 +162,7 @@ enum LayoutCommand {
         var markWeight: Double?
         var markColor: String?
         var markOutline = false
+        var background: String??
         var layoutJSON = false
         var marksJSON = false
         var savePath: String?
@@ -214,6 +216,9 @@ enum LayoutCommand {
                 o.markWeight = w
             case "--mark-color": o.markColor = try CLIValue.color(try value(a))
             case "--mark-outline": o.markOutline = true
+            case "--background":
+                let v = try value(a)
+                o.background = v.lowercased() == "none" ? .some(nil) : .some(try CLIValue.color(v, option: "--background"))
             case "--layout-json": o.layoutJSON = true
             case "--marks-json": o.marksJSON = true
             case "--save-project": o.savePath = try value(a)
@@ -323,6 +328,7 @@ enum LayoutCommand {
         if let v = o.crossSize { project.marks.inner.size = v }
         if let v = o.markWeight { project.marks.weight = v }
         if let v = o.markColor { project.marks.color = v }
+        if let v = o.background { project.sheet.background = v }
         if o.markOutline { project.marks.outline = true }
 
         // Inspect every artwork (§5).
@@ -433,7 +439,7 @@ enum PresetsCommand {
             let which = try rest.first.map { try kind($0) }
             var lines: [String] = []
             if which != .artwork {
-                lines += presets.listSheets().map { "\($0.preset.name)\t\(format($0.preset.w))x\(format($0.preset.h))" }
+                lines += presets.listSheets().map { "\($0.preset.name)\t\(format($0.preset.w))x\(format($0.preset.h))" + ($0.favourite ? "\tfavourite" : "") }
             }
             if which != .sheet {
                 lines += presets.listArtwork().map { item in
@@ -441,6 +447,7 @@ enum PresetsCommand {
                     var line = "\(p.name)\t\(format(p.w))x\(format(p.h))"
                     if let b = p.bleed, b > 0 { line += "\tbleed \(format(b))" }
                     if p.bleedModel == .around { line += "\taround" }
+                    if item.favourite { line += "\tfavourite" }
                     return line
                 }
             }
@@ -476,6 +483,10 @@ enum PresetsCommand {
             let k = try kind(rest[0])
             if command == "delete" { try presets.delete(k, rest[1]) } else { try presets.setHidden(k, rest[1], command == "hide") }
 
+        case "favourite", "unfavourite":
+            guard rest.count == 2 else { throw CLI.Failure("presets \(command) sheet|artwork NAME") }
+            try presets.setFavourite(try kind(rest[0]), rest[1], command == "favourite")
+
         case "export":
             guard rest.count <= 1 else { throw CLI.Failure("presets export [FILE]") }
             let data = presets.user.encoded()
@@ -493,7 +504,7 @@ enum PresetsCommand {
             try presets.importFile(try PresetsFile.decode(data), replace: replace)
 
         default:
-            throw CLI.Failure("presets takes list, add, delete, hide, show, export or import")
+            throw CLI.Failure("presets takes list, add, delete, hide, show, favourite, unfavourite, export or import")
         }
         try PresetsStore.save(presets)
         return 0

@@ -81,9 +81,12 @@ struct BottomBar: View {
 
 struct SheetPopover: View {
     @Binding var project: Project
-    @State private var presets: [SheetPreset] = []
+    @State private var presets = Presets(user: PresetsFile())
+    @State private var naming = false
+    @State private var newName = ""
 
     var body: some View {
+        let list = presets.listSheets()
         UnitsReader { units in
             Form {
                 Picker("Orientation", selection: $project.sheet.orientation) {
@@ -91,33 +94,54 @@ struct SheetPopover: View {
                     Text("Landscape").tag(Project.Orientation.landscape)
                 }
                 .pickerStyle(.segmented)
-                Section("Size") {
-                    ForEach(presets, id: \.name) { p in
-                        Button { choose(p) } label: {
-                            HStack {
-                                Image(systemName: "checkmark").opacity(isCurrent(p) ? 1 : 0).accessibilityHidden(true)
-                                Text(p.name)
-                                Spacer()
-                                Text(units.format(p.w, p.h)).foregroundStyle(.secondary)
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(isCurrent(p) ? .isSelected : [])
+                let favourites = list.filter(\.favourite)
+                if !favourites.isEmpty {
+                    Section("Favourites") {
+                        ForEach(favourites, id: \.preset.name) { row($0.preset, favourite: true, custom: $0.custom, units: units) }
                     }
+                }
+                Section(favourites.isEmpty ? "Sizes" : "All sizes") {
+                    ForEach(list.filter { !$0.favourite }, id: \.preset.name) { row($0.preset, favourite: false, custom: $0.custom, units: units) }
                 }
                 Section("Custom") {
                     LengthField(title: "Width", mm: custom(\.w), range: 1...5000)
                     LengthField(title: "Height", mm: custom(\.h), range: 1...5000)
+                    Button("Save as a Size…") { newName = ""; naming = true }
                 }
                 LengthField(title: "Margin", mm: $project.sheet.margin, range: 0...1000)
             }
             .formStyle(.grouped)
-            .frame(height: 520)
+            .frame(height: 560)
         }
-        .onAppear {
-            let all = (try? PresetsStore.load()) ?? Presets(user: PresetsFile())
-            presets = all.listSheets().map(\.preset)
+        .onAppear { presets = (try? PresetsStore.load()) ?? Presets(user: PresetsFile()) }
+        .alert("Save this size", isPresented: $naming) {
+            TextField("Name", text: $newName)
+            Button("Save") { saveCustom() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("It joins your sizes and becomes a favourite.")
+        }
+    }
+
+    private func row(_ p: SheetPreset, favourite: Bool, custom: Bool, units: Units) -> some View {
+        HStack {
+            Button { choose(p) } label: {
+                HStack {
+                    Image(systemName: "checkmark").opacity(isCurrent(p) ? 1 : 0).accessibilityHidden(true)
+                    Text(p.name)
+                    Spacer()
+                    Text(units.format(p.w, p.h)).foregroundStyle(.secondary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isCurrent(p) ? .isSelected : [])
+            Button { toggleFavourite(p.name, !favourite) } label: {
+                Image(systemName: favourite ? "star.fill" : "star").foregroundStyle(favourite ? Color.orange : Color.secondary)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(favourite ? "Remove \(p.name) from favourites" : "Add \(p.name) to favourites")
+            .help(favourite ? "Remove from favourites" : "Add to favourites")
         }
     }
 
@@ -128,6 +152,23 @@ struct SheetPopover: View {
 
     private func choose(_ p: SheetPreset) {
         project.sheet.size = .init(w: p.w, h: p.h, preset: p.name)
+    }
+
+    private func toggleFavourite(_ name: String, _ on: Bool) {
+        try? presets.setFavourite(.sheet, name, on)
+        try? PresetsStore.save(presets)
+    }
+
+    private func saveCustom() {
+        let name = newName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return }
+        let s = project.sheet.size
+        do {
+            try presets.add(sheet: .init(name: name, w: s.w, h: s.h))
+            try presets.setFavourite(.sheet, name, true)
+            try PresetsStore.save(presets)
+            project.sheet.size.preset = name
+        } catch {}
     }
 
     private func custom(_ key: WritableKeyPath<Project.Size, Double>) -> Binding<Double> {
@@ -146,9 +187,21 @@ struct SpacingPopover: View {
             LengthField(title: "Gap down", mm: $project.spacing.gapY, range: 0...1000)
             LengthField(title: "Margin", mm: $project.sheet.margin, range: 0...1000)
             Toggle("Centre on the sheet", isOn: $project.spacing.center)
+            Toggle("Background colour", isOn: hasBackground)
+            if project.sheet.background != nil {
+                ColorPicker("Colour", selection: background, supportsOpacity: false)
+            }
         }
         .formStyle(.grouped)
-        .frame(height: 220)
+        .frame(height: project.sheet.background == nil ? 260 : 300)
+    }
+
+    private var hasBackground: Binding<Bool> {
+        Binding(get: { project.sheet.background != nil }, set: { project.sheet.background = $0 ? (project.sheet.background ?? "#FFFFFF") : nil })
+    }
+
+    private var background: Binding<Color> {
+        Binding(get: { Color(hex: project.sheet.background ?? "#FFFFFF") }, set: { project.sheet.background = $0.hex })
     }
 }
 

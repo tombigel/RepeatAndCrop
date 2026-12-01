@@ -33,6 +33,6 @@ BUILD_ONLY=1 ./build.sh          # build into build/
 
 ## Next
 
-1. Spec changes the UX needs, then the app: favourite sheet sizes, a count per artwork, the `.repeatcrop` ZIP (embed or link), pinned items (drag to pin), background colour, automatic black/white marks, px unit in the spec.
+1. Spec changes the UX needs, then the app: the `.repeatcrop` ZIP (embed or link), pinned items (drag to pin), automatic black/white marks, automatic background from artwork edges.
 2. App polish: the temporary unit-switch key, dark-mode and VoiceOver passes on every screen.
 3. A `render` fixture in the spec (PDF structure), then a check against it here.

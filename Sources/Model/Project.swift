@@ -21,6 +21,8 @@ struct Project: Codable, Equatable {
         var size: Size
         var orientation: Orientation
         var margin: Double
+        /// `#RRGGBB` filling the printable area under the artwork (§9), or nil.
+        var background: String? = nil
     }
 
     struct Size: Codable, Equatable {
@@ -106,6 +108,8 @@ struct Project: Codable, Equatable {
         var source: Source
         var fit: Fit
         var override: Override?
+        /// This artwork's own number of copies (§7.3); only without an override.
+        var copies: Int? = nil
     }
 
     struct Manual: Codable, Equatable {
@@ -182,6 +186,9 @@ extension Project {
         if marks.color.range(of: "^#[0-9A-Fa-f]{6}$", options: .regularExpression) == nil {
             errors.append("mark color must look like #RRGGBB")
         }
+        if let bg = sheet.background, bg.range(of: "^#[0-9A-Fa-f]{6}$", options: .regularExpression) == nil {
+            errors.append("sheet background must look like #RRGGBB")
+        }
 
         var ids = Set<String>()
         for art in artwork {
@@ -192,6 +199,7 @@ extension Project {
             let hasPath = art.source.path != nil
             let hasData = art.source.data != nil && art.source.type != nil
             if hasPath == hasData { errors.append("artwork '\(art.id)' needs either source.path or source.data + type") }
+            if let c = art.copies, !(0...5000).contains(c) { errors.append("artwork '\(art.id)' copies must be 0 to 5000") }
             if let o = art.override {
                 size(o.w, "artwork '\(art.id)' width")
                 size(o.h, "artwork '\(art.id)' height")

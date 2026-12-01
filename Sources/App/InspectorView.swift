@@ -52,6 +52,7 @@ private struct ProjectInfo: View {
                 LabeledContent("Size", value: "\(project.sheet.size.preset ?? "Custom") \(project.sheet.orientation.rawValue)")
                 LabeledContent("Dimensions", value: units.format(geometry.width, geometry.height))
                 LabeledContent("Printable area", value: units.format(geometry.printableWidth, geometry.printableHeight))
+                LabeledContent("Background", value: project.sheet.background ?? "None")
             }
             Section("Artwork") {
                 if project.artwork.isEmpty {
@@ -126,6 +127,12 @@ private struct ArtworkInspector: View {
                     }
                 } else {
                     Text("Uses the shared size and bleed from the bar.").font(.callout).foregroundStyle(.secondary)
+                    Toggle("Own number of copies", isOn: ownCount(placed))
+                    if let c = project.artwork[index].copies {
+                        Stepper(value: copies, in: 0...5000) {
+                            LabeledContent("Copies", value: "\(c)")
+                        }
+                    }
                 }
             }
             Section {
@@ -160,6 +167,14 @@ private struct ArtworkInspector: View {
     private func overrideBinding(_ key: WritableKeyPath<Project.Override, Double>, default value: Double) -> Binding<Double> {
         Binding(get: { project.artwork[index].override?[keyPath: key] ?? value },
                 set: { project.artwork[index].override?[keyPath: key] = $0 })
+    }
+
+    private func ownCount(_ placed: Int) -> Binding<Bool> {
+        Binding(get: { project.artwork[index].copies != nil }, set: { project.artwork[index].copies = $0 ? max(1, placed) : nil })
+    }
+
+    private var copies: Binding<Int> {
+        Binding(get: { project.artwork[index].copies ?? 0 }, set: { project.artwork[index].copies = $0 })
     }
 
     private var qty: Binding<Int> {

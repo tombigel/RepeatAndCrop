@@ -27,6 +27,8 @@ struct PresetsFile: Codable, Equatable {
     var sheets: [SheetPreset] = []
     var artwork: [ArtworkPreset] = []
     var hidden: Hidden?
+    /// Favourite preset names, in the order they were marked (§11).
+    var favourites: Hidden?
 
     static let maxBytes = 1024 * 1024
 
@@ -118,15 +120,44 @@ struct Presets {
         user.artwork.first { Presets.same($0.name, name) } ?? BuiltinPresets.artwork.first { Presets.same($0.name, name) }
     }
 
-    /// Visible presets: built-ins (unless a user preset has the name), then user presets.
-    func listSheets() -> [(preset: SheetPreset, custom: Bool)] {
-        let builtins = BuiltinPresets.sheets.filter { b in !user.sheets.contains { Presets.same($0.name, b.name) } }
-        return (builtins.map { ($0, false) } + user.sheets.map { ($0, true) }).filter { !isHidden(.sheet, $0.0.name) }
+    func favouriteNames(_ kind: PresetKind) -> [String] {
+        (kind == .sheet ? user.favourites?.sheets : user.favourites?.artwork) ?? []
     }
 
-    func listArtwork() -> [(preset: ArtworkPreset, custom: Bool)] {
+    func isFavourite(_ kind: PresetKind, _ name: String) -> Bool {
+        favouriteNames(kind).contains { Presets.same($0, name) }
+    }
+
+    /// Favourites first, in the order they were marked, then the rest in list order.
+    private func favouritesFirst<T>(_ kind: PresetKind, _ items: [(T, Bool)], _ name: (T) -> String) -> [(preset: T, custom: Bool, favourite: Bool)] {
+        let favs = favouriteNames(kind)
+        let rank = { (n: String) in favs.firstIndex { Presets.same($0, n) } }
+        let first = items.compactMap { i in rank(name(i.0)).map { (i, $0) } }.sorted { $0.1 < $1.1 }.map { ($0.0.0, $0.0.1, true) }
+        let rest = items.filter { rank(name($0.0)) == nil }.map { ($0.0, $0.1, false) }
+        return first + rest
+    }
+
+    /// Visible presets: favourites first, then built-ins (unless a user preset has the name), then user presets.
+    func listSheets() -> [(preset: SheetPreset, custom: Bool, favourite: Bool)] {
+        let builtins = BuiltinPresets.sheets.filter { b in !user.sheets.contains { Presets.same($0.name, b.name) } }
+        let all = (builtins.map { ($0, false) } + user.sheets.map { ($0, true) }).filter { !isHidden(.sheet, $0.0.name) }
+        return favouritesFirst(.sheet, all, \.name)
+    }
+
+    func listArtwork() -> [(preset: ArtworkPreset, custom: Bool, favourite: Bool)] {
         let builtins = BuiltinPresets.artwork.filter { b in !user.artwork.contains { Presets.same($0.name, b.name) } }
-        return (builtins.map { ($0, false) } + user.artwork.map { ($0, true) }).filter { !isHidden(.artwork, $0.0.name) }
+        let all = (builtins.map { ($0, false) } + user.artwork.map { ($0, true) }).filter { !isHidden(.artwork, $0.0.name) }
+        return favouritesFirst(.artwork, all, \.name)
+    }
+
+    mutating func setFavourite(_ kind: PresetKind, _ name: String, _ favourite: Bool) throws {
+        let exists = kind == .sheet ? sheet(named: name) != nil : artwork(named: name) != nil
+        guard exists || !favourite else { throw ProjectError(message: "no \(kind.rawValue) preset named '\(name)'") }
+        var names = favouriteNames(kind)
+        if favourite { if !names.contains(where: { Presets.same($0, name) }) { names.append(name) } } else { names.removeAll { Presets.same($0, name) } }
+        var f = user.favourites ?? PresetsFile.Hidden()
+        if kind == .sheet { f.sheets = names } else { f.artwork = names }
+        user.favourites = f
     }
 
     mutating func add(sheet p: SheetPreset) throws {
@@ -145,6 +176,10 @@ struct Presets {
         let before = kind == .sheet ? user.sheets.count : user.artwork.count
         if kind == .sheet { user.sheets.removeAll { Presets.same($0.name, name) } } else { user.artwork.removeAll { Presets.same($0.name, name) } }
         let after = kind == .sheet ? user.sheets.count : user.artwork.count
+        if before != after, !(kind == .sheet ? BuiltinPresets.sheets : []).contains(where: { Presets.same($0.name, name) }),
+           !(kind == .artwork ? BuiltinPresets.artwork : []).contains(where: { Presets.same($0.name, name) }) {
+            try setFavourite(kind, name, false)
+        }
         if before == after {
             let builtin = kind == .sheet ? BuiltinPresets.sheets.contains { Presets.same($0.name, name) } : BuiltinPresets.artwork.contains { Presets.same($0.name, name) }
             throw ProjectError(message: builtin ? "'\(name)' is built in; hide it instead" : "no \(kind.rawValue) preset named '\(name)'")
@@ -167,6 +202,8 @@ struct Presets {
         for a in file.artwork { try add(artwork: a) }
         for n in file.hidden?.sheets ?? [] where !isHidden(.sheet, n) { try setHidden(.sheet, n, true) }
         for n in file.hidden?.artwork ?? [] where !isHidden(.artwork, n) { try setHidden(.artwork, n, true) }
+        for n in file.favourites?.sheets ?? [] where !isFavourite(.sheet, n) && sheet(named: n) != nil { try setFavourite(.sheet, n, true) }
+        for n in file.favourites?.artwork ?? [] where !isFavourite(.artwork, n) && artwork(named: n) != nil { try setFavourite(.artwork, n, true) }
     }
 }
 

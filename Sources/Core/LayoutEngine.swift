@@ -154,7 +154,8 @@ enum LayoutEngine {
         // First pass.
         for art in shared {
             guard let o = oriented[art.id] else { continue }
-            for _ in 0..<sharedCopies where placed.count < maxItems { _ = place(o, mayAddSheet: true) }
+            let k = art.copies.map { max(0, $0) } ?? sharedCopies
+            for _ in 0..<k where placed.count < maxItems { _ = place(o, mayAddSheet: true) }
         }
         for art in overrides {
             guard let o = oriented[art.id], let g = art.override else { continue }
@@ -166,7 +167,7 @@ enum LayoutEngine {
 
         // Fill pass.
         var fillers: [Oriented] = []
-        if fill { fillers += shared.compactMap { oriented[$0.id] } }
+        if fill { fillers += shared.filter { $0.copies == nil }.compactMap { oriented[$0.id] } }
         fillers += overrides.filter { $0.override?.sizing == .fixed && $0.override?.qty == 0 }.compactMap { oriented[$0.id] }
         // Round robin; a filler that no longer fits leaves the cycle.
         var i = 0

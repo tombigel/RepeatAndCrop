@@ -356,6 +356,23 @@ if FileManager.default.isExecutableFile(atPath: cliPath) {
                   "SVG: placed at the item with its content in place (centre \(c), corner \(corner), outside \(out))")
         }
     } else { check(false, "SVG: render failed (\(r7.code)): \(r7.err)") }
+    // Background colour (§9): fills the printable area under the artwork, not the margin.
+    let bgPDF = scratch.appendingPathComponent("bg.pdf")
+    let rbg = cli(svgArgs + ["--background", "#0f0", "--copies", "2", "-o", bgPDF.path])
+    if rbg.code == 0, let page = CGPDFDocument(bgPDF as CFURL)?.page(at: 1) {
+        let s = 1.0, W = 210, H = 297
+        if let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W * 4,
+                               space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+            ctx.setFillColor(CGColor(gray: 1, alpha: 1)); ctx.fill(CGRect(x: 0, y: 0, width: W, height: H))
+            ctx.scaleBy(x: s * 25.4 / 72, y: s * 25.4 / 72)
+            ctx.drawPDFPage(page)
+            let px = ctx.data!.assumingMemoryBound(to: UInt8.self)
+            func rgb(_ x: Int, _ y: Int) -> (Int, Int, Int) { let o = (y * W + x) * 4; return (Int(px[o]), Int(px[o + 1]), Int(px[o + 2])) }
+            let inside = rgb(12, 12), margin = rgb(4, 4)
+            check(inside.1 > 200 && inside.0 < 60 && margin == (255, 255, 255), "background fills the printable area only (inside \(inside), margin \(margin))")
+        }
+    } else { check(false, "background render failed: \(rbg.err)") }
+    check(cli(svgArgs + ["--background", "green", "--layout-json"]).code == 2, "--background rejects a non-colour")
     let r8 = cli([svgURL.path, "--per-sheet", "1", "--layout-json"])
     if let l = try? JSONDecoder().decode(Layout.self, from: r8.out), let item = l.sheets.first?.items.first {
         let ratio = item.rotation == 90 ? item.h / item.w : item.w / item.h
@@ -381,6 +398,12 @@ if FileManager.default.isExecutableFile(atPath: cliPath) {
         check(abs(item.w - 60) < 0.01 && abs(item.bleed - 2) < 0.01, "presets resolve case-insensitively, with the preset's bleed")
     } else { check(false, "CLI with presets failed: \(r4.err)") }
     check(cli(["presets", "delete", "sheet", "A4"]).code == 2, "deleting a built-in is an error")
+    check(cli(["presets", "favourite", "sheet", "a3"]).code == 0 && cli(["presets", "favourite", "sheet", "My stock"]).code == 0, "presets favourite")
+    let favList = String(decoding: cli(["presets", "list", "sheets"]).out, as: UTF8.self).split(separator: "\n")
+    check(favList.first == "a3\t297x420\tfavourite" || favList.first == "A3\t297x420\tfavourite", "favourites listed first: \(favList.prefix(3))")
+    check(favList.dropFirst().first?.hasPrefix("My stock\t230x330") == true && favList.dropFirst().first?.hasSuffix("favourite") == true, "favourites keep their order")
+    check(cli(["presets", "favourite", "sheet", "No such"]).code == 2, "favourite of an unknown preset is an error")
+    check(cli(["presets", "unfavourite", "sheet", "A3"]).code == 0 && !String(decoding: cli(["presets", "list", "sheets"]).out, as: UTF8.self).contains("A3\t297x420\tfavourite"), "presets unfavourite")
     let exported = scratch.appendingPathComponent("presets-export.json")
     check(cli(["presets", "export", exported.path]).code == 0, "presets export")
     check(cli(["presets", "delete", "sheet", "My stock"]).code == 0, "presets delete")

@@ -106,6 +106,10 @@ enum PDFRenderer {
             ctx.translateBy(x: 0, y: sheet.height)
             ctx.scaleBy(x: 1, y: -1)
 
+            if let bg = project.sheet.background {
+                ctx.setFillColor(color(bg))
+                ctx.fill(CGRect(x: sheet.margin, y: sheet.margin, width: sheet.printableWidth, height: sheet.printableHeight))
+            }
             for item in page.items {
                 guard let d = drawables[item.artwork] else { continue }
                 draw(d, item: item, fit: fits[item.artwork] ?? .cover, in: ctx)
