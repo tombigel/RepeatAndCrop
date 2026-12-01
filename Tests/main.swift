@@ -462,5 +462,34 @@ do {
     check(MarksPreset.of(m) == .guillotine && m.outer.style == .edge, "marks presets round-trip")
 }
 
+
+// App: edge colour for the automatic background.
+do {
+    func png(_ draw: (CGContext) -> Void) -> Data {
+        let ctx = CGContext(data: nil, width: 200, height: 120, bitsPerComponent: 8, bytesPerRow: 800,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        draw(ctx)
+        let out = NSMutableData()
+        let dest = CGImageDestinationCreateWithData(out, "public.png" as CFString, 1, nil)!
+        CGImageDestinationAddImage(dest, ctx.makeImage()!, nil)
+        CGImageDestinationFinalize(dest)
+        return out as Data
+    }
+    let solid = png { c in
+        c.setFillColor(CGColor(srgbRed: 0.12, green: 0.31, blue: 0.37, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 200, height: 120))
+        c.setFillColor(CGColor(srgbRed: 1, green: 0.8, blue: 0.2, alpha: 1)); c.fill(CGRect(x: 60, y: 30, width: 80, height: 60))
+    }
+    let edge = EdgeColor.of(data: solid)
+    check(edge != nil && EdgeColor.same(edge!, "#1F4F5E"), "edge colour of a card with a solid border: \(edge ?? "nil")")
+    let mixed = png { c in
+        c.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 200, height: 120))
+        c.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 20, height: 120))
+    }
+    check(EdgeColor.of(data: mixed) == nil, "no edge colour when the edge has two colours")
+    let clear = png { _ in }
+    check(EdgeColor.of(data: clear) == nil, "no edge colour for transparent edges")
+    check(EdgeColor.isWhite("#FDFEFF") && !EdgeColor.isWhite("#1F4E5F"), "near-white is white")
+}
+
 print(failures == 0 ? "✓ \(passed) checks passed" : "✗ \(failures) failed, \(passed) passed")
 exit(failures == 0 ? 0 : 1)

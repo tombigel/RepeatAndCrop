@@ -30,7 +30,10 @@ struct ProjectWindow: View {
 
     var body: some View {
         let (layout, _) = workspace.compute(document.project)
-        let messages = fileErrors + workspace.messages(document.project, layout: layout)
+        let autoBG = workspace.autoBackground.flatMap { c in document.project.sheet.background == c ? c : nil }
+        let messages = fileErrors
+            + (autoBG.map { [Message(id: "auto-background", title: "Background set to \($0)", detail: "It matches the artwork edges, so slightly off cuts don't show white.", artwork: nil)] } ?? [])
+            + workspace.messages(document.project, layout: layout)
         let floating = messages.filter { !workspace.dismissed.contains($0.id) }
 
         ZStack(alignment: .bottom) {
@@ -38,7 +41,7 @@ struct ProjectWindow: View {
                 .ignoresSafeArea()
                 .onTapGesture { workspace.selection = nil }
                 .accessibilityHidden(true)
-            SheetView(project: document.project, layout: layout, workspace: workspace)
+            SheetView(project: $document.project, layout: layout, workspace: workspace)
             BottomBar(project: $document.project, open: $openBar)
                 .padding(.bottom, 18)
         }
@@ -59,6 +62,7 @@ struct ProjectWindow: View {
             await workspace.refreshPreview(document.project)
         }
         .onChange(of: fileURL) { _, url in workspace.fileURL = url }
+        .onChange(of: document.project.artwork.map(\.id)) { _, _ in matchBackground() }
         .onChange(of: floating.map(\.id)) { old, new in
             for m in floating where !old.contains(m.id) {
                 AccessibilityNotification.Announcement("\(m.title). \(m.detail)").post()
@@ -85,20 +89,22 @@ struct ProjectWindow: View {
     private func toolbar(messages: [Message]) -> some ToolbarContent {
         ToolbarItem(placement: .navigation) {
             Button { showList.toggle() } label: {
-                Label("Artwork (\(document.project.artwork.count))", systemImage: "square.stack")
+                Label("Artwork \(document.project.artwork.count)", systemImage: "sidebar.left")
+                    .labelStyle(.titleAndIcon)
             }
             .help("Artwork list")
-            .popover(isPresented: $showList, arrowEdge: .bottom) { artworkList.frame(width: 340) }
+            .popover(isPresented: $showList, arrowEdge: .bottom) { artworkList.frame(width: 340).popoverSurface() }
         }
         ToolbarItemGroup(placement: .primaryAction) {
             Button { replacing = nil; importing = true } label: { Label("Add Artwork", systemImage: "plus") }
                 .help("Add artwork (⇧⌘A)")
                 .keyboardShortcut("a", modifiers: [.command, .shift])
-            Button { printSheets() } label: { Label("Print", systemImage: "printer") }
+            Button { printSheets() } label: { Label("Print", systemImage: "printer").labelStyle(.titleAndIcon) }
                 .help("Print (⌘P)")
                 .keyboardShortcut("p")
                 .disabled(document.project.artwork.isEmpty)
-            Button { export() } label: { Label("Export PDF", systemImage: "square.and.arrow.up") }
+            Button { export() } label: { Label("Export PDF", systemImage: "square.and.arrow.up").labelStyle(.titleAndIcon) }
+                .buttonStyle(.borderedProminent)
                 .help("Export PDF (⌘E)")
                 .keyboardShortcut("e")
                 .disabled(document.project.artwork.isEmpty)
@@ -107,7 +113,7 @@ struct ProjectWindow: View {
                       systemImage: messages.isEmpty ? "bell" : "bell.badge")
             }
             .help(messages.isEmpty ? "No messages" : "\(messages.count) messages")
-            .popover(isPresented: $showMessages, arrowEdge: .bottom) { messageList(messages).frame(width: 340) }
+            .popover(isPresented: $showMessages, arrowEdge: .bottom) { messageList(messages).frame(width: 340).popoverSurface() }
             Button { showInspector.toggle() } label: { Label("Inspector", systemImage: "sidebar.trailing") }
                 .help(showInspector ? "Hide inspector" : "Show inspector")
         }
@@ -180,10 +186,19 @@ struct ProjectWindow: View {
         VStack(alignment: .trailing, spacing: 8) {
             ForEach(list) { m in
                 HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
+                    Image(systemName: m.id == "auto-background" ? "paintpalette.fill" : "exclamationmark.triangle.fill")
+                        .foregroundStyle(m.id == "auto-background" ? Color.accentColor : Color.orange).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(m.title).fontWeight(.semibold)
                         Text(m.detail).font(.callout).foregroundStyle(.secondary)
+                        if m.id == "auto-background" {
+                            Button("Remove background") {
+                                document.project.sheet.background = nil
+                                workspace.autoBackground = nil
+                                workspace.autoBackgroundDeclined = true
+                            }
+                            .buttonStyle(.link)
+                        }
                         if let id = m.artwork, document.project.artwork.contains(where: { $0.id == id }) {
                             Button("Show") { workspace.selection = id; showInspector = true }
                                 .buttonStyle(.link)
@@ -199,7 +214,8 @@ struct ProjectWindow: View {
                 }
                 .padding(12)
                 .frame(width: 300)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.separator, lineWidth: 0.5))
                 .shadow(color: .black.opacity(0.15), radius: 10, y: 4)
                 .accessibilityElement(children: .contain)
             }
@@ -240,8 +256,22 @@ struct ProjectWindow: View {
                 let used = Set(document.project.artwork.map(\.id))
                 let id = (1...).lazy.map { "a\($0)" }.first { !used.contains($0) }!
                 document.project.artwork.append(.init(id: id, name: String(name.prefix(256)), source: source, fit: .cover, override: nil))
+                if document.project.manual != nil {
+                    fileErrors.append(Message(id: "pinned:\(id)", title: "\(name) isn't on a sheet yet",
+                                              detail: "Items are pinned. Choose Back to automatic to place new artwork.", artwork: id))
+                }
             }
         }
+    }
+
+    /// Settings ▸ Match background to artwork edges: when every artwork has one solid
+    /// edge colour and there's no background yet, use it and say so.
+    private func matchBackground() {
+        guard AppDefaults.autoBackground, !workspace.autoBackgroundDeclined, document.project.sheet.background == nil,
+              let color = workspace.sharedEdgeColor(document.project) else { return }
+        document.project.sheet.background = color
+        workspace.autoBackground = color
+        workspace.dismissed.remove("auto-background")
     }
 
     private func export() {

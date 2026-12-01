@@ -29,6 +29,11 @@ final class Workspace {
 
     @ObservationIgnored private var dataCache: [String: (key: String, data: Data?)] = [:]
     @ObservationIgnored private var infoCache: [String: (key: String, info: ArtworkInfo?)] = [:]
+    @ObservationIgnored private var edgeCache: [String: (key: String, color: String?)] = [:]
+    /// The user removed an automatic background in this window: don't set it again.
+    var autoBackgroundDeclined = false
+    /// The colour the app last set automatically, to offer removing it.
+    var autoBackground: String?
 
     init(fileURL: URL?) { self.fileURL = fileURL }
 
@@ -52,6 +57,22 @@ final class Workspace {
         let i = data(art).flatMap { Inspector.inspect(data: $0, id: art.id, page: art.source.page ?? 1) }
         infoCache[art.id] = (k, i)
         return i
+    }
+
+    func edgeColor(_ art: Project.Artwork) -> String? {
+        let k = Self.key(art)
+        if let hit = edgeCache[art.id], hit.key == k { return hit.color }
+        let c = data(art).flatMap { EdgeColor.of(data: $0, page: art.source.page ?? 1) }
+        edgeCache[art.id] = (k, c)
+        return c
+    }
+
+    /// The one edge colour every artwork shares, or nil.
+    func sharedEdgeColor(_ project: Project) -> String? {
+        guard !project.artwork.isEmpty else { return nil }
+        let colors = project.artwork.map(edgeColor)
+        guard let first = colors.first ?? nil, colors.allSatisfy({ $0.map { EdgeColor.same($0, first) } ?? false }) else { return nil }
+        return EdgeColor.isWhite(first) ? nil : first
     }
 
     func infos(_ project: Project) -> [ArtworkInfo] { project.artwork.compactMap(info) }
@@ -88,7 +109,16 @@ final class Workspace {
 
     /// Human messages for the layout's warnings (spec §5 codes).
     func messages(_ project: Project, layout: Layout) -> [Message] {
-        layout.warnings.map { w in
+        // low_dpi uses the threshold from Settings instead of the spec's 200.
+        let skipped = Set(layout.warnings.filter { $0.code != .lowDPI && $0.code != .svgText && $0.code != .svgContentRemoved }.compactMap(\.artwork))
+        var warnings = layout.warnings.filter { $0.code != .lowDPI }
+        let threshold = AppDefaults.lowDPI
+        for art in project.artwork where !skipped.contains(art.id) {
+            if let dpi = Resolver.resolve(art, in: project, info: info(art))?.dpi, dpi < threshold {
+                warnings.append(.init(code: .lowDPI, artwork: art.id))
+            }
+        }
+        return warnings.map { w in
             let name = project.artwork.first { $0.id == w.artwork }?.name ?? "The artwork"
             let id = "\(w.code.rawValue):\(w.artwork ?? "")"
             switch w.code {

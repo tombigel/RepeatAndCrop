@@ -16,7 +16,7 @@ struct ProjectDocument: FileDocument {
     var project: Project
 
     init() {
-        project = LayoutCommand.defaultProject(art: [])
+        project = AppDefaults.newProject()
     }
 
     init(configuration: ReadConfiguration) throws {

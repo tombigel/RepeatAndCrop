@@ -29,9 +29,7 @@ struct SizePopover: View {
                         LengthField(title: "Width", mm: gridSize(\.w), range: 1...5000)
                         LengthField(title: "Height", mm: gridSize(\.h), range: 1...5000)
                     } else {
-                        Stepper(value: $project.grid.perSheet, in: 1...500) {
-                            LabeledContent("On each sheet", value: "\(project.grid.perSheet)")
-                        }
+                        CountField(title: "On each sheet", value: $project.grid.perSheet, range: 1...500)
                         Toggle("Never larger than a size", isOn: capped)
                         if project.grid.sizing == .fitNMax {
                             LengthField(title: "Width", mm: $project.grid.w, range: 1...5000)
@@ -46,9 +44,7 @@ struct SizePopover: View {
                         Text("Exact number").tag(Project.CopiesMode.exact)
                     }
                     if project.copies.mode == .exact {
-                        Stepper(value: $project.copies.n, in: 0...5000) {
-                            LabeledContent("Copies of each", value: "\(project.copies.n)")
-                        }
+                        CountField(title: "Copies of each", value: $project.copies.n, range: 0...5000)
                     } else if project.copies.mode == .auto {
                         Text("Fills the sheet with one artwork; one of each with several.")
                             .font(.callout).foregroundStyle(.secondary)

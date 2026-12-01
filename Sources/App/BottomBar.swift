@@ -62,13 +62,13 @@ struct BottomBar: View {
         .accessibilityLabel(label)
         .accessibilityValue(value)
         .popover(isPresented: isOpen, arrowEdge: .top) {
-            popover(item).frame(width: 320)
+            popover(item).frame(width: item == .sheet ? 280 : 320).popoverSurface()
         }
     }
 
     @ViewBuilder private func popover(_ item: BarItem) -> some View {
         switch item {
-        case .sheet: SheetPopover(project: $project)
+        case .sheet: SheetMenu(project: $project)
         case .size: SizePopover(project: $project)
         case .spacing: SpacingPopover(project: $project)
         case .bleed: BleedPopover(project: $project)
@@ -78,106 +78,6 @@ struct BottomBar: View {
 }
 
 // MARK: - Popovers
-
-struct SheetPopover: View {
-    @Binding var project: Project
-    @State private var presets = Presets(user: PresetsFile())
-    @State private var naming = false
-    @State private var newName = ""
-
-    var body: some View {
-        let list = presets.listSheets()
-        UnitsReader { units in
-            Form {
-                Picker("Orientation", selection: $project.sheet.orientation) {
-                    Text("Portrait").tag(Project.Orientation.portrait)
-                    Text("Landscape").tag(Project.Orientation.landscape)
-                }
-                .pickerStyle(.segmented)
-                let favourites = list.filter(\.favourite)
-                if !favourites.isEmpty {
-                    Section("Favourites") {
-                        ForEach(favourites, id: \.preset.name) { row($0.preset, favourite: true, custom: $0.custom, units: units) }
-                    }
-                }
-                Section(favourites.isEmpty ? "Sizes" : "All sizes") {
-                    ForEach(list.filter { !$0.favourite }, id: \.preset.name) { row($0.preset, favourite: false, custom: $0.custom, units: units) }
-                }
-                Section("Custom") {
-                    LengthField(title: "Width", mm: custom(\.w), range: 1...5000)
-                    LengthField(title: "Height", mm: custom(\.h), range: 1...5000)
-                    Button("Save as a Size…") { newName = ""; naming = true }
-                }
-                LengthField(title: "Margin", mm: $project.sheet.margin, range: 0...1000)
-            }
-            .formStyle(.grouped)
-            .frame(height: 560)
-        }
-        .onAppear { presets = (try? PresetsStore.load()) ?? Presets(user: PresetsFile()) }
-        .alert("Save this size", isPresented: $naming) {
-            TextField("Name", text: $newName)
-            Button("Save") { saveCustom() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("It joins your sizes and becomes a favourite.")
-        }
-    }
-
-    private func row(_ p: SheetPreset, favourite: Bool, custom: Bool, units: Units) -> some View {
-        HStack {
-            Button { choose(p) } label: {
-                HStack {
-                    Image(systemName: "checkmark").opacity(isCurrent(p) ? 1 : 0).accessibilityHidden(true)
-                    Text(p.name)
-                    Spacer()
-                    Text(units.format(p.w, p.h)).foregroundStyle(.secondary)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(isCurrent(p) ? .isSelected : [])
-            Button { toggleFavourite(p.name, !favourite) } label: {
-                Image(systemName: favourite ? "star.fill" : "star").foregroundStyle(favourite ? Color.orange : Color.secondary)
-            }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(favourite ? "Remove \(p.name) from favourites" : "Add \(p.name) to favourites")
-            .help(favourite ? "Remove from favourites" : "Add to favourites")
-        }
-    }
-
-    private func isCurrent(_ p: SheetPreset) -> Bool {
-        let s = project.sheet.size
-        return abs(min(s.w, s.h) - min(p.w, p.h)) < 0.01 && abs(max(s.w, s.h) - max(p.w, p.h)) < 0.01
-    }
-
-    private func choose(_ p: SheetPreset) {
-        project.sheet.size = .init(w: p.w, h: p.h, preset: p.name)
-    }
-
-    private func toggleFavourite(_ name: String, _ on: Bool) {
-        try? presets.setFavourite(.sheet, name, on)
-        try? PresetsStore.save(presets)
-    }
-
-    private func saveCustom() {
-        let name = newName.trimmingCharacters(in: .whitespaces)
-        guard !name.isEmpty else { return }
-        let s = project.sheet.size
-        do {
-            try presets.add(sheet: .init(name: name, w: s.w, h: s.h))
-            try presets.setFavourite(.sheet, name, true)
-            try PresetsStore.save(presets)
-            project.sheet.size.preset = name
-        } catch {}
-    }
-
-    private func custom(_ key: WritableKeyPath<Project.Size, Double>) -> Binding<Double> {
-        Binding(get: { project.sheet.size[keyPath: key] }, set: {
-            project.sheet.size[keyPath: key] = $0
-            project.sheet.size.preset = nil
-        })
-    }
-}
 
 struct SpacingPopover: View {
     @Binding var project: Project
@@ -276,7 +176,7 @@ struct MarksPopover: View {
             if project.marks.inner.enabled {
                 LengthField(title: "Cross size", mm: $project.marks.inner.size, range: 0.1...100)
             }
-            NumberField(title: "Weight", value: $project.marks.weight, suffix: "pt", range: 0.05...10)
+            NumberField(title: "Weight", value: $project.marks.weight, suffix: "pt", range: 0.05...10, step: 0.05)
             ColorPicker("Colour", selection: color, supportsOpacity: false)
             Toggle("White outline", isOn: $project.marks.outline)
         }

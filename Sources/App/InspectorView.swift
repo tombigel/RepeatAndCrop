@@ -122,16 +122,12 @@ private struct ArtworkInspector: View {
                     LengthField(title: "Width", mm: overrideBinding(\.w, default: o.w), range: 1...5000)
                     LengthField(title: "Height", mm: overrideBinding(\.h, default: o.h), range: 1...5000)
                     LengthField(title: "Bleed", mm: overrideBinding(\.bleed, default: o.bleed), range: 0...100)
-                    Stepper(value: qty, in: 0...5000) {
-                        LabeledContent("Copies", value: o.qty == 0 ? "Fill" : "\(o.qty)")
-                    }
+                    CountField(title: "Copies (0 fills)", value: qty, range: 0...5000)
                 } else {
                     Text("Uses the shared size and bleed from the bar.").font(.callout).foregroundStyle(.secondary)
                     Toggle("Own number of copies", isOn: ownCount(placed))
-                    if let c = project.artwork[index].copies {
-                        Stepper(value: copies, in: 0...5000) {
-                            LabeledContent("Copies", value: "\(c)")
-                        }
+                    if project.artwork[index].copies != nil {
+                        CountField(title: "Copies", value: copies, range: 0...5000)
                     }
                 }
             }
