@@ -56,7 +56,10 @@ func compareMarks(_ name: String, _ actual: MarksOutput, _ expected: MarksOutput
 let root = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : FileManager.default.currentDirectoryPath)
 let fixtures = root.appendingPathComponent("spec/fixtures")
 let names = (try? FileManager.default.contentsOfDirectory(atPath: fixtures.path))?
-    .filter { !$0.hasPrefix(".") && $0 != "README.md" }
+    .filter { name in
+        var isDir: ObjCBool = false
+        return !name.hasPrefix(".") && FileManager.default.fileExists(atPath: fixtures.appendingPathComponent(name).path, isDirectory: &isDir) && isDir.boolValue
+    }
     .sorted() ?? []
 
 check(!names.isEmpty, "no fixtures found in \(fixtures.path); run: git submodule update --init")
@@ -151,6 +154,22 @@ func writePDF(_ url: URL, _ wmm: Double, _ hmm: Double) {
     ctx.beginPDFPage(nil); ctx.endPDFPage(); ctx.closePDF()
 }
 
+// SVG natural size cases (spec fixtures/svg-natural-size.json).
+struct SVGCase: Decodable { var name: String; var svg: String; var size: [Double]? }
+if let data = try? Data(contentsOf: fixtures.appendingPathComponent("svg-natural-size.json")),
+   let cases = try? JSONDecoder().decode([SVGCase].self, from: data) {
+    check(cases.count > 10, "SVG size cases load")
+    for c in cases {
+        let info = Inspector.inspect(data: Data(c.svg.utf8), id: "a")
+        if let size = c.size {
+            check(info?.kind == .vector && near(info?.pageWidth ?? -1, size[0]) && near(info?.pageHeight ?? -1, size[1]),
+                  "SVG size: \(c.name): expected \(size), got \(String(describing: info.map { [$0.pageWidth, $0.pageHeight] }))")
+        } else {
+            check(info == nil, "SVG size: \(c.name): expected load_failed")
+        }
+    }
+} else { check(false, "SVG size cases missing; update the spec submodule") }
+
 if FileManager.default.isExecutableFile(atPath: cliPath) {
     for name in names {
         let src = fixtures.appendingPathComponent(name)
@@ -244,6 +263,51 @@ if FileManager.default.isExecutableFile(atPath: cliPath) {
     } else {
         check(false, "PDF: render failed (\(r5.code)): \(r5.err)")
     }
+    // SVG artwork (§9): drawn as vectors, placed like any vector artwork.
+    let svgURL = scratch.appendingPathComponent("card.svg")
+    let svgText = """
+    <svg xmlns="http://www.w3.org/2000/svg" width="170" height="110" viewBox="0 0 170 110" onload="alert(1)">
+    <style>.dot { fill: #ff0000 }</style>
+    <rect width="170" height="110" fill="#0000ff"/><circle class="dot" cx="85" cy="55" r="30"/>
+    <image href="http://127.0.0.1:9/x.png" width="10" height="10"/><script>alert(1)</script>
+    <foreignObject width="10" height="10"><div xmlns="http://www.w3.org/1999/xhtml">x</div></foreignObject>
+    </svg>
+    """
+    try? Data(svgText.utf8).write(to: svgURL)
+    if let prepared = SVG.parse(Data(svgText.utf8))?.prepared {
+        let text = String(decoding: prepared, as: UTF8.self)
+        check(!text.contains("script") && !text.contains("foreignObject") && !text.contains("onload") && !text.contains("http://127"),
+              "SVG: scripts, foreignObject, handlers and external references are removed")
+    } else { check(false, "SVG: card parses") }
+    let svgPDF = scratch.appendingPathComponent("svg.pdf")
+    let svgArgs = [svgURL.path, "--size", "85x55", "--copies", "1"]
+    let r7 = cli(svgArgs + ["-o", svgPDF.path])
+    if r7.code == 0, let bytes = try? Data(contentsOf: svgPDF), let page = CGPDFDocument(svgPDF as CFURL)?.page(at: 1),
+       let l = try? JSONDecoder().decode(Layout.self, from: cli(svgArgs + ["--layout-json"]).out), let item = l.sheets.first?.items.first {
+        check(bytes.range(of: Data("/Image".utf8)) == nil, "SVG: drawn as vectors (no image in the PDF)")
+        // Rasterise at 2 px per mm and sample: the centre is the red dot, near a corner is blue.
+        let s = 2.0, W = Int(210 * s), H = Int(297 * s)
+        if let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W * 4,
+                               space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+            ctx.setFillColor(CGColor(gray: 1, alpha: 1)); ctx.fill(CGRect(x: 0, y: 0, width: W, height: H))
+            ctx.scaleBy(x: s * 25.4 / 72, y: s * 25.4 / 72)
+            ctx.drawPDFPage(page)
+            let px = ctx.data!.assumingMemoryBound(to: UInt8.self)
+            func rgb(_ xmm: Double, _ ymm: Double) -> (Int, Int, Int) {
+                let o = (Int(ymm * s) * W + Int(xmm * s)) * 4 // bitmap rows run top-down
+                return (Int(px[o]), Int(px[o + 1]), Int(px[o + 2]))
+            }
+            let c = rgb(item.x + item.w / 2, item.y + item.h / 2), corner = rgb(item.x + 3, item.y + 3), out = rgb(item.x - 3, item.y - 3)
+            check(c.0 > 200 && c.2 < 60 && corner.2 > 200 && corner.0 < 60 && out == (255, 255, 255),
+                  "SVG: placed at the item with its content in place (centre \(c), corner \(corner), outside \(out))")
+        }
+    } else { check(false, "SVG: render failed (\(r7.code)): \(r7.err)") }
+    let r8 = cli([svgURL.path, "--per-sheet", "1", "--layout-json"])
+    if let l = try? JSONDecoder().decode(Layout.self, from: r8.out), let item = l.sheets.first?.items.first {
+        let ratio = item.rotation == 90 ? item.h / item.w : item.w / item.h
+        check(abs(ratio - 170.0 / 110.0) < 0.001, "SVG: --per-sheet takes the SVG's natural shape")
+    } else { check(false, "SVG: --per-sheet failed: \(r8.err)") }
+
     let missing = scratch.appendingPathComponent("missing.pdf")
     let r6 = cli([scratch.appendingPathComponent("nope.png").path, "-o", missing.path])
     check(r6.code == 0 && r6.err.contains("load_failed") && FileManager.default.fileExists(atPath: missing.path), "PDF: unreadable artwork warns and still writes")

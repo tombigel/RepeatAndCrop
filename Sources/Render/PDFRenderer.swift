@@ -1,7 +1,8 @@
-// The render operation (spec/SPEC.md §9) with Core Graphics. No AppKit.
-// JPEG bytes go into the PDF as is (DCT passthrough), PNG losslessly, PDF artwork as
-// vector pages. Nothing is resampled.
+// The render operation (spec/SPEC.md §9) with Core Graphics. JPEG bytes go into the
+// PDF as is (DCT passthrough), PNG losslessly, PDF artwork as vector pages, SVG as
+// vector paths (AppKit's SVG image drawn into the PDF context). Nothing is resampled.
 
+import AppKit
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -13,12 +14,15 @@ enum PDFRenderer {
         case raster(CGImage, orientation: Int, upright: CGSize)
         /// A PDF page, its CropBox (MediaBox when none) and its /Rotate in degrees.
         case page(CGPDFPage, box: CGRect, rotation: Int)
+        /// A prepared SVG (§9 step 5) and its natural size in mm.
+        case svg(NSImage, natural: CGSize)
 
         /// Natural size used for fitting (§9): pixels, or points after /Rotate.
         var natural: CGSize {
             switch self {
             case .raster(_, _, let upright): return upright
             case .page(_, let box, let r): return r % 180 == 0 ? box.size : CGSize(width: box.height, height: box.width)
+            case .svg(_, let natural): return natural
             }
         }
     }
@@ -33,7 +37,14 @@ enum PDFRenderer {
 
     private static func drawable(data: Data, page: Int) -> Drawable? {
         guard data.count <= ArtworkLimits.maxFileBytes else { return nil }
-        switch Inspector.kind(of: data.prefix(16)) {
+        switch Inspector.kind(of: data) {
+        case .svg:
+            // The prepared document has its root sized in px with a viewBox, so the
+            // image's own size has the natural size's ratio and drawing it into a rect
+            // maps the content exactly as §9 step 5 says.
+            guard let doc = SVG.parse(data), let image = NSImage(data: doc.prepared),
+                  image.size.width > 0, image.size.height > 0 else { return nil }
+            return .svg(image, natural: CGSize(width: doc.width, height: doc.height))
         case .pdf:
             guard let p = Inspector.pdfPage(data: data, page: page) else { return nil }
             var box = p.getBoxRect(.cropBox)
@@ -170,6 +181,12 @@ enum PDFRenderer {
             ctx.translateBy(x: -box.minX, y: -box.minY)
             ctx.clip(to: box)
             ctx.drawPDFPage(page)
+
+        case .svg(let image, _):
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+            image.draw(in: rect)
+            NSGraphicsContext.restoreGraphicsState()
         }
         ctx.restoreGState()
     }

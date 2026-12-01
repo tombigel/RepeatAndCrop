@@ -1,5 +1,6 @@
 // The inspect operation (spec/SPEC.md §5) with the §13 limits. Reads only headers:
-// image pixel sizes through ImageIO, PDF page sizes through Core Graphics.
+// image pixel sizes through ImageIO, PDF page sizes through Core Graphics, SVG
+// natural sizes from the root element (SVG.swift).
 // No network, no scripts.
 
 import CoreGraphics
@@ -13,7 +14,7 @@ enum ArtworkLimits {
 }
 
 enum Inspector {
-    enum Kind { case pdf, image }
+    enum Kind { case pdf, image, svg }
 
     /// Sniffs the file type from its first bytes; never trusts the extension.
     static func kind(of data: Data) -> Kind? {
@@ -21,6 +22,7 @@ enum Inspector {
         let jpeg: [UInt8] = [0xFF, 0xD8, 0xFF]
         let png: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
         if data.starts(with: jpeg) || data.starts(with: png) { return .image }
+        if SVG.looksLikeXML(data) { return .svg }
         return nil
     }
 
@@ -35,9 +37,12 @@ enum Inspector {
     /// `ArtworkInfo` for one artwork's bytes, or nil when they cannot be read within the limits.
     static func inspect(data: Data, id: String, page: Int = 1) -> ArtworkInfo? {
         guard data.count <= ArtworkLimits.maxFileBytes else { return nil }
-        switch kind(of: data.prefix(16)) {
+        switch kind(of: data) {
         case .pdf: return inspectPDF(data: data, id: id, page: page)
         case .image: return inspectImage(data: data, id: id)
+        case .svg:
+            guard let svg = SVG.parse(data) else { return nil }
+            return ArtworkInfo(id: id, kind: .vector, pageWidth: svg.width, pageHeight: svg.height)
         case nil: return nil
         }
     }

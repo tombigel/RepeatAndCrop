@@ -21,18 +21,16 @@ BUILD_ONLY=1 ./build.sh          # build into build/
 ./release.sh X.Y.Z --dry-run     # release rehearsal
 ```
 
-## Status (30 Nov 2026)
+## Status (1 Dec 2026)
 
 - Compiles on Swift 6.4; CI (macos-latest) green.
 - `Sources/Core/`: `Resolver` (§6), `LayoutEngine` (§7, incl. `manual`), `MarksEngine` (§8). All 7 fixtures pass, marks included. Cross-checked against the web core on 10 extra variants: identical output.
-- `Sources/IO/`: `Inspector` (§5 inspect: JPEG/PNG via ImageIO headers, PDF page size via Core Graphics; sniffs bytes, enforces §13 limits), `ArtworkLoader` (project-relative paths that can't escape the folder, embedded base64).
+- `Sources/IO/`: `Inspector` (§5 inspect: JPEG/PNG via ImageIO headers, PDF page size via Core Graphics, SVG via `SVG.swift`; sniffs bytes, enforces §13 limits), `SVG` (XMLDocument with external entities off: natural size per §9, removes script/foreignObject/on…/external hrefs, rewrites the root to px + viewBox; passes every case in `spec/fixtures/svg-natural-size.json`), `ArtworkLoader` (project-relative paths that can't escape the folder, embedded base64).
 - `Sources/Presets/`: built-ins (tested against `spec/presets/builtin.json`), user store at `~/Library/Application Support/RepeatAndCrop/presets.json` (`REPEATCROP_PRESETS` overrides it, used by the tests).
-- `Sources/Render/PDFRenderer.swift`: §9 with Core Graphics only. JPEG via `CGImage(jpegDataProviderSource:)` is embedded byte for byte (tested), PNG via the PNG provider (lossless), PDF pages drawn as vectors (CropBox, /Rotate), EXIF orientation applied, contain fills white, marks with butt caps and outline.
-- `Sources/CLI.swift`: the full §10 grammar, `-o` writes the PDF. `./Tests/run.sh` runs every fixture through the CLI binary with generated PNG/PDF artwork, plus option, save-project, presets and PDF checks (238 checks).
-- SVG artwork isn't supported yet (gets `load_failed`).
+- `Sources/Render/PDFRenderer.swift`: §9 with Core Graphics, plus AppKit's `NSImage` for SVG (CoreSVG draws vector paths, fonts and gradients into the PDF context; it was checked to fetch nothing). JPEG via `CGImage(jpegDataProviderSource:)` is embedded byte for byte (tested), PNG via the PNG provider (lossless), PDF pages drawn as vectors (CropBox, /Rotate), EXIF orientation applied, contain fills white, marks with butt caps and outline.
+- `Sources/CLI.swift`: the full §10 grammar, `-o` writes the PDF. `./Tests/run.sh` runs every fixture through the CLI binary with generated PNG/PDF artwork, plus option, save-project, presets and PDF checks (267 checks, incl. SVG: vectors only, placement sampled from the rasterised PDF, sanitising).
 
 ## Next
 
-1. SVG artwork (§9: vector where possible, else ≥ 600 dpi).
-2. A `render` fixture in the spec (PDF structure), then a check against it here.
-3. Then the app UI. UX is still to be designed; the HTML prototype (private web repo, `prototype/StepRepeat.html`) shows the current behaviour.
+1. A `render` fixture in the spec (PDF structure), then a check against it here.
+2. Then the app UI. UX is still to be designed; the HTML prototype (private web repo, `prototype/StepRepeat.html`) shows the current behaviour.
