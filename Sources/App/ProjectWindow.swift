@@ -13,6 +13,7 @@ struct ProjectWindow: View {
     /// can check it without UI scripting.
     @State private var openBar: BarItem? = ProcessInfo.processInfo.environment["REPEATCROP_OPEN_POPOVER"].flatMap(BarItem.init(rawValue:))
     @State private var showList = false
+    @State private var docStatus = DocumentStatus()
     @State private var showMessages = false
     @State private var importing = false
     @State private var replacing: String?
@@ -79,6 +80,7 @@ struct ProjectWindow: View {
         }
         .toolbar { toolbar(messages: messages) }
         .background(TabAdopter())
+        .background(WindowReader { docStatus.attach($0) })
         .focusedSceneValue(\.workspace, workspace)
         .onChange(of: document.project.artwork.map(\.id)) {
             document.project.syncPerArtworkGroups(infos: infos)
@@ -134,13 +136,41 @@ struct ProjectWindow: View {
     @ToolbarContentBuilder
     private func toolbar(messages: [Message]) -> some ToolbarContent {
         ToolbarItem(placement: .navigation) {
+            DocumentTitleView(status: docStatus)
+        }
+        .withoutGlass()
+        ToolbarItem(placement: .navigation) {
             Button { showList.toggle() } label: {
-                Label("Artwork \(document.project.artwork.count)", systemImage: "sidebar.left")
-                    .labelStyle(.titleAndIcon)
+                HStack(spacing: 6) {
+                    // Up to three thumbnails, overlapping, then the count.
+                    HStack(spacing: -8) {
+                        ForEach(document.project.artwork.prefix(3), id: \.id) { art in
+                            ArtworkThumb(image: workspace.thumbnail(art), height: 16)
+                                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color(nsColor: .windowBackgroundColor), lineWidth: 1))
+                        }
+                    }
+                    let n = document.project.artwork.count
+                    Text(n == 0 ? "No artwork" : "\(n) \(n == 1 ? "artwork" : "artworks")")
+                }
             }
             .buttonStyle(ToolbarTextButtonStyle())
-            .help("Artwork list")
+            .help("Artwork list (⌥⌘L)")
+            .accessibilityLabel("Artwork list, \(document.project.artwork.count) artworks")
             .popover(isPresented: $showList, arrowEdge: .bottom) { artworkList.frame(width: 340).popoverSurface() }
+        }
+        .withoutGlass()
+        FlexibleToolbarSpace()
+        ToolbarItem(placement: .primaryAction) {
+            HStack(spacing: 0) {
+                Button { docStatus.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward").labelStyle(.iconOnly) }
+                    .buttonStyle(ToolbarTextButtonStyle())
+                    .disabled(!docStatus.canUndo)
+                    .help("Undo (⌘Z)")
+                Button { docStatus.redo() } label: { Label("Redo", systemImage: "arrow.uturn.forward").labelStyle(.iconOnly) }
+                    .buttonStyle(ToolbarTextButtonStyle())
+                    .disabled(!docStatus.canRedo)
+                    .help("Redo (⇧⌘Z)")
+            }
         }
         .withoutGlass()
         ToolbarItem(placement: .primaryAction) {
@@ -428,6 +458,17 @@ struct ToolbarTextButtonStyle: ButtonStyle {
                 .contentShape(RoundedRectangle(cornerRadius: 7))
                 .opacity(enabled ? 1 : 0.4)
                 .onHover { hovering = $0 }
+        }
+    }
+}
+
+/// Pushes the actions to the right edge now that the system title is hidden.
+struct FlexibleToolbarSpace: ToolbarContent {
+    var body: some ToolbarContent {
+        if #available(macOS 26, *) {
+            ToolbarSpacer(.flexible)
+        } else {
+            ToolbarItem(placement: .principal) { Spacer() }
         }
     }
 }
