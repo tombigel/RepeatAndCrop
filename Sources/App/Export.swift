@@ -105,11 +105,16 @@ enum Exporter {
             guard response == .OK, let url = panel.url else { return }
             d.set(options.format.rawValue, forKey: formatKey)
             d.set(options.dpi, forKey: dpiKey)
-            do {
-                try write(project: project, workspace: workspace, format: options.format, dpi: options.dpi, to: url)
-            } catch {
-                failed(error.localizedDescription)
-            }
+            let (layout, marks) = workspace.compute(project)
+            let sources = workspace.sources(project)
+            let ready = workspace.readyPrintPDF(for: project)
+            let format = options.format.output, dpi = options.dpi
+            workspace.runBusy("Exporting…", work: { progress, cancelled in
+                try OutputFormat.write(format, dpi: dpi, project: project, layout: layout, marks: marks, sources: sources,
+                                       to: url, printPDF: ready, progress: progress, isCancelled: cancelled)
+            }, done: { result in
+                if case .failure(let e)? = result { failed(e.localizedDescription) }
+            })
         }
         if let window { panel.beginSheetModal(for: window, completionHandler: finish) } else { finish(panel.runModal()) }
     }

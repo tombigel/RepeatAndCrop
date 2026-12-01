@@ -32,8 +32,8 @@ final class Workspace {
     var selection: String?
     /// The sheet shown.
     var sheetIndex = 0
-    /// Rendered preview, one PDF page per sheet.
-    private(set) var preview: CGPDFDocument?
+    /// The preview: one picture per sheet, drawn straight from the artwork (no PDF).
+    private(set) var previewSheets: [CGImage] = []
     /// The preview's marks, drawn on screen over it (so thin marks stay visible).
     private(set) var previewMarks: PreviewMarks?
     /// Zoom of the sheet: 1 fits the window.
@@ -169,7 +169,19 @@ final class Workspace {
     }
 
     /// Renders the preview off the main thread.
-    func refreshPreview(_ project: Project) async {
+    /// Pixels per mm for the preview pictures: the sheet's size on screen (zoom and
+    /// Retina) in steps of 1.5×, so zooming re-draws only now and then, and at most about
+    /// 30 million pixels per sheet.
+    func previewDensity(for project: Project) -> Double {
+        let sheet = SheetGeometry(project)
+        let backing = NSScreen.main?.backingScaleFactor ?? 2
+        let wanted = max(1, fitScale * zoom * backing)
+        let step = pow(1.5, (log(wanted) / log(1.5)).rounded(.up))
+        let cap = (30_000_000 / max(1, sheet.width * sheet.height)).squareRoot()
+        return min(step, cap)
+    }
+
+    func refreshPreview(_ project: Project, density: Double) async {
         let (layout, marks) = compute(project)
         let sources = sources(project)
         // Screen-sized copies of large raster artwork, made once per artwork (cached by
@@ -177,7 +189,7 @@ final class Workspace {
         // Print and Export use the originals.
         let keys = Dictionary(project.artwork.map { ($0.id, Self.key($0)) }, uniquingKeysWith: { a, _ in a })
         let cached = proxyCache
-        let (result, made) = await Task.detached(priority: .userInitiated) { () -> (PDFRenderer.Result, [String: (key: String, data: Data)]) in
+        let (result, made) = await Task.detached(priority: .userInitiated) { () -> (PDFRenderer.Bitmaps, [String: (key: String, data: Data)]) in
             var made: [String: (key: String, data: Data)] = [:]
             var preview = sources
             for (id, data) in sources {
@@ -185,14 +197,81 @@ final class Workspace {
                 if let hit = cached[id], hit.key == key { preview[id] = hit.data; continue }
                 if let proxy = Self.proxy(data) { made[id] = (key, proxy); preview[id] = proxy }
             }
-            return (PDFRenderer.render(project, layout: layout, marks: marks, sources: preview, drawMarks: false), made)
+            let bitmaps = PDFRenderer.renderBitmaps(project, layout: layout, marks: marks, sources: preview,
+                                                    pixelsPerMM: density, isCancelled: { Task.isCancelled })
+            return (bitmaps, made)
         }.value
         for (id, entry) in made { proxyCache[id] = entry }
-        guard !Task.isCancelled, let provider = CGDataProvider(data: result.pdf as CFData) else { return }
-        preview = CGPDFDocument(provider)
+        guard !Task.isCancelled else { return }
+        previewSheets = result.sheets
         previewMarks = PreviewMarks(segments: marks.sheets, colors: result.markColors, style: project.marks)
         if sheetIndex >= layout.sheets.count { sheetIndex = max(0, layout.sheets.count - 1) }
     }
+
+    // MARK: Print PDF, built ahead
+
+    /// The full-quality print PDF for `printProject`, built in the background when the
+    /// job has been still for a moment, so Print and PDF export can start at once.
+    @ObservationIgnored private var printPDF: Data?
+    @ObservationIgnored private var printProject: Project?
+
+    /// What the window is busy preparing (shown as a floating progress bar).
+    struct Busy: Equatable {
+        var title: String
+        var progress: Double
+    }
+    var busy: Busy?
+
+    /// The print PDF if it is ready for exactly this project.
+    func readyPrintPDF(for project: Project) -> Data? {
+        project == printProject ? printPDF : nil
+    }
+
+    /// Builds the print PDF quietly (lower priority); called after the job is still.
+    func prebuildPrintPDF(_ project: Project) async {
+        guard readyPrintPDF(for: project) == nil, !project.artwork.isEmpty else { return }
+        let (layout, marks) = compute(project)
+        let sources = sources(project)
+        let pdf = await Task.detached(priority: .utility) {
+            PDFRenderer.render(project, layout: layout, marks: marks, sources: sources, isCancelled: { Task.isCancelled }).pdf
+        }.value
+        guard !Task.isCancelled, !pdf.isEmpty else { return }
+        printPDF = pdf
+        printProject = project
+    }
+
+    /// Runs `work` off the main thread with a floating progress bar and a Cancel button,
+    /// then `done` on the main thread with its result (nil when cancelled or failed).
+    func runBusy<T: Sendable>(_ title: String,
+                               work: @escaping @Sendable (_ progress: @escaping @Sendable (Double) -> Void, _ cancelled: @escaping @Sendable () -> Bool) throws -> T,
+                               done: @escaping (Result<T, Error>?) -> Void) {
+        busyFlag?.cancel()
+        let flag = CancelFlag()
+        busyFlag = flag
+        busy = Busy(title: title, progress: 0)
+        Task { [weak self] in
+            let result: Result<T, Error> = await Task.detached(priority: .userInitiated) {
+                do {
+                    return .success(try work({ p in Task { @MainActor in if self?.busyFlag === flag { self?.busy?.progress = p } } },
+                                             { flag.isCancelled }))
+                } catch { return .failure(error) }
+            }.value
+            guard let self, self.busyFlag === flag else { return }
+            self.busy = nil
+            self.busyFlag = nil
+            if flag.isCancelled { done(nil); return }
+            if case .failure(let e) = result, e is CancellationError { done(nil); return }
+            done(result)
+        }
+    }
+
+    func cancelBusy() {
+        busyFlag?.cancel()
+        busyFlag = nil
+        busy = nil
+    }
+
+    @ObservationIgnored private var busyFlag: CancelFlag?
 
     @ObservationIgnored private var proxyCache: [String: (key: String, data: Data)] = [:]
 
@@ -269,4 +348,12 @@ final class Workspace {
             }
         }
     }
+}
+
+/// A cancel switch the background work checks (detached tasks don't inherit cancellation).
+final class CancelFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+    var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return value }
+    func cancel() { lock.lock(); value = true; lock.unlock() }
 }

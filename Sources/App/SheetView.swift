@@ -93,15 +93,13 @@ struct SheetView: View {
         ZStack(alignment: .topLeading) {
             Rectangle().fill(.white)
             Canvas { context, canvasSize in
-                guard let page = workspace.preview?.page(at: index + 1) else { return }
-                let box = page.getBoxRect(.mediaBox)
+                // The sheet's picture, then the marks on top in mm, at least one point
+                // wide so thin marks show.
+                if index < workspace.previewSheets.count {
+                    context.draw(Image(decorative: workspace.previewSheets[index], scale: 1),
+                                 in: CGRect(origin: .zero, size: canvasSize))
+                }
                 context.withCGContext { cg in
-                    cg.saveGState()
-                    cg.translateBy(x: 0, y: canvasSize.height)
-                    cg.scaleBy(x: canvasSize.width / box.width, y: -canvasSize.height / box.height)
-                    cg.drawPDFPage(page)
-                    cg.restoreGState()
-                    // Marks on top, in mm, at least one point wide so thin marks show.
                     if let m = workspace.previewMarks, index < m.segments.count {
                         let k = canvasSize.width / geometry.width
                         cg.scaleBy(x: k, y: k)

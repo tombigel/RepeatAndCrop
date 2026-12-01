@@ -77,11 +77,59 @@ enum PDFRenderer {
         }
     }
 
+    /// The app's preview: each sheet drawn into a bitmap at `pixelsPerMM` (white paper,
+    /// background, artwork; no marks), with the marks' automatic colours. The same drawing
+    /// code as the PDF, a different destination, and no PDF file to build.
+    struct Bitmaps {
+        var sheets: [CGImage]
+        var markColors: [[CGColor]?]
+        var failed: [String]
+    }
+
+    static func renderBitmaps(_ project: Project, layout: Layout, marks: MarksOutput, sources: [String: Data],
+                              pixelsPerMM px: Double, isCancelled: () -> Bool = { false }) -> Bitmaps {
+        let sheet = SheetGeometry(project)
+        var drawables: [String: Drawable] = [:]
+        var failed: [String] = []
+        let used = Set(layout.sheets.flatMap { $0.items.map(\.artwork) })
+        for art in project.artwork where used.contains(art.id) {
+            if let data = sources[art.id], let d = drawable(data: data, page: art.source.page ?? 1) {
+                drawables[art.id] = d
+            } else {
+                failed.append(art.id)
+            }
+        }
+        let fits = Dictionary(project.artwork.map { ($0.id, $0.fit) }, uniquingKeysWith: { a, _ in a })
+        let w = max(1, Int((sheet.width * px).rounded())), h = max(1, Int((sheet.height * px).rounded()))
+        var images: [CGImage] = []
+        var colors: [[CGColor]?] = []
+        for (index, page) in layout.sheets.enumerated() {
+            if isCancelled() { break }
+            guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { break }
+            ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+            ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+            ctx.interpolationQuality = .high
+            ctx.translateBy(x: 0, y: CGFloat(h))
+            ctx.scaleBy(x: px, y: -px)
+            drawContent(page, project: project, sheet: sheet, drawables: drawables, fits: fits, in: ctx)
+            if let image = ctx.makeImage() { images.append(image) }
+            var c: [CGColor]? = nil
+            if project.marks.color == "auto", index < marks.sheets.count {
+                c = autoColors(marks.sheets[index], page: page, project: project, sheet: sheet, drawables: drawables, fits: fits)
+            }
+            colors.append(c)
+        }
+        return Bitmaps(sheets: images, markColors: colors, failed: failed)
+    }
+
     /// Renders the layout. `sources` maps artwork id to its bytes.
     /// `drawMarks: false` leaves the marks out of the PDF (the app's preview draws them
     /// on screen at a visible width) and returns their colours instead.
     static func render(_ project: Project, layout: Layout, marks: MarksOutput, sources: [String: Data],
-                       drawMarks: Bool = true) -> Result {
+                       drawMarks: Bool = true, progress: ((Double) -> Void)? = nil,
+                       isCancelled: () -> Bool = { false }) -> Result {
         let sheet = SheetGeometry(project)
         let k = pointsPerMM
         var media = CGRect(x: 0, y: 0, width: sheet.width * k, height: sheet.height * k)
@@ -124,6 +172,8 @@ enum PDFRenderer {
             }
             ctx.restoreGState()
             ctx.endPDFPage()
+            progress?(Double(index + 1) / Double(max(1, layout.sheets.count)))
+            if isCancelled() { return Result(pdf: Data(), failed: failed) }
         }
         ctx.closePDF()
         return Result(pdf: out as Data, failed: failed, markColors: markColors)

@@ -688,5 +688,35 @@ do {
     check(p.groups.map { $0.artwork ?? [] } == [["a2"]], "per-artwork groups follow the artwork list")
 }
 
+// The preview draws sheets straight to bitmaps (no PDF); it must match the PDF render.
+do {
+    let card = scratch.appendingPathComponent("cmp-card.png")
+    writePNG(card, 850, 550)
+    var p = LayoutCommand.defaultProject(art: [])
+    p.artwork = [.init(id: "a1", name: "c", source: .init(path: nil, page: nil, data: (try? Data(contentsOf: card))?.base64EncodedString(), type: "image/png"), fit: .cover, override: nil)]
+    p.sheet.background = "#203040"
+    let info = Inspector.inspect(data: try! Data(contentsOf: card), id: "a1")!
+    let layout = LayoutEngine.layout(p, infos: [info])
+    let marks = MarksEngine.marks(p, layout: layout)
+    let sources = ["a1": try! Data(contentsOf: card)]
+    let bmp = PDFRenderer.renderBitmaps(p, layout: layout, marks: marks, sources: sources, pixelsPerMM: 2)
+    let pdf = PDFRenderer.render(p, layout: layout, marks: marks, sources: sources, drawMarks: false).pdf
+    let page = CGDataProvider(data: pdf as CFData).flatMap(CGPDFDocument.init)?.page(at: 1)
+    let ref = page.flatMap { OutputFormat.raster($0, dpi: Int(2 * 25.4)) }
+    func grey(_ img: CGImage?, _ x: Int, _ y: Int) -> Int {
+        guard let img, let data = img.dataProvider?.data, let b = CFDataGetBytePtr(data) else { return -1 }
+        return Int(b[y * img.bytesPerRow + x * (img.bitsPerPixel / 8) + 1])
+    }
+    let points = [(30, 40), (100, 200), (200, 300), (5, 5), (300, 500)]
+    let diffs = points.map { abs(grey(bmp.sheets.first, $0.0, $0.1) - grey(ref, $0.0, $0.1)) }
+    check(bmp.sheets.count == layout.sheets.count && diffs.allSatisfy { $0 <= 8 }, "preview bitmap matches the PDF render: \(diffs)")
+    // Progress reaches 1 and cancelling stops the render.
+    var last = 0.0
+    _ = PDFRenderer.render(p, layout: layout, marks: marks, sources: sources, progress: { last = $0 })
+    check(last == 1, "render reports progress to 1")
+    let stopped = PDFRenderer.render(p, layout: layout, marks: marks, sources: sources, isCancelled: { true })
+    check(stopped.pdf.isEmpty, "a cancelled render returns no PDF")
+}
+
 print(failures == 0 ? "✓ \(passed) checks passed" : "✗ \(failures) failed, \(passed) passed")
 exit(failures == 0 ? 0 : 1)

@@ -75,6 +75,9 @@ struct ProjectWindow: View {
             }
         }
         .overlay(alignment: .topTrailing) { notifications(Array(floating.prefix(3))) }
+        .overlay(alignment: .top) {
+            if let busy = workspace.busy { busyBar(busy).padding(.top, 14) }
+        }
         .overlay {
             if document.project.artwork.isEmpty { emptyState }
         }
@@ -131,12 +134,19 @@ struct ProjectWindow: View {
                     workspace.wantedGroup = nil
                 }
             }
-            .task(id: document.project) {
-                try? await Task.sleep(for: .milliseconds(120))
+            .task(id: PreviewKey(project: document.project, density: workspace.previewDensity(for: document.project))) {
+                try? await Task.sleep(for: .milliseconds(60))
                 guard !Task.isCancelled else { return }
-                await workspace.refreshPreview(document.project)
+                let p = document.project
+                await workspace.refreshPreview(p, density: workspace.previewDensity(for: p))
             }
             .onChange(of: fileURL) { _, url in workspace.fileURL = url }
+            // Once the job has been still for 2 s, build the print PDF in the background.
+            .task(id: document.project) {
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled else { return }
+                await workspace.prebuildPrintPDF(document.project)
+            }
             .onChange(of: floating.map(\.id)) { old, _ in
                 for m in floating where !old.contains(m.id) {
                     AccessibilityNotification.Announcement("\(m.title). \(m.detail)").post()
@@ -154,6 +164,22 @@ struct ProjectWindow: View {
                 add(urls)
                 return true
             }
+    }
+
+    /// Floating progress while printing or exporting is being prepared.
+    private func busyBar(_ busy: Workspace.Busy) -> some View {
+        HStack(spacing: 12) {
+            Text(busy.title)
+            ProgressView(value: busy.progress).frame(width: 140)
+            Button("Cancel") { workspace.cancelBusy() }
+        }
+        .font(.callout)
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .background(Color.floatingSurface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.separator, lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.15), radius: 14, y: 6)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(busy.title) \(Int(busy.progress * 100)) percent")
     }
 
     // MARK: Toolbar
@@ -423,9 +449,24 @@ struct ProjectWindow: View {
         }
     }
 
+    /// Print: uses the print PDF built ahead when it's ready; otherwise builds it with a
+    /// progress bar first.
     private func printSheets() {
-        let result = workspace.render(document.project)
-        guard let pdf = PDFDocument(data: result.pdf), let window = NSApp.keyWindow else { return }
+        let project = document.project
+        if let ready = workspace.readyPrintPDF(for: project) { showPrintPanel(ready); return }
+        let (layout, marks) = workspace.compute(project)
+        let sources = workspace.sources(project)
+        workspace.runBusy("Preparing for print…", work: { progress, cancelled in
+            let r = PDFRenderer.render(project, layout: layout, marks: marks, sources: sources, progress: progress, isCancelled: cancelled)
+            if cancelled() { throw CancellationError() }
+            return r.pdf
+        }, done: { result in
+            if case .success(let pdf)? = result { showPrintPanel(pdf) }
+        })
+    }
+
+    private func showPrintPanel(_ data: Data) {
+        guard let pdf = PDFDocument(data: data), let window = NSApp.keyWindow else { return }
         let geometry = SheetGeometry(document.project)
         let k = PDFRenderer.pointsPerMM
         let info = (NSPrintInfo.shared.copy() as? NSPrintInfo) ?? NSPrintInfo()
@@ -490,4 +531,10 @@ struct FlexibleToolbarSpace: ToolbarContent {
             ToolbarItem(placement: .principal) { Spacer() }
         }
     }
+}
+
+/// What the preview pictures depend on: the job and their sharpness.
+struct PreviewKey: Equatable {
+    var project: Project
+    var density: Double
 }

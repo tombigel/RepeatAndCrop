@@ -50,17 +50,30 @@ enum OutputFormat: String, CaseIterable {
     /// Returns the files written.
     @discardableResult
     static func write(_ format: OutputFormat, dpi: Int, project: Project, layout: Layout, marks: MarksOutput,
-                      sources: [String: Data], to url: URL) throws -> [URL] {
+                      sources: [String: Data], to url: URL, printPDF: Data? = nil,
+                      progress: ((Double) -> Void)? = nil, isCancelled: () -> Bool = { false }) throws -> [URL] {
+        /// The print PDF: the one given (already built), or rendered now.
+        func pdf(_ sources: [String: Data], share: Double) throws -> Data {
+            if let printPDF { return printPDF }
+            let r = PDFRenderer.render(project, layout: layout, marks: marks, sources: sources,
+                                       progress: { progress?($0 * share) }, isCancelled: isCancelled)
+            if isCancelled() { throw CancellationError() }
+            guard !r.pdf.isEmpty else { throw Failure(message: "the sheets couldn't be drawn") }
+            return r.pdf
+        }
         switch format {
         case .pdf:
-            try PDFRenderer.render(project, layout: layout, marks: marks, sources: sources).pdf.write(to: url, options: .atomic)
+            try pdf(sources, share: 1).write(to: url, options: .atomic)
             return [url]
         case .pdfSmall:
             let small = smaller(sources, layout: layout, dpi: dpi)
-            try PDFRenderer.render(project, layout: layout, marks: marks, sources: small).pdf.write(to: url, options: .atomic)
+            let r = PDFRenderer.render(project, layout: layout, marks: marks, sources: small,
+                                       progress: progress, isCancelled: isCancelled)
+            if isCancelled() { throw CancellationError() }
+            try r.pdf.write(to: url, options: .atomic)
             return [url]
         case .png, .jpeg, .tiff:
-            let pdf = PDFRenderer.render(project, layout: layout, marks: marks, sources: sources).pdf
+            let pdf = try pdf(sources, share: 0.5)
             guard let doc = CGDataProvider(data: pdf as CFData).flatMap(CGPDFDocument.init) else {
                 throw Failure(message: "the sheets couldn't be drawn")
             }
@@ -73,6 +86,8 @@ enum OutputFormat: String, CaseIterable {
                 let target = count == 1 ? url : numbered(url, n)
                 try save(image, as: format.type, dpi: dpi, to: target)
                 out.append(target)
+                progress?(0.5 + 0.5 * Double(n) / Double(max(1, count)))
+                if isCancelled() { throw CancellationError() }
             }
             return out
         }
