@@ -222,19 +222,29 @@ struct MarksPopover: View {
                     Text($0.menuLabel).tag($0)
                 }
             }
+            // Each kind of mark gets its own section, named after it, so it's clear
+            // which setting belongs to which.
             if project.marks.outer.enabled {
-                LengthField(title: "Offset", mm: $project.marks.outer.offset, range: 0...100)
-                LengthField(title: "Length", mm: $project.marks.outer.length, range: 0.1...100)
+                Section(project.marks.outer.style == .edge ? "Page edge lines" : "Lines around each item") {
+                    LengthField(title: "Distance from the cut", mm: $project.marks.outer.offset, range: 0...100)
+                    LengthField(title: "Line length", mm: $project.marks.outer.length, range: 0.1...100)
+                }
             }
             if project.marks.inner.enabled {
-                LengthField(title: "Cross size", mm: $project.marks.inner.size, range: 0.1...100)
+                Section("Crosses over the items") {
+                    LengthField(title: "Cross size", mm: $project.marks.inner.size, range: 0.1...100)
+                }
             }
-            NumberField(title: "Weight", value: $project.marks.weight, suffix: "pt", range: 0.05...10, step: 0.05)
-            Toggle("Automatic colour (black or white)", isOn: autoColor)
-            if project.marks.color != "auto" {
-                ColorPicker("Colour", selection: color, supportsOpacity: false)
+            if project.marks.outer.enabled || project.marks.inner.enabled {
+                Section("Look (all marks)") {
+                    NumberField(title: "Weight", value: $project.marks.weight, suffix: "pt", range: 0.05...10, step: 0.05)
+                    Toggle("Automatic colour (black or white)", isOn: autoColor)
+                    if project.marks.color != "auto" {
+                        ColorPicker("Colour", selection: color, supportsOpacity: false)
+                    }
+                    Toggle("White outline", isOn: $project.marks.outline)
+                }
             }
-            Toggle("White outline", isOn: $project.marks.outline)
         }
         .popoverForm()
     }

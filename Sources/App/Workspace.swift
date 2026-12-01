@@ -2,6 +2,7 @@
 // results (cached), the preview PDF, the selection and the messages.
 
 import AppKit
+import ImageIO
 import Foundation
 import Observation
 
@@ -171,13 +172,67 @@ final class Workspace {
     func refreshPreview(_ project: Project) async {
         let (layout, marks) = compute(project)
         let sources = sources(project)
-        let result = await Task.detached(priority: .userInitiated) {
-            PDFRenderer.render(project, layout: layout, marks: marks, sources: sources, drawMarks: false)
+        // Screen-sized copies of large raster artwork, made once per artwork (cached by
+        // its key): the preview doesn't re-encode full-size photos on every change.
+        // Print and Export use the originals.
+        let keys = Dictionary(project.artwork.map { ($0.id, Self.key($0)) }, uniquingKeysWith: { a, _ in a })
+        let cached = proxyCache
+        let (result, made) = await Task.detached(priority: .userInitiated) { () -> (PDFRenderer.Result, [String: (key: String, data: Data)]) in
+            var made: [String: (key: String, data: Data)] = [:]
+            var preview = sources
+            for (id, data) in sources {
+                guard let key = keys[id] else { continue }
+                if let hit = cached[id], hit.key == key { preview[id] = hit.data; continue }
+                if let proxy = Self.proxy(data) { made[id] = (key, proxy); preview[id] = proxy }
+            }
+            return (PDFRenderer.render(project, layout: layout, marks: marks, sources: preview, drawMarks: false), made)
         }.value
+        for (id, entry) in made { proxyCache[id] = entry }
         guard !Task.isCancelled, let provider = CGDataProvider(data: result.pdf as CFData) else { return }
         preview = CGPDFDocument(provider)
         previewMarks = PreviewMarks(segments: marks.sheets, colors: result.markColors, style: project.marks)
         if sheetIndex >= layout.sheets.count { sheetIndex = max(0, layout.sheets.count - 1) }
+    }
+
+    @ObservationIgnored private var proxyCache: [String: (key: String, data: Data)] = [:]
+
+    /// Long side of the preview copies: sharp on a Retina screen up to about 3× zoom on
+    /// a full sheet of small items.
+    nonisolated static let proxyLongSide = 1600
+
+    /// A smaller copy of a JPEG or PNG longer than `proxyLongSide`, upright (EXIF applied),
+    /// as JPEG (PNG when it has transparency); nil for anything else.
+    /// True when any pixel is not fully opaque (many PNGs carry an alpha channel they don't use).
+    nonisolated static func hasTransparency(_ image: CGImage) -> Bool {
+        let w = image.width, h = image.height
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let raw = ctx.data else { return true }
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let px = raw.assumingMemoryBound(to: UInt8.self)
+        var i = 3
+        while i < w * h * 4 { if px[i] < 255 { return true }; i += 4 }
+        return false
+    }
+
+    nonisolated static func proxy(_ data: Data) -> Data? {
+        guard let src = CGImageSourceCreateWithData(data as CFData, nil),
+              let type = CGImageSourceGetType(src) as String?,
+              type == "public.jpeg" || type == "public.png",
+              let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+              let w = props[kCGImagePropertyPixelWidth] as? Int, let h = props[kCGImagePropertyPixelHeight] as? Int,
+              max(w, h) > proxyLongSide else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: proxyLongSide,
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(src, 0, options as CFDictionary) else { return nil }
+        let alpha = ![.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo) && hasTransparency(image)
+        let out = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(out, (alpha ? "public.png" : "public.jpeg") as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+        return CGImageDestinationFinalize(dest) ? out as Data : nil
     }
 
     /// Human messages for the layout's warnings (spec §5 codes).
