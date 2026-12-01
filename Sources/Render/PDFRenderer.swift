@@ -31,6 +31,9 @@ enum PDFRenderer {
         var pdf: Data
         /// Artworks whose source could not be read at render time (`load_failed`).
         var failed: [String]
+        /// Per sheet, the colour of each mark segment for `auto` (nil otherwise). Set
+        /// only when the marks are left out, so the caller can draw them itself.
+        var markColors: [[CGColor]?] = []
     }
 
     static let pointsPerMM = 72 / 25.4
@@ -75,7 +78,10 @@ enum PDFRenderer {
     }
 
     /// Renders the layout. `sources` maps artwork id to its bytes.
-    static func render(_ project: Project, layout: Layout, marks: MarksOutput, sources: [String: Data]) -> Result {
+    /// `drawMarks: false` leaves the marks out of the PDF (the app's preview draws them
+    /// on screen at a visible width) and returns their colours instead.
+    static func render(_ project: Project, layout: Layout, marks: MarksOutput, sources: [String: Data],
+                       drawMarks: Bool = true) -> Result {
         let sheet = SheetGeometry(project)
         let k = pointsPerMM
         var media = CGRect(x: 0, y: 0, width: sheet.width * k, height: sheet.height * k)
@@ -97,6 +103,7 @@ enum PDFRenderer {
             }
         }
         let fits = Dictionary(project.artwork.map { ($0.id, $0.fit) }, uniquingKeysWith: { a, _ in a })
+        var markColors: [[CGColor]?] = []
 
         for (index, page) in layout.sheets.enumerated() {
             ctx.beginPDFPage([kCGPDFContextMediaBox: media] as CFDictionary)
@@ -113,13 +120,13 @@ enum PDFRenderer {
                 if project.marks.color == "auto" {
                     colors = autoColors(segments, page: page, project: project, sheet: sheet, drawables: drawables, fits: fits)
                 }
-                strokeMarks(segments, project.marks, colors: colors, in: ctx)
+                if drawMarks { strokeMarks(segments, project.marks, colors: colors, in: ctx) } else { markColors.append(colors) }
             }
             ctx.restoreGState()
             ctx.endPDFPage()
         }
         ctx.closePDF()
-        return Result(pdf: out as Data, failed: failed)
+        return Result(pdf: out as Data, failed: failed, markColors: markColors)
     }
 
     /// Background and artwork of one sheet, in the sheet frame (mm, y down).
@@ -240,9 +247,12 @@ enum PDFRenderer {
 
     /// Crop marks (§9): butt caps; with outline, every segment in white at 3× first.
     /// `colors`: one per segment for `auto`; nil uses `marks.color`.
-    private static func strokeMarks(_ segments: [[Double]], _ marks: Project.Marks, colors: [CGColor]? = nil, in ctx: CGContext) {
+    /// `minWidth`: the thinnest line in the context's own units (the preview passes one
+    /// screen point), so thin marks stay visible on screen.
+    static func strokeMarks(_ segments: [[Double]], _ marks: Project.Marks, colors: [CGColor]? = nil,
+                            minWidth: Double = 0, in ctx: CGContext) {
         guard !segments.isEmpty else { return }
-        let width = marks.weight * 25.4 / 72
+        let width = max(marks.weight * 25.4 / 72, minWidth)
         let white = CGColor(red: 1, green: 1, blue: 1, alpha: 1), black = CGColor(red: 0, green: 0, blue: 0, alpha: 1)
         let fixed = color(marks.color)
         // Group segments by colour so the drawing order stays: all outlines, then all marks.

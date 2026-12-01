@@ -5,6 +5,13 @@ import AppKit
 import Foundation
 import Observation
 
+/// Marks for the preview: segments per sheet, colours per sheet for `auto`.
+struct PreviewMarks {
+    var segments: [[[Double]]]
+    var colors: [[CGColor]?]
+    var style: Project.Marks
+}
+
 /// One message for the notifications and the Messages list.
 struct Message: Identifiable, Equatable {
     var id: String
@@ -26,6 +33,11 @@ final class Workspace {
     var sheetIndex = 0
     /// Rendered preview, one PDF page per sheet.
     private(set) var preview: CGPDFDocument?
+    /// The preview's marks, drawn on screen over it (so thin marks stay visible).
+    private(set) var previewMarks: PreviewMarks?
+    /// Zoom of the sheet: 1 fits the window.
+    var zoom: Double = 1
+    static let zoomRange = 1.0...8.0
     /// Messages dismissed from the floating notifications (still in the Messages list).
     var dismissed: Set<String> = []
 
@@ -111,11 +123,12 @@ final class Workspace {
     func refreshPreview(_ project: Project) async {
         let (layout, marks) = compute(project)
         let sources = sources(project)
-        let pdf = await Task.detached(priority: .userInitiated) {
-            PDFRenderer.render(project, layout: layout, marks: marks, sources: sources).pdf
+        let result = await Task.detached(priority: .userInitiated) {
+            PDFRenderer.render(project, layout: layout, marks: marks, sources: sources, drawMarks: false)
         }.value
-        guard !Task.isCancelled, let provider = CGDataProvider(data: pdf as CFData) else { return }
+        guard !Task.isCancelled, let provider = CGDataProvider(data: result.pdf as CFData) else { return }
         preview = CGPDFDocument(provider)
+        previewMarks = PreviewMarks(segments: marks.sheets, colors: result.markColors, style: project.marks)
         if sheetIndex >= layout.sheets.count { sheetIndex = max(0, layout.sheets.count - 1) }
     }
 

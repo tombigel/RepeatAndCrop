@@ -46,11 +46,19 @@ struct SheetMenu: View {
                     Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).menuDim()
                 }
                 .popover(isPresented: $showAll, arrowEdge: .trailing) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(list, id: \.preset.name) { row($0.preset, favourite: $0.favourite, units: units) }
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(Array(groups(list).enumerated()), id: \.offset) { i, g in
+                                if i > 0 { MenuSeparator() }
+                                MenuHeader(g.title)
+                                ForEach(g.items, id: \.preset.name) { row($0.preset, favourite: $0.favourite, units: units) }
+                            }
+                        }
+                        .padding(5)
                     }
-                    .padding(5)
-                    .frame(width: 250)
+                    .frame(width: 270)
+                    .frame(maxHeight: 560)
+                    .fixedSize(horizontal: false, vertical: true)
                     .popoverSurface()
                 }
                 .accessibilityHint("Shows every sheet size")
@@ -110,6 +118,21 @@ struct SheetMenu: View {
             .accessibilityLabel(favourite ? "Remove \(p.name) from favourites" : "Add \(p.name) to favourites")
         }
         .accessibilityLabel("\(p.name), \(units.format(p.w, p.h))")
+    }
+
+    private typealias Entry = (preset: SheetPreset, custom: Bool, favourite: Bool)
+
+    /// "All sizes" by group, in the built-in order; the user's own sizes last.
+    private func groups(_ list: [Entry]) -> [(title: String, items: [Entry])] {
+        let order: [(SheetPreset.Group?, String)] = [(.paper, "Paper"), (.photo, "Photo"), (.large, "Large and print shop")]
+        // Favourites come first in `list`; here every size stays in its own group.
+        let builtinOrder = Dictionary(BuiltinPresets.sheets.enumerated().map { ($1.name, $0) }, uniquingKeysWith: { a, _ in a })
+        var out: [(String, [Entry])] = order.map { g, title in
+            (title, list.filter { !$0.custom && $0.preset.group == g }
+                .sorted { (builtinOrder[$0.preset.name] ?? 0) < (builtinOrder[$1.preset.name] ?? 0) })
+        }
+        out.append(("My sizes", list.filter(\.custom)))
+        return out.filter { !$0.1.isEmpty }.map { (title: $0.0, items: $0.1) }
     }
 
     private func isCurrent(_ p: SheetPreset) -> Bool {

@@ -60,6 +60,7 @@ struct ProjectWindow: View {
                 .inspectorColumnWidth(min: 250, ideal: 290, max: 380)
         }
         .toolbar { toolbar(messages: messages) }
+        .focusedSceneValue(\.workspace, workspace)
         .task(id: document.project) {
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }

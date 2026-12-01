@@ -13,6 +13,8 @@ struct SheetView: View {
     var bottomInset: CGFloat = 80
     @State private var drag: (index: Int, offset: CGSize)?
 
+    @State private var pinchBase: Double?
+
     var body: some View {
         let geometry = SheetGeometry(project)
         let count = max(1, layout.sheets.count)
@@ -20,36 +22,67 @@ struct SheetView: View {
 
         GeometryReader { proxy in
             let room = CGSize(width: proxy.size.width - 64, height: proxy.size.height - bottomInset - 96)
-            let scale = max(0.1, min(room.width / geometry.width, room.height / geometry.height))
+            let fit = max(0.1, min(room.width / geometry.width, room.height / geometry.height))
+            let scale = fit * workspace.zoom
             let size = CGSize(width: geometry.width * scale, height: geometry.height * scale)
+            let zoomed = workspace.zoom > 1.001
 
             VStack(spacing: 12) {
                 if project.manual != nil { pinnedBanner }
-                ZStack(alignment: .topLeading) {
-                    Rectangle().fill(.white)
-                    Canvas { context, canvasSize in
-                        guard let page = workspace.preview?.page(at: index + 1) else { return }
-                        let box = page.getBoxRect(.mediaBox)
-                        context.withCGContext { cg in
-                            cg.translateBy(x: 0, y: canvasSize.height)
-                            cg.scaleBy(x: canvasSize.width / box.width, y: -canvasSize.height / box.height)
-                            cg.drawPDFPage(page)
-                        }
-                    }
-                    .accessibilityHidden(true)
-                    if index < layout.sheets.count {
-                        items(layout.sheets[index].items, sheet: index, scale: scale, geometry: geometry)
-                    }
+                ScrollView(zoomed ? [.horizontal, .vertical] : []) {
+                    sheet(index: index, scale: scale, size: size, geometry: geometry)
+                        .padding(zoomed ? 32 : 0)
+                        .frame(minWidth: zoomed ? proxy.size.width : nil, minHeight: zoomed ? proxy.size.height - bottomInset - 96 : nil)
                 }
-                .frame(width: size.width, height: size.height)
-                .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel("Sheet \(index + 1) of \(count)")
-
+                .scrollIndicators(zoomed ? .automatic : .hidden)
+                .frame(width: zoomed ? proxy.size.width : size.width,
+                       height: zoomed ? max(0, proxy.size.height - bottomInset - 96) : size.height)
                 pager(index: index, count: count)
             }
             .frame(width: proxy.size.width, height: proxy.size.height - bottomInset, alignment: .center)
+            .contentShape(Rectangle())
+            .gesture(
+                MagnifyGesture()
+                    .onChanged { value in
+                        let base = pinchBase ?? workspace.zoom
+                        pinchBase = base
+                        workspace.zoom = min(Workspace.zoomRange.upperBound, max(Workspace.zoomRange.lowerBound, base * value.magnification))
+                    }
+                    .onEnded { _ in pinchBase = nil }
+            )
         }
+    }
+
+    private func sheet(index: Int, scale: CGFloat, size: CGSize, geometry: SheetGeometry) -> some View {
+        ZStack(alignment: .topLeading) {
+            Rectangle().fill(.white)
+            Canvas { context, canvasSize in
+                guard let page = workspace.preview?.page(at: index + 1) else { return }
+                let box = page.getBoxRect(.mediaBox)
+                context.withCGContext { cg in
+                    cg.saveGState()
+                    cg.translateBy(x: 0, y: canvasSize.height)
+                    cg.scaleBy(x: canvasSize.width / box.width, y: -canvasSize.height / box.height)
+                    cg.drawPDFPage(page)
+                    cg.restoreGState()
+                    // Marks on top, in mm, at least one point wide so thin marks show.
+                    if let m = workspace.previewMarks, index < m.segments.count {
+                        let k = canvasSize.width / geometry.width
+                        cg.scaleBy(x: k, y: k)
+                        PDFRenderer.strokeMarks(m.segments[index], m.style, colors: index < m.colors.count ? m.colors[index] : nil,
+                                                minWidth: 1 / k, in: cg)
+                    }
+                }
+            }
+            .accessibilityHidden(true)
+            if index < layout.sheets.count {
+                items(layout.sheets[index].items, sheet: index, scale: scale, geometry: geometry)
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Sheet \(index + 1) of \(layout.sheets.count)")
     }
 
     private var pinnedBanner: some View {
