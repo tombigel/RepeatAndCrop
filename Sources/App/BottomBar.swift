@@ -4,7 +4,7 @@
 import SwiftUI
 
 enum BarItem: String, Identifiable, CaseIterable {
-    case sheet, size, spacing, bleed, marks
+    case sheet, size, spacing, marks
     var id: String { rawValue }
 
     var symbol: String {
@@ -12,7 +12,6 @@ enum BarItem: String, Identifiable, CaseIterable {
         case .sheet: return "doc"
         case .size: return "square.grid.2x2"
         case .spacing: return "arrow.left.and.right"
-        case .bleed: return "square.dashed"
         case .marks: return "crop"
         }
     }
@@ -28,8 +27,8 @@ struct BottomBar: View {
                 button(.sheet, label: "Sheet", value: sheetValue(units))
                 Divider().frame(height: 22).padding(.horizontal, 4)
                 button(.size, label: "Size and count", value: SizePhrase.describe(project, units: units))
-                button(.spacing, label: "Spacing", value: "gap \(units.format(project.spacing.gapX))")
-                button(.bleed, label: "Bleed", value: units.format(project.grid.bleed))
+                button(.spacing, label: "Bleed and spacing",
+                       value: "bleed \(units.format(project.grid.bleed)), gap \(units.format(project.spacing.gapX))")
                 Divider().frame(height: 22).padding(.horizontal, 4)
                 button(.marks, label: "Crop marks", value: MarksPreset.of(project.marks).label)
             }
@@ -62,7 +61,7 @@ struct BottomBar: View {
         .accessibilityLabel(label)
         .accessibilityValue(value)
         .popover(isPresented: isOpen, arrowEdge: .top) {
-            popover(item).frame(width: item == .sheet ? 280 : 320).popoverSurface()
+            popover(item).frame(width: item == .sheet ? 300 : 360).popoverSurface()
         }
     }
 
@@ -71,7 +70,6 @@ struct BottomBar: View {
         case .sheet: SheetMenu(project: $project)
         case .size: SizePopover(project: $project)
         case .spacing: SpacingPopover(project: $project)
-        case .bleed: BleedPopover(project: $project)
         case .marks: MarksPopover(project: $project)
         }
     }
@@ -79,21 +77,37 @@ struct BottomBar: View {
 
 // MARK: - Popovers
 
+/// Bleed and spacing: everything about the room around each item and on the sheet.
 struct SpacingPopover: View {
     @Binding var project: Project
     var body: some View {
         Form {
-            LengthField(title: "Gap across", mm: $project.spacing.gapX, range: 0...1000)
-            LengthField(title: "Gap down", mm: $project.spacing.gapY, range: 0...1000)
-            LengthField(title: "Margin", mm: $project.sheet.margin, range: 0...1000)
-            Toggle("Centre on the sheet", isOn: $project.spacing.center)
-            Toggle("Background colour", isOn: hasBackground)
-            if project.sheet.background != nil {
-                ColorPicker("Colour", selection: background, supportsOpacity: false)
+            Section("Bleed") {
+                LengthField(title: "Bleed", mm: $project.grid.bleed, range: 0...100)
+                Toggle("Size already includes the bleed", isOn: bleedInside)
+                Text(project.grid.bleedModel == .inside
+                     ? "The cut card is smaller than the size by the bleed on each side."
+                     : "The bleed is added outside, so the cut card is the size you set.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            Section("Gaps") {
+                LengthField(title: "Across", mm: $project.spacing.gapX, range: 0...1000)
+                LengthField(title: "Down", mm: $project.spacing.gapY, range: 0...1000)
+            }
+            Section("Sheet") {
+                LengthField(title: "Margin", mm: $project.sheet.margin, range: 0...1000)
+                Toggle("Centre on the sheet", isOn: $project.spacing.center)
+                Toggle("Background colour", isOn: hasBackground)
+                if project.sheet.background != nil {
+                    ColorPicker("Colour", selection: background, supportsOpacity: false)
+                }
             }
         }
-        .formStyle(.grouped)
-        .frame(height: project.sheet.background == nil ? 260 : 300)
+        .popoverForm()
+    }
+
+    private var bleedInside: Binding<Bool> {
+        Binding(get: { project.grid.bleedModel == .inside }, set: { project.grid.bleedModel = $0 ? .inside : .around })
     }
 
     private var hasBackground: Binding<Bool> {
@@ -102,22 +116,6 @@ struct SpacingPopover: View {
 
     private var background: Binding<Color> {
         Binding(get: { Color(hex: project.sheet.background ?? "#FFFFFF") }, set: { project.sheet.background = $0.hex })
-    }
-}
-
-struct BleedPopover: View {
-    @Binding var project: Project
-    var body: some View {
-        Form {
-            LengthField(title: "Bleed", mm: $project.grid.bleed, range: 0...100)
-            Picker("Bleed is", selection: $project.grid.bleedModel) {
-                Text("Added around the size").tag(Project.BleedModel.around)
-                Text("Inside the size").tag(Project.BleedModel.inside)
-            }
-            .pickerStyle(.radioGroup)
-        }
-        .formStyle(.grouped)
-        .frame(height: 170)
     }
 }
 
@@ -185,8 +183,7 @@ struct MarksPopover: View {
             }
             Toggle("White outline", isOn: $project.marks.outline)
         }
-        .formStyle(.grouped)
-        .frame(height: 330)
+        .popoverForm()
     }
 
     private var preset: Binding<MarksPreset> {
@@ -199,5 +196,14 @@ struct MarksPopover: View {
 
     private var color: Binding<Color> {
         Binding(get: { Color(hex: project.marks.color) }, set: { project.marks.color = $0.hex })
+    }
+}
+
+extension View {
+    /// The look every settings popover shares: a grouped form as tall as its content.
+    func popoverForm() -> some View {
+        formStyle(.grouped)
+            .scrollDisabled(true)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

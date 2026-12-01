@@ -17,6 +17,8 @@ enum CLI {
       --marks outer,inner|none   --mark-style item|edge   --mark-offset 2
       --mark-length 5   --cross-size 6   --mark-weight 0.25   --mark-color '#000'|auto
       --mark-outline          --background '#RRGGBB'|none
+      --format pdf|pdf-small|png|jpeg|tiff   --dpi 300
+                             output format (images: one per sheet, numbered)
       --layout-json          print the Layout as JSON instead of writing a PDF
       --marks-json           print the crop-mark segments as JSON
       --save-project FILE    write the effective project file
@@ -168,6 +170,8 @@ enum LayoutCommand {
         var savePath: String?
         var strict = false
         var output: String?
+        var format: OutputFormat = .pdf
+        var dpi = 300
     }
 
     static func parse(_ args: [String]) throws -> Options {
@@ -226,6 +230,13 @@ enum LayoutCommand {
             case "--save-project": o.savePath = try value(a)
             case "--strict": o.strict = true
             case "-o", "--output": o.output = try value(a)
+            case "--format":
+                let v = try value(a)
+                guard let f = OutputFormat(rawValue: v.lowercased()) else { throw CLI.Failure("--format takes pdf, pdf-small, png, jpeg or tiff") }
+                o.format = f
+            case "--dpi":
+                guard let d = Int(try value(a)), OutputFormat.dpiRange.contains(d) else { throw CLI.Failure("--dpi takes a whole number from 72 to 1200") }
+                o.dpi = d
             default:
                 if a.hasPrefix("-") && a.count > 1 { throw CLI.Failure("unknown option '\(a)'; run repeatcrop --help") }
                 o.art.append(a)
@@ -400,7 +411,14 @@ enum LayoutCommand {
         } else if o.marksJSON {
             FileHandle.standardOutput.write(CLI.json(marks) + Data("\n".utf8))
         } else if let output = o.output, let pdf {
-            do { try pdf.write(to: URL(fileURLWithPath: output), options: .atomic) } catch {
+            let url = URL(fileURLWithPath: output)
+            do {
+                if o.format == .pdf {
+                    try pdf.write(to: url, options: .atomic)
+                } else {
+                    try OutputFormat.write(o.format, dpi: o.dpi, project: project, layout: layout, marks: marks, sources: sources, to: url)
+                }
+            } catch {
                 throw CLI.Failure("can't write \(output): \(error.localizedDescription)")
             }
         }

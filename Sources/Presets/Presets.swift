@@ -4,9 +4,12 @@
 import Foundation
 
 struct SheetPreset: Codable, Equatable {
+    enum Group: String, Codable { case paper, photo, large }
     var name: String
     var w: Double
     var h: Double
+    /// Built-ins only: how lists group them (§11).
+    var group: Group? = nil
 }
 
 struct ArtworkPreset: Codable, Equatable {
@@ -64,15 +67,26 @@ enum PresetKind: String {
 /// Built-in presets: exactly spec/presets/builtin.json (checked by the tests).
 enum BuiltinPresets {
     static let sheets: [SheetPreset] = [
-        .init(name: "A5", w: 148, h: 210),
-        .init(name: "A4", w: 210, h: 297),
-        .init(name: "A3", w: 297, h: 420),
-        .init(name: "SRA3", w: 320, h: 450),
-        .init(name: "US Letter", w: 215.9, h: 279.4),
-        .init(name: "US Legal", w: 215.9, h: 355.6),
-        .init(name: "Tabloid 11×17″", w: 279.4, h: 431.8),
-        .init(name: "12×18″", w: 304.8, h: 457.2),
-        .init(name: "13×19″", w: 330.2, h: 482.6),
+        .init(name: "A6", w: 105, h: 148, group: .paper),
+        .init(name: "A5", w: 148, h: 210, group: .paper),
+        .init(name: "A4", w: 210, h: 297, group: .paper),
+        .init(name: "A3", w: 297, h: 420, group: .paper),
+        .init(name: "JIS B5", w: 182, h: 257, group: .paper),
+        .init(name: "US Letter", w: 215.9, h: 279.4, group: .paper),
+        .init(name: "US Legal", w: 215.9, h: 355.6, group: .paper),
+        .init(name: "Half Letter", w: 139.7, h: 215.9, group: .paper),
+        .init(name: "Executive", w: 184.15, h: 266.7, group: .paper),
+        .init(name: "Tabloid 11×17″", w: 279.4, h: 431.8, group: .paper),
+        .init(name: "3.5×5″", w: 88.9, h: 127, group: .photo),
+        .init(name: "4×6″", w: 101.6, h: 152.4, group: .photo),
+        .init(name: "5×7″", w: 127, h: 177.8, group: .photo),
+        .init(name: "8×10″", w: 203.2, h: 254, group: .photo),
+        .init(name: "10×15 cm", w: 100, h: 150, group: .photo),
+        .init(name: "13×18 cm", w: 130, h: 180, group: .photo),
+        .init(name: "Hagaki postcard", w: 100, h: 148, group: .photo),
+        .init(name: "SRA3", w: 320, h: 450, group: .large),
+        .init(name: "12×18″", w: 304.8, h: 457.2, group: .large),
+        .init(name: "13×19″", w: 330.2, h: 482.6, group: .large),
     ]
     static let artwork: [ArtworkPreset] = [
         .init(name: "Business card", w: 85, h: 55),

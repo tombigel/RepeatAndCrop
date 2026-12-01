@@ -554,5 +554,53 @@ do {
     check((try? ProjectPackage.read(Data("PK\u{3}\u{4}xx".utf8))) == nil, "a broken package is refused")
 }
 
+// Other output formats (§9.1): every case in spec/formats/cases.json, then the real
+// scaling, rasterising and the CLI's --format.
+do {
+    struct Cases: Decodable {
+        struct Image: Decodable { var sheet: String; var w: Double; var h: Double; var dpi: Int; var px: [Int] }
+        struct Small: Decodable { var why: String; var px: [Double]; var boxes: [[Double]]; var dpi: Int; var scale: Double; var scaled: Bool; var result: [Int] }
+        var images: [Image]; var pdfSmall: [Small]
+    }
+    if let data = try? Data(contentsOf: root.appendingPathComponent("spec/formats/cases.json")),
+       let cases = try? JSONDecoder().decode(Cases.self, from: data) {
+        for c in cases.images {
+            let (w, h) = OutputFormat.imageSize(w: c.w, h: c.h, dpi: c.dpi)
+            check([w, h] == c.px, "formats: \(c.sheet) at \(c.dpi) dpi is \(c.px), got \([w, h])")
+        }
+        for c in cases.pdfSmall {
+            let s = OutputFormat.scale(px: (c.px[0], c.px[1]), boxes: c.boxes.map { ($0[0], $0[1]) }, dpi: c.dpi)
+            let result = OutputFormat.isScaled(s) ? [Int((c.px[0] * s).rounded()), Int((c.px[1] * s).rounded())] : c.px.map { Int($0) }
+            check(abs(s - c.scale) < 0.001 && OutputFormat.isScaled(s) == c.scaled && result == c.result, "formats: pdf-small, \(c.why)")
+        }
+    } else { check(false, "spec/formats/cases.json is missing or unreadable") }
+
+    check(OutputFormat.numbered(URL(fileURLWithPath: "/tmp/x/Sheets.png"), 2).lastPathComponent == "Sheets-2.png", "numbered export name")
+    let big = pngData(3000, 2000)
+    let layout = Layout(sheets: [.init(items: [.init(artwork: "a", x: 0, y: 0, w: 85, h: 55, bleed: 0, rotation: 0)])], warnings: [])
+    let small = OutputFormat.smaller(["a": big], layout: layout, dpi: 150)["a"] ?? Data()
+    let props = CGImageSourceCreateWithData(small as CFData, nil).flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) } as? [CFString: Any]
+    let pw = props?[kCGImagePropertyPixelWidth] as? Int ?? 0, ph = props?[kCGImagePropertyPixelHeight] as? Int ?? 0
+    check(pw == 502 && ph == 335 && small.count < big.count, "pdf-small scales a 3000 × 2000 photo to 502 × 335: \(pw) × \(ph)")
+    let tiny = pngData(200, 100)
+    check(OutputFormat.smaller(["a": tiny], layout: layout, dpi: 300)["a"] == tiny, "pdf-small leaves low-resolution images alone")
+
+    // CLI: two A6 sheets as PNG at 100 dpi → job-1.png and job-2.png, 413 × 583 px each.
+    let out = scratch.appendingPathComponent("job.png")
+    let art = scratch.appendingPathComponent("fmt.png")
+    writePNG(art, 600, 400)
+    let r = cli([art.path, "--sheet", "A6", "--size", "60x40", "--copies", "6", "--format", "png", "--dpi", "100", "-o", out.path])
+    let files = [1, 2].map { OutputFormat.numbered(out, $0) }
+    let sizes = files.map { url -> [Int] in
+        let p = CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) } as? [CFString: Any]
+        return [p?[kCGImagePropertyPixelWidth] as? Int ?? 0, p?[kCGImagePropertyPixelHeight] as? Int ?? 0]
+    }
+    check(r.code == 0 && sizes == [[413, 583], [413, 583]], "--format png writes one numbered image per sheet: \(sizes) \(r.err)")
+    let rs = cli([art.path, "--format", "pdf-small", "--dpi", "150", "-o", scratch.appendingPathComponent("small.pdf").path])
+    check(rs.code == 0, "--format pdf-small writes a PDF: \(rs.err)")
+    check(cli([art.path, "--format", "gif", "-o", out.path]).code == 2 && cli([art.path, "--dpi", "20", "-o", out.path]).code == 2,
+          "--format and --dpi refuse bad values")
+}
+
 print(failures == 0 ? "✓ \(passed) checks passed" : "✗ \(failures) failed, \(passed) passed")
 exit(failures == 0 ? 0 : 1)

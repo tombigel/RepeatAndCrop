@@ -9,14 +9,14 @@ struct ProjectWindow: View {
     @Binding var document: ProjectDocument
     @State private var workspace: Workspace
     @State private var showInspector = true
-    @State private var openBar: BarItem?
+    /// REPEATCROP_OPEN_POPOVER=size (etc.) opens that popover at launch, so a screenshot
+    /// can check it without UI scripting.
+    @State private var openBar: BarItem? = ProcessInfo.processInfo.environment["REPEATCROP_OPEN_POPOVER"].flatMap(BarItem.init(rawValue:))
     @State private var showList = false
     @State private var showMessages = false
     @State private var importing = false
     @State private var replacing: String?
     @State private var linking: String?
-    @State private var exporting = false
-    @State private var exportFile: PDFFile?
     /// Problems with files the user tried to add (not layout warnings).
     @State private var fileErrors: [Message] = []
     private let fileURL: URL?
@@ -80,10 +80,6 @@ struct ProjectWindow: View {
             replacing = nil
             linking = nil
         }
-        .fileExporter(isPresented: $exporting, document: exportFile, contentType: .pdf,
-                      defaultFilename: (fileURL?.deletingPathExtension().lastPathComponent ?? "Sheets") + ".pdf") { _ in
-            exportFile = nil
-        }
         .dropDestination(for: URL.self) { urls, _ in
             add(urls)
             return true
@@ -120,9 +116,9 @@ struct ProjectWindow: View {
         }
         .withoutGlass()
         ToolbarItem(placement: .primaryAction) {
-            Button { export() } label: { Label("Export PDF", systemImage: "square.and.arrow.up").labelStyle(.titleAndIcon) }
-                .buttonStyle(ToolbarTextButtonStyle(prominent: true))
-                .help("Export PDF (⌘E)")
+            Button { export() } label: { Label("Export", systemImage: "square.and.arrow.up").labelStyle(.titleAndIcon) }
+                .buttonStyle(ToolbarTextButtonStyle())
+                .help("Export as PDF or images (⌘E)")
                 .keyboardShortcut("e")
                 .disabled(document.project.artwork.isEmpty)
         }
@@ -322,9 +318,11 @@ struct ProjectWindow: View {
     }
 
     private func export() {
-        let result = workspace.render(document.project)
-        exportFile = PDFFile(data: result.pdf)
-        exporting = true
+        Exporter.run(project: document.project, workspace: workspace,
+                     name: (fileURL?.deletingPathExtension().lastPathComponent ?? "Sheets") + ".pdf",
+                     window: NSApp.keyWindow) { reason in
+            fileErrors.append(Message(id: "export:\(UUID().uuidString)", title: "The export didn't finish", detail: reason))
+        }
     }
 
     private func printSheets() {
@@ -358,39 +356,29 @@ extension ToolbarContent {
     }
 }
 
-/// A quiet toolbar button: no fill until hovered or pressed, balanced padding.
-/// `prominent` is the one main action (accent fill, white text).
+/// A quiet toolbar button: no fill until hovered or pressed, balanced padding. Every
+/// toolbar action has the same weight.
 struct ToolbarTextButtonStyle: ButtonStyle {
-    var prominent = false
-
     func makeBody(configuration: Configuration) -> some View {
-        StyledLabel(configuration: configuration, prominent: prominent)
+        StyledLabel(configuration: configuration)
     }
 
     private struct StyledLabel: View {
         let configuration: Configuration
-        let prominent: Bool
         @State private var hovering = false
         @Environment(\.isEnabled) private var enabled
 
         var body: some View {
             configuration.label
-                .font(.system(size: 13, weight: prominent ? .semibold : .regular))
-                .foregroundStyle(prominent ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .font(.system(size: 13))
+                .foregroundStyle(.primary)
                 .padding(.horizontal, 10)
                 .frame(minWidth: 28, minHeight: 26)
-                .background(background, in: RoundedRectangle(cornerRadius: 7))
+                .background(Color.primary.opacity(configuration.isPressed ? 0.16 : hovering && enabled ? 0.08 : 0),
+                            in: RoundedRectangle(cornerRadius: 7))
                 .contentShape(RoundedRectangle(cornerRadius: 7))
                 .opacity(enabled ? 1 : 0.4)
                 .onHover { hovering = $0 }
-        }
-
-        private var background: AnyShapeStyle {
-            if prominent {
-                return AnyShapeStyle(Color.accentColor.opacity(configuration.isPressed ? 0.8 : 1))
-            }
-            if configuration.isPressed { return AnyShapeStyle(Color.primary.opacity(0.16)) }
-            return AnyShapeStyle(Color.primary.opacity(hovering && enabled ? 0.08 : 0))
         }
     }
 }

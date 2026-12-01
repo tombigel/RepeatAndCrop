@@ -18,19 +18,16 @@ struct SheetMenu: View {
         let mine = list.filter { $0.custom && !$0.favourite }
         UnitsReader { units in
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 8) {
-                    Text("Orientation").lineLimit(1).fixedSize()
-                    Spacer(minLength: 8)
-                    Picker("Orientation", selection: $project.sheet.orientation) {
-                        Text("Portrait").tag(Project.Orientation.portrait)
-                        Text("Landscape").tag(Project.Orientation.landscape)
-                    }
-                    .pickerStyle(.segmented)
-                    .controlSize(.small)
-                    .labelsHidden()
-                    .fixedSize()
+                // Same control as "Fixed size / Number per sheet" in the Size popover:
+                // full width, regular size, no label (VoiceOver reads "Orientation").
+                Picker("Orientation", selection: $project.sheet.orientation) {
+                    Label("Portrait", systemImage: "rectangle.portrait").tag(Project.Orientation.portrait)
+                    Label("Landscape", systemImage: "rectangle").tag(Project.Orientation.landscape)
                 }
-                .padding(.horizontal, 8).padding(.vertical, 4)
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 6).padding(.vertical, 6)
                 MenuSeparator()
                 if !favourites.isEmpty {
                     MenuHeader("Favourites")
@@ -80,7 +77,6 @@ struct SheetMenu: View {
             }
             .font(.system(size: 13))
             .padding(5)
-            .frame(width: 270)
         }
         .onAppear { presets = PresetsStore.loadSeeded() }
     }
@@ -131,8 +127,7 @@ private struct CustomSheetSize: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            LengthField(title: "Width", mm: side(\.w), range: 1...5000)
-            LengthField(title: "Height", mm: side(\.h), range: 1...5000)
+            SizeField(w: side(\.w), h: side(\.h))
             HStack {
                 TextField("Name to keep it", text: $name)
                 Button("Save") {

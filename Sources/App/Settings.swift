@@ -79,10 +79,17 @@ private struct GeneralSettings: View {
                     .font(.callout).foregroundStyle(.secondary)
             }
             if SmartField.isAvailable {
-                Section("Size and count") {
-                    Toggle("Smart field (experimental)", isOn: $smart)
-                    Text("Describe the whole job in a sentence. Apple Intelligence reads it on this Mac. When off, the field reads short phrases only.")
+                Section {
+                    Toggle(isOn: $smart) {
+                        HStack(spacing: 6) {
+                            Text("Describe jobs with Apple Intelligence")
+                            ExperimentalBadge()
+                        }
+                    }
+                    Text("Describe the whole job in a sentence in the Size popover; it runs on this Mac and nothing leaves it. When off, the field there reads short phrases only.")
                         .font(.callout).foregroundStyle(.secondary)
+                } header: {
+                    HStack(spacing: 6) { AppleIntelligenceMark(); Text("Apple Intelligence") }
                 }
             }
         }
@@ -107,10 +114,7 @@ private struct ProjectSettings: View {
                     ForEach(sheets, id: \.name) { Text($0.name).tag($0.name) }
                 }
                 LengthField(title: "Bleed", mm: $bleed, range: 0...100)
-                Picker("Bleed is", selection: $around) {
-                    Text("Added around the size").tag(true)
-                    Text("Inside the size").tag(false)
-                }
+                Toggle("Size already includes the bleed", isOn: Binding(get: { !around }, set: { around = !$0 }))
             }
             Section("While working") {
                 Toggle("Match background to artwork edges", isOn: $autoBackground)

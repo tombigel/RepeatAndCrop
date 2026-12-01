@@ -130,8 +130,7 @@ private struct ArtworkInspector: View {
                 .pickerStyle(.segmented)
                 Toggle("Own size and bleed", isOn: ownSettings)
                 if let o = project.artwork[index].override {
-                    LengthField(title: "Width", mm: overrideBinding(\.w, default: o.w), range: 1...5000)
-                    LengthField(title: "Height", mm: overrideBinding(\.h, default: o.h), range: 1...5000)
+                    SizeField(w: overrideBinding(\.w, default: o.w), h: overrideBinding(\.h, default: o.h))
                     LengthField(title: "Bleed", mm: overrideBinding(\.bleed, default: o.bleed), range: 0...100)
                     CountField(title: "Copies (0 fills)", value: qty, range: 0...5000)
                 } else {

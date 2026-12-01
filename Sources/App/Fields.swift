@@ -73,6 +73,7 @@ struct CountField: View {
     }
 }
 
+/// A label, then the number box.
 private struct SteppedField: View {
     let title: String
     @Binding var value: Double
@@ -80,29 +81,48 @@ private struct SteppedField: View {
     let step: Double
     let show: (Double) -> String
     let read: (String) -> Double?
+
+    var body: some View {
+        LabeledContent(title) {
+            NumberBox(title: title, value: $value, range: range, step: step, show: show, read: read)
+        }
+    }
+}
+
+/// A number in a bordered box with a stepper beside it, like the number fields in the
+/// macOS Print dialog. Reads typed text on Return or when it loses focus; ↑ ↓ step
+/// (⇧ for 10); VoiceOver can adjust it.
+struct NumberBox: View {
+    let title: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+    let show: (Double) -> String
+    let read: (String) -> Double?
+    var width: CGFloat = 80
     @State private var text = ""
     @FocusState private var focused: Bool
 
     var body: some View {
-        LabeledContent(title) {
-            HStack(spacing: 4) {
-                TextField(title, text: $text)
-                    .labelsHidden()
-                    .multilineTextAlignment(.trailing)
-                    .frame(width: 88)
-                    .focused($focused)
-                    .onSubmit(commit)
-                    .onChange(of: focused) { _, isFocused in if !isFocused { commit() } }
-                    .onAppear { text = show(value) }
-                    .onChange(of: value) { _, v in if !focused { text = show(v) } }
-                    .onChange(of: show(value)) { _, s in if !focused { text = s } }
-                    .onKeyPress(.upArrow, phases: [.down, .repeat]) { press in nudge(press.modifiers.contains(.shift) ? 10 : 1); return .handled }
-                    .onKeyPress(.downArrow, phases: [.down, .repeat]) { press in nudge(press.modifiers.contains(.shift) ? -10 : -1); return .handled }
-                    .accessibilityLabel(title)
-                Stepper(title, onIncrement: { nudge(1) }, onDecrement: { nudge(-1) })
-                    .labelsHidden()
-                    .accessibilityHidden(true) // the field itself is adjustable with the arrow keys
-            }
+        HStack(spacing: 2) {
+            TextField(title, text: $text)
+                .labelsHidden()
+                .textFieldStyle(.roundedBorder)
+                .multilineTextAlignment(.trailing)
+                .monospacedDigit()
+                .frame(width: width)
+                .focused($focused)
+                .onSubmit(commit)
+                .onChange(of: focused) { _, isFocused in if !isFocused { commit() } }
+                .onAppear { text = show(value) }
+                .onChange(of: value) { _, v in if !focused { text = show(v) } }
+                .onChange(of: show(value)) { _, s in if !focused { text = s } }
+                .onKeyPress(.upArrow, phases: [.down, .repeat]) { press in nudge(press.modifiers.contains(.shift) ? 10 : 1); return .handled }
+                .onKeyPress(.downArrow, phases: [.down, .repeat]) { press in nudge(press.modifiers.contains(.shift) ? -10 : -1); return .handled }
+                .accessibilityLabel(title)
+            Stepper(title, onIncrement: { nudge(1) }, onDecrement: { nudge(-1) })
+                .labelsHidden()
+                .accessibilityHidden(true) // the field itself is adjustable with the arrow keys
         }
         .accessibilityElement(children: .contain)
         .accessibilityAdjustableAction { direction in
@@ -122,6 +142,66 @@ private struct SteppedField: View {
     private func commit() {
         if let v = read(text), range.contains(v), v != value { value = v }
         text = show(value)
+    }
+}
+
+/// Width × height on one row, the unit once at the end, and a link button that keeps
+/// the proportions (as the chain between W and H in Figma, Photoshop and Affinity;
+/// "Constrain proportions" in Keynote and Pages). Locked, changing one side changes
+/// the other by the ratio the sides had when it was locked.
+struct SizeField: View {
+    var title = "Size"
+    @Binding var w: Double
+    @Binding var h: Double
+    var range: ClosedRange<Double> = 1...5000
+    @State private var ratio: Double?
+
+    var body: some View {
+        UnitsReader { units in
+            LabeledContent(title) {
+                HStack(spacing: 6) {
+                    NumberBox(title: "Width", value: side(width: true), range: range, step: units.stepMM,
+                              show: { units.format($0, withUnit: false) }, read: { units.parse($0) }, width: 64)
+                    Text("×").foregroundStyle(.secondary).accessibilityHidden(true)
+                    NumberBox(title: "Height", value: side(width: false), range: range, step: units.stepMM,
+                              show: { units.format($0, withUnit: false) }, read: { units.parse($0) }, width: 64)
+                    Text(units.unit.label).foregroundStyle(.secondary).frame(minWidth: 18, alignment: .leading)
+                        .accessibilityHidden(true)
+                    Toggle(isOn: locked) {
+                        Image(systemName: "link")
+                    }
+                    .toggleStyle(.button)
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(ratio == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.accentColor))
+                    .help(ratio == nil ? "Keep proportions" : "Proportions kept; click to change sides on their own")
+                    .accessibilityLabel("Keep proportions")
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityValue("\(units.format(w)) by \(units.format(h))")
+        }
+    }
+
+    private var locked: Binding<Bool> {
+        Binding(get: { ratio != nil }, set: { ratio = $0 && h > 0 ? w / h : nil })
+    }
+
+    private func side(width isWidth: Bool) -> Binding<Double> {
+        Binding(
+            get: { isWidth ? w : h },
+            set: { v in
+                if isWidth {
+                    w = v
+                    if let r = ratio, r > 0 { h = clamp(v / r) }
+                } else {
+                    h = v
+                    if let r = ratio { w = clamp(v * r) }
+                }
+            })
+    }
+
+    private func clamp(_ v: Double) -> Double {
+        (min(range.upperBound, max(range.lowerBound, v)) * 1000).rounded() / 1000
     }
 }
 

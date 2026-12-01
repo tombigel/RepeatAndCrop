@@ -19,6 +19,8 @@ struct SizePopover: View {
                         Text("Number per sheet").tag(Project.Sizing.fitN)
                     }
                     .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(maxWidth: .infinity)
                     if project.grid.sizing == .fixed {
                         Picker("Preset", selection: preset) {
                             Text("Custom").tag("")
@@ -26,14 +28,12 @@ struct SizePopover: View {
                                 Text("\(p.name) (\(units.format(p.w, p.h)))").tag(p.name)
                             }
                         }
-                        LengthField(title: "Width", mm: gridSize(\.w), range: 1...5000)
-                        LengthField(title: "Height", mm: gridSize(\.h), range: 1...5000)
+                        SizeField(w: gridSize(\.w), h: gridSize(\.h))
                     } else {
                         CountField(title: "On each sheet", value: $project.grid.perSheet, range: 1...500)
                         Toggle("Never larger than a size", isOn: capped)
                         if project.grid.sizing == .fitNMax {
-                            LengthField(title: "Width", mm: $project.grid.w, range: 1...5000)
-                            LengthField(title: "Height", mm: $project.grid.h, range: 1...5000)
+                            SizeField(title: "Largest size", w: $project.grid.w, h: $project.grid.h)
                         }
                     }
                 }
@@ -64,8 +64,7 @@ struct SizePopover: View {
                     PhraseFieldSection(project: $project, presets: artworkPresets, units: units)
                 }
             }
-            .formStyle(.grouped)
-            .frame(height: 600)
+            .popoverForm()
         }
         .onAppear {
             let all = (try? PresetsStore.load()) ?? Presets(user: PresetsFile())
@@ -159,33 +158,39 @@ private struct SmartFieldSection: View {
     @State private var result: String?
     @State private var failed = false
 
+    @FocusState private var focused: Bool
+
     var body: some View {
         Section {
-            HStack(spacing: 8) {
-                Image(systemName: "sparkles")
-                    .foregroundStyle(LinearGradient(colors: [.purple, .pink], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .accessibilityHidden(true)
+            // Looks like a text field: bordered box, the Apple Intelligence mark inside
+            // on the first line.
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                AppleIntelligenceMark()
                 TextField("Describe the job", text: $text, prompt: Text("50 business cards with 3 mm bleed on A4"), axis: .vertical)
                     .labelsHidden()
+                    .textFieldStyle(.plain)
                     .lineLimit(1...3)
+                    .focused($focused)
                     .onSubmit(run)
                     .disabled(thinking)
                     .accessibilityLabel("Describe the whole job")
                 if thinking { ProgressView().controlSize(.small) }
             }
+            .padding(.horizontal, 7).padding(.vertical, 5)
+            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6)
+                .strokeBorder(focused ? Color.accentColor.opacity(0.7) : Color(nsColor: .separatorColor), lineWidth: focused ? 2 : 1))
+            .contentShape(Rectangle())
+            .onTapGesture { focused = true }
             if let result {
                 Text(result).font(.callout).foregroundStyle(failed ? .red : .secondary)
             }
-            Text("Apple Intelligence reads it on this Mac; nothing leaves it. Check the settings it fills in. Turn this off in Settings.")
+            Text("Runs on this Mac with Apple Intelligence; nothing leaves it. Check what it fills in. You can turn it off in Settings.")
                 .font(.caption).foregroundStyle(.secondary)
         } header: {
             HStack(spacing: 6) {
-                Text("Or describe it")
-                Text("EXPERIMENTAL")
-                    .font(.system(size: 9, weight: .semibold))
-                    .padding(.horizontal, 5).padding(.vertical, 1)
-                    .background(Color.purple.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
-                    .foregroundStyle(.purple)
+                Text("Describe it with Apple Intelligence")
+                ExperimentalBadge()
             }
         }
     }
@@ -222,5 +227,31 @@ private struct SmartFieldSection: View {
         self.failed = failed
         if !failed { text = "" }
         AccessibilityNotification.Announcement(message).post()
+    }
+}
+
+/// Apple's Apple Intelligence symbol where the system has it, sparkles before that.
+struct AppleIntelligenceMark: View {
+    var body: some View {
+        Group {
+            if NSImage(systemSymbolName: "apple.intelligence", accessibilityDescription: nil) != nil {
+                Image(systemName: "apple.intelligence").symbolRenderingMode(.multicolor)
+            } else {
+                Image(systemName: "sparkles")
+                    .foregroundStyle(LinearGradient(colors: [.purple, .pink], startPoint: .topLeading, endPoint: .bottomTrailing))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+struct ExperimentalBadge: View {
+    var body: some View {
+        Text("EXPERIMENTAL")
+            .font(.system(size: 9, weight: .semibold))
+            .padding(.horizontal, 5).padding(.vertical, 1)
+            .background(Color.purple.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
+            .foregroundStyle(.purple)
+            .accessibilityLabel("Experimental")
     }
 }
