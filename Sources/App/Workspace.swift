@@ -38,6 +38,25 @@ final class Workspace {
     /// Zoom of the sheet: 1 fits the window.
     var zoom: Double = ProcessInfo.processInfo.environment["REPEATCROP_ZOOM"].flatMap(Double.init) ?? 1 // for screenshots
     static let zoomRange = 0.25...8.0
+    /// The pointer tool: select and move items, or drag the zoomed sheet around.
+    enum Tool { case select, hand }
+    var tool: Tool = .select
+    /// The zoomed sheet's scroll view, for the hand tool.
+    @ObservationIgnored weak var scrollView: NSScrollView?
+
+    /// Scrolls the zoomed sheet by a drag of `delta` points (content follows the hand).
+    func pan(by delta: CGSize) {
+        guard let sv = scrollView, let doc = sv.documentView else { return }
+        let clip = sv.contentView
+        var o = clip.bounds.origin
+        o.x -= delta.width
+        o.y += clip.isFlipped ? -delta.height : delta.height
+        o.x = min(max(0, o.x), max(0, doc.frame.width - clip.bounds.width))
+        o.y = min(max(0, o.y), max(0, doc.frame.height - clip.bounds.height))
+        clip.scroll(to: o)
+        sv.reflectScrolledClipView(clip)
+    }
+
     /// Points per mm at zoom 1 (set by the sheet view from the window size).
     var fitScale: Double = 1
 

@@ -14,6 +14,7 @@ struct SheetView: View {
     @State private var drag: (index: Int, offset: CGSize)?
 
     @State private var pinchBase: Double?
+    @State private var handLast: CGSize?
 
     var body: some View {
         let geometry = SheetGeometry(project)
@@ -41,10 +42,24 @@ struct SheetView: View {
                     ScrollView([.horizontal, .vertical]) {
                         sheet(index: index, scale: scale, size: size, geometry: geometry)
                             .padding(.horizontal, 48).padding(.top, 48).padding(.bottom, bottomInset + 48)
-                            .background(FreeScrolling())
+                            .background(FreeScrolling { workspace.scrollView = $0 })
                             .frame(minWidth: proxy.size.width, minHeight: proxy.size.height)
                     }
                     .frame(width: proxy.size.width, height: proxy.size.height)
+                    // Hand tool: dragging anywhere moves the sheet.
+                    .overlay {
+                        if workspace.tool == .hand {
+                            Color.clear.contentShape(Rectangle())
+                                .gesture(DragGesture(minimumDistance: 0)
+                                    .onChanged { v in
+                                        let last = handLast ?? .zero
+                                        workspace.pan(by: CGSize(width: v.translation.width - last.width, height: v.translation.height - last.height))
+                                        handLast = v.translation
+                                    }
+                                    .onEnded { _ in handLast = nil })
+                                .onHover { inside in if inside { NSCursor.openHand.push() } else { NSCursor.pop() } }
+                        }
+                    }
                 }
             }
             .onChange(of: fit, initial: true) { _, f in workspace.fitScale = f }
@@ -228,14 +243,20 @@ private struct ItemButton: View {
 /// Two-finger scrolling in any direction when zoomed: AppKit's scroll views lock to the
 /// main axis of a gesture by default (`usesPredominantAxisScrolling`).
 private struct FreeScrolling: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSView { Finder() }
+    var found: (NSScrollView) -> Void = { _ in }
+    func makeNSView(context: Context) -> NSView { let f = Finder(); f.found = found; return f }
     func updateNSView(_ view: NSView, context: Context) { (view as? Finder)?.apply() }
 
     final class Finder: NSView {
+        var found: (NSScrollView) -> Void = { _ in }
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             apply()
         }
-        func apply() { enclosingScrollView?.usesPredominantAxisScrolling = false }
+        func apply() {
+            guard let sv = enclosingScrollView else { return }
+            sv.usesPredominantAxisScrolling = false
+            found(sv)
+        }
     }
 }

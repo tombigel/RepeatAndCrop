@@ -40,12 +40,12 @@ struct ProjectWindow: View {
         let floating = messages.filter { !workspace.dismissed.contains($0.id) }
 
         ZStack(alignment: .bottom) {
-            Color(nsColor: .underPageBackgroundColor)
+            Color.canvas
                 .ignoresSafeArea()
                 .onTapGesture { workspace.selection = nil }
                 .accessibilityHidden(true)
             SheetView(project: $document.project, layout: layout, workspace: workspace)
-            BottomBar(project: $document.project, open: $openBar)
+            BottomBar(project: $document.project, open: $openBar, workspace: workspace)
                 .padding(.bottom, 18)
         }
         .overlay(alignment: .bottomTrailing) {

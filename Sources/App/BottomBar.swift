@@ -28,20 +28,21 @@ enum BarItem: String, Identifiable, CaseIterable {
 struct BottomBar: View {
     @Binding var project: Project
     @Binding var open: BarItem?
+    @Bindable var workspace: Workspace
 
     var body: some View {
         UnitsReader { units in
-            HStack(spacing: 4) {
+            HStack(spacing: 6) {
+                ToolButtons(workspace: workspace)
+                Divider().frame(height: 22)
                 button(.sheet, label: "Sheet", value: sheetValue(units))
-                Divider().frame(height: 22).padding(.horizontal, 4)
                 button(.size, label: "Size and count", value: SizePhrase.describe(project, units: units))
                 button(.spacing, label: "Bleed and spacing",
                        value: "bleed \(units.format(project.grid.bleed)), gap \(units.format(project.spacing.gapX))")
-                Divider().frame(height: 22).padding(.horizontal, 4)
                 button(.marks, label: "Crop marks", value: MarksPreset.of(project.marks).label)
             }
             .padding(6)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(Color.floatingSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.separator, lineWidth: 0.5))
             .shadow(color: .black.opacity(0.15), radius: 14, y: 6)
             .accessibilityElement(children: .contain)
@@ -334,8 +335,49 @@ struct ZoomControl: View {
         .buttonStyle(.borderless)
         .font(.system(size: 13))
         .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Color.floatingSurface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.separator, lineWidth: 0.5))
         .shadow(color: .black.opacity(0.15), radius: 14, y: 6)
+    }
+}
+
+extension Color {
+    /// Behind the sheet: in dark mode clearly darker than the sidebar and the bars.
+    static let canvas = Color(nsColor: NSColor(name: "canvas") { a in
+        a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 0.10, alpha: 1) : .underPageBackgroundColor
+    })
+
+    /// The floating bars (bottom bar, zoom): in dark mode lighter than the canvas.
+    static let floatingSurface = Color(nsColor: NSColor(name: "floatingSurface") { a in
+        a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 0.20, alpha: 0.96) : NSColor(white: 1, alpha: 0.9)
+    })
+}
+
+/// Select and Hand, as in design tools: select and move items, or drag the zoomed sheet
+/// around. (No single-key shortcuts: they would fire while typing in a field.)
+struct ToolButtons: View {
+    @Bindable var workspace: Workspace
+
+    var body: some View {
+        HStack(spacing: 6) {
+            tool(.select, symbol: "cursorarrow", filled: "cursorarrow", label: "Select and move")
+            tool(.hand, symbol: "hand.raised", filled: "hand.raised.fill", label: "Hand: drag the zoomed sheet")
+        }
+    }
+
+    private func tool(_ t: Workspace.Tool, symbol: String, filled: String, label: String) -> some View {
+        let on = workspace.tool == t
+        return Button { workspace.tool = t } label: {
+            Image(systemName: on ? filled : symbol)
+                .font(.system(size: 15))
+                .frame(width: 36, height: 36)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(on ? Color.accentColor : Color.primary)
+        .background(on ? Color.accentColor.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 10))
+        .help(label)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
