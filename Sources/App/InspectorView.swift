@@ -10,13 +10,17 @@ struct InspectorView: View {
     @Bindable var workspace: Workspace
     var replace: (String) -> Void
     var link: (String) -> Void
+    var open: (BarItem) -> Void = { _ in }
+    var export: () -> Void = {}
+    var print: () -> Void = {}
 
     var body: some View {
         UnitsReader { units in
             if let id = workspace.selection, let i = project.artwork.firstIndex(where: { $0.id == id }) {
                 ArtworkInspector(project: $project, index: i, layout: layout, workspace: workspace, units: units, replace: replace, link: link)
             } else {
-                ProjectInfo(project: $project, layout: layout, messages: messages, workspace: workspace, units: units)
+                ProjectInfo(project: $project, layout: layout, messages: messages, workspace: workspace, units: units,
+                            open: open, export: export, print: print)
             }
         }
     }
@@ -32,6 +36,10 @@ private struct ProjectInfo: View {
     @Environment(\.openWindow) private var openWindow
     @AppStorage("helpTopic") private var helpTopic = "start"
 
+    var open: (BarItem) -> Void
+    var export: () -> Void
+    var print: () -> Void
+
     var body: some View {
         let geometry = SheetGeometry(project)
         let placed = layout.sheets.reduce(0) { $0 + $1.items.count }
@@ -41,47 +49,121 @@ private struct ProjectInfo: View {
         let percent = Int((used / paper * 100).rounded())
         let shared = Resolver.resolve(.init(id: "shared", name: "", source: .init(path: "x"), fit: .cover, override: nil), in: project, info: nil)
 
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                // Summary
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("\(placed) \(placed == 1 ? "copy" : "copies") on \(sheets) \(sheets == 1 ? "sheet" : "sheets")")
-                        .font(.title3.weight(.semibold))
-                    Text(summary(shared: shared, percent: percent))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityElement(children: .combine)
-
-                // Artwork
-                if !project.artwork.isEmpty {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    // The job at a glance.
                     VStack(alignment: .leading, spacing: 8) {
-                        ForEach(project.artwork, id: \.id) { art in
-                            Button { workspace.selection = art.id } label: {
-                                HStack(spacing: 10) {
-                                    ArtworkThumb(image: workspace.thumbnail(art), height: 26)
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text(art.name).lineLimit(1)
-                                        Text(quality(art)).font(.caption).foregroundStyle(.secondary)
-                                    }
-                                    Spacer(minLength: 0)
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityHint("Shows its own settings")
-                        }
-                        Text("Click an artwork to give it its own size or number of copies.")
-                            .font(.caption).foregroundStyle(.secondary)
+                        Text("\(placed) \(placed == 1 ? "copy" : "copies") on \(sheets) \(sheets == 1 ? "sheet" : "sheets")")
+                            .font(.title3.weight(.semibold))
+                        ProgressView(value: min(1, max(0, used / paper)))
+                            .progressViewStyle(.linear)
+                            .tint(percent >= 70 ? .green : percent >= 45 ? .accentColor : .orange)
+                        Text("\(percent)% of the paper is used").font(.caption).foregroundStyle(.secondary)
                     }
-                }
+                    .accessibilityElement(children: .combine)
 
-                tipCard(percent: percent)
-                Spacer(minLength: 0)
+                    // Setup: the bottom bar's settings as rows; each opens its popover.
+                    section("Setup") {
+                        row(.sheet, "Sheet", sheetValue(geometry))
+                        row(.size, "Size and copies", sizeValue(shared))
+                        row(.spacing, "Bleed and spacing", spacingValue())
+                        row(.marks, "Crop marks", MarksPreset.of(project.marks).label, last: true)
+                    }
+
+                    if !project.artwork.isEmpty {
+                        section("Artwork") {
+                            ForEach(Array(project.artwork.enumerated()), id: \.element.id) { i, art in
+                                Button { workspace.selection = art.id } label: {
+                                    HStack(spacing: 10) {
+                                        ArtworkThumb(image: workspace.thumbnail(art), height: 24)
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(art.name).lineLimit(1)
+                                            Text(quality(art)).font(.caption).foregroundStyle(.secondary)
+                                        }
+                                        Spacer(minLength: 0)
+                                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+                                    }
+                                    .padding(.horizontal, 10).padding(.vertical, 7)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(InspectorRowStyle())
+                                .accessibilityHint("Shows its own settings")
+                                if i < project.artwork.count - 1 { Divider().padding(.leading, 10) }
+                            }
+                        }
+                    }
+
+                    tipCard(percent: percent)
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
+
+            // Output, always at hand.
+            Divider()
+            HStack(spacing: 8) {
+                Button { print() } label: { Label("Print…", systemImage: "printer").frame(maxWidth: .infinity) }
+                Button { export() } label: { Label("Export…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }
+            }
+            .controlSize(.large)
+            .disabled(project.artwork.isEmpty)
+            .padding(12)
         }
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                .padding(.leading, 4)
+                .accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) { content() }
+                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+        }
+    }
+
+    private func row(_ item: BarItem, _ title: String, _ value: String, last: Bool = false) -> some View {
+        VStack(spacing: 0) {
+            Button { open(item) } label: {
+                HStack(spacing: 10) {
+                    BarIcon(item: item).frame(width: 16, height: 16).foregroundStyle(Color.secondary)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(title)
+                        Text(value).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+                }
+                .padding(.horizontal, 10).padding(.vertical, 7)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(InspectorRowStyle())
+            .accessibilityLabel("\(title), \(value)")
+            .accessibilityHint("Opens its settings")
+            if !last { Divider().padding(.leading, 36) }
+        }
+    }
+
+    private func sheetValue(_ g: SheetGeometry) -> String {
+        "\(project.sheet.size.preset ?? "Custom") \(project.sheet.orientation.rawValue) · \(units.format(g.width, g.height))"
+    }
+
+    private func sizeValue(_ r: ResolvedArtwork?) -> String {
+        let copies: String
+        switch project.copies.mode {
+        case .auto: copies = "Auto copies"
+        case .fill: copies = "Fill the sheet"
+        case .exact: copies = "\(project.copies.n) of each"
+        }
+        guard let r else { return copies }
+        return "\(units.format(r.trimWidth, r.trimHeight)) · \(copies)"
+    }
+
+    private func spacingValue() -> String {
+        let bleed = project.grid.bleed > 0 ? "\(units.format(project.grid.bleed)) bleed" : "No bleed"
+        let gaps = project.spacing.gapX == project.spacing.gapY
+            ? "\(units.format(project.spacing.gapX)) gaps" : "gaps \(units.format(project.spacing.gapX)) × \(units.format(project.spacing.gapY))"
+        return "\(bleed) · \(gaps)"
     }
 
     private func summary(shared: ResolvedArtwork?, percent: Int) -> String {
@@ -270,5 +352,19 @@ private struct ArtworkInspector: View {
 
     private var qty: Binding<Int> {
         Binding(get: { project.artwork[index].override?.qty ?? 0 }, set: { project.artwork[index].override?.qty = $0 })
+    }
+}
+
+/// A list row inside a rounded group: a light highlight on hover and press.
+struct InspectorRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Row(configuration: configuration) }
+    private struct Row: View {
+        let configuration: Configuration
+        @State private var hovering = false
+        var body: some View {
+            configuration.label
+                .background(Color.primary.opacity(configuration.isPressed ? 0.1 : hovering ? 0.05 : 0), in: RoundedRectangle(cornerRadius: 8))
+                .onHover { hovering = $0 }
+        }
     }
 }

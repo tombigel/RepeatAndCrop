@@ -67,7 +67,8 @@ struct ProjectWindow: View {
         .inspector(isPresented: $showInspector) {
             InspectorView(project: editing, layout: layout, messages: messages, workspace: workspace,
                           replace: { id in replacing = id; importing = true },
-                          link: { id in linking = id; importing = true })
+                          link: { id in linking = id; importing = true },
+                          open: { openBar = $0 }, export: export, print: printSheets)
                 .inspectorColumnWidth(min: 250, ideal: 290, max: 380)
                 // The zoomed sheet shows through, blurred, under a light tint.
                 .background {
