@@ -16,6 +16,21 @@ struct Project: Codable, Equatable {
     var marks: Marks
     var artwork: [Artwork]
     var manual: Manual?
+    /// §7.6: groups of pages, each with its own size, copies and artwork. nil = one layout.
+    var pageGroups: [PageGroup]? = nil
+    /// App hint: one group per artwork, kept in step with the artwork list.
+    var pageGroupsByArtwork: Bool? = nil
+
+    struct PageGroup: Codable, Equatable {
+        var name: String?
+        var grid: Grid
+        var copies: Copies
+        /// Artwork ids; nil = every artwork.
+        var artwork: [String]?
+    }
+
+    /// The page groups in use (nil or empty means none).
+    var groups: [PageGroup] { pageGroups ?? [] }
 
     struct Sheet: Codable, Equatable {
         var size: Size
@@ -222,6 +237,15 @@ extension Project {
             }
         }
 
+        for (i, g) in groups.enumerated() {
+            size(g.grid.w, "page group \(i + 1) width")
+            size(g.grid.h, "page group \(i + 1) height")
+            length(g.grid.bleed, "page group \(i + 1) bleed")
+            if g.grid.perSheet < 1 { errors.append("page group \(i + 1) perSheet must be at least 1") }
+            if g.copies.n < 0 { errors.append("page group \(i + 1) copies n must be 0 or more") }
+            for id in g.artwork ?? [] where !ids.contains(id) { errors.append("page group \(i + 1) refers to unknown artwork '\(id)'") }
+        }
+        if !groups.isEmpty && manual != nil { errors.append("manual layout can't be used together with page groups") }
         if let manual = manual {
             if manual.sheets < 1 { errors.append("manual sheets must be at least 1") }
             for item in manual.items {

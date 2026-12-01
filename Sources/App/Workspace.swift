@@ -41,6 +41,8 @@ final class Workspace {
     /// The pointer tool: select and move items, or drag the zoomed sheet around.
     enum Tool { case select, hand }
     var tool: Tool = .select
+    /// A page group just added, to show once it has sheets.
+    var wantedGroup: Int?
     /// The zoomed sheet's scroll view, for the hand tool.
     @ObservationIgnored weak var scrollView: NSScrollView?
 

@@ -42,6 +42,44 @@ enum LayoutEngine {
 
     /// The `layout` operation. Never fails on a project that passed validation.
     static func layout(_ project: Project, infos: [ArtworkInfo]) -> Layout {
+        project.groups.isEmpty || project.manual != nil ? layoutOne(project, infos: infos) : layoutGroups(project, infos: infos)
+    }
+
+    /// The project as page group `index` lays it out (§7.6): the group's grid, copies and
+    /// artwork, no overrides, no own copies, no groups.
+    static func project(_ project: Project, forGroup index: Int) -> Project {
+        var p = project
+        let g = project.groups[index]
+        p.grid = g.grid
+        p.copies = g.copies
+        p.pageGroups = nil
+        let wanted = g.artwork.map(Set.init)
+        p.artwork = project.artwork.filter { wanted?.contains($0.id) ?? true }.map {
+            var a = $0; a.override = nil; a.copies = nil; return a
+        }
+        return p
+    }
+
+    /// §7.6: one layout per group, sheets one after another.
+    private static func layoutGroups(_ project: Project, infos: [ArtworkInfo]) -> Layout {
+        var sheets: [Layout.Sheet] = []
+        var warnings: [Layout.Warning] = []
+        var total = 0
+        for i in project.groups.indices where total < maxItems {
+            let part = layoutOne(Self.project(project, forGroup: i), infos: infos)
+            for w in part.warnings where !warnings.contains(w) { warnings.append(w) }
+            for var sheet in part.sheets where !sheet.items.isEmpty && total < maxItems {
+                sheet.items = Array(sheet.items.prefix(maxItems - total))
+                total += sheet.items.count
+                sheet.group = i
+                sheets.append(sheet)
+            }
+        }
+        if sheets.isEmpty { sheets = [Layout.Sheet(group: 0, items: [])] }
+        return Layout(sheets: sheets, warnings: warnings)
+    }
+
+    private static func layoutOne(_ project: Project, infos: [ArtworkInfo]) -> Layout {
         var warnings: [Layout.Warning] = []
         let sheet = SheetGeometry(project)
         let aw = sheet.printableWidth, ah = sheet.printableHeight

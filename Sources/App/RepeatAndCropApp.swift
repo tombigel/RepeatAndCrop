@@ -67,6 +67,11 @@ struct ZoomCommands: Commands {
 /// What the front project window can do, for the menus.
 struct WindowActions {
     var project: Binding<Project>
+    /// The whole project and the page group shown, for the Pages items.
+    var whole: Binding<Project>
+    var group: Int?
+    var addSize: () -> Void
+    var perArtwork: () -> Void
     var addArtwork: () -> Void
     var export: () -> Void
     var print: () -> Void
@@ -157,6 +162,21 @@ struct ProjectCommands: Commands {
                 Divider()
                 Button("Back to Automatic Layout") { p.wrappedValue.manual = nil }
                     .disabled(p.wrappedValue.manual == nil)
+            }
+            if let a = actions {
+                Divider()
+                Picker("Pages", selection: Binding(get: { a.whole.wrappedValue.pagesChoice }, set: { c in
+                    switch c {
+                    case .one: a.whole.wrappedValue.useOneLayout()
+                    case .sizes: a.addSize()
+                    case .perArtwork: a.perArtwork()
+                    }
+                })) {
+                    ForEach(PagesChoice.allCases) { Text($0.title).tag($0) }
+                }
+                Button("Add Another Size") { a.addSize() }
+                Button("Remove These Pages") { if let g = a.group { a.whole.wrappedValue.removeGroup(g) } }
+                    .disabled(a.group == nil || a.whole.wrappedValue.groups.count < 2)
             }
         }
 

@@ -38,6 +38,10 @@ struct ProjectWindow: View {
             + (autoBG.map { [Message(id: "auto-background", title: "Background set to \($0)", detail: "It matches the artwork edges, so slightly off cuts don't show white.", artwork: nil)] } ?? [])
             + workspace.messages(document.project, layout: layout)
         let floating = messages.filter { !workspace.dismissed.contains($0.id) }
+        // With page groups, the bar and the inspector edit the group of the sheet shown.
+        let group = layout.sheets.indices.contains(workspace.sheetIndex) ? layout.sheets[workspace.sheetIndex].group : layout.sheets.first?.group
+        let editing = Binding(get: { document.project.editing(group: group) },
+                              set: { document.project.apply($0, group: group) })
 
         ZStack(alignment: .bottom) {
             Color.canvas
@@ -45,7 +49,7 @@ struct ProjectWindow: View {
                 .onTapGesture { workspace.selection = nil }
                 .accessibilityHidden(true)
             SheetView(project: $document.project, layout: layout, workspace: workspace)
-            BottomBar(project: $document.project, open: $openBar, workspace: workspace)
+            BottomBar(project: editing, whole: $document.project, open: $openBar, workspace: workspace)
                 .padding(.bottom, 18)
         }
         .overlay(alignment: .bottomTrailing) {
@@ -60,7 +64,7 @@ struct ProjectWindow: View {
         }
         .frame(minWidth: 720, minHeight: 560)
         .inspector(isPresented: $showInspector) {
-            InspectorView(project: $document.project, layout: layout, messages: messages, workspace: workspace,
+            InspectorView(project: editing, layout: layout, messages: messages, workspace: workspace,
                           replace: { id in replacing = id; importing = true },
                           link: { id in linking = id; importing = true })
                 .inspectorColumnWidth(min: 250, ideal: 290, max: 380)
@@ -76,8 +80,22 @@ struct ProjectWindow: View {
         .toolbar { toolbar(messages: messages) }
         .background(TabAdopter())
         .focusedSceneValue(\.workspace, workspace)
+        .onChange(of: document.project.artwork.map(\.id)) {
+            document.project.syncPerArtworkGroups(infos: infos)
+        }
+        .onChange(of: layout.sheets.map(\.group)) { _, groups in
+            // A group just added: show its first sheet.
+            if let wanted = workspace.wantedGroup, let i = groups.firstIndex(of: wanted) {
+                workspace.sheetIndex = i
+                workspace.wantedGroup = nil
+            }
+        }
         .focusedSceneValue(\.windowActions, WindowActions(
-            project: $document.project,
+            project: editing,
+            whole: $document.project,
+            group: group,
+            addSize: { workspace.wantedGroup = document.project.addSizeGroup(copying: group) },
+            perArtwork: { document.project.usePagesPerArtwork(infos: infos); workspace.sheetIndex = 0 },
             addArtwork: { replacing = nil; importing = true },
             export: export,
             print: printSheets,
@@ -281,6 +299,11 @@ struct ProjectWindow: View {
         }
         .padding(28)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    /// Inspect results by artwork id, for sizing groups to their artwork.
+    private var infos: [String: ArtworkInfo] {
+        Dictionary(document.project.artwork.compactMap { a in workspace.info(a).map { (a.id, $0) } }, uniquingKeysWith: { x, _ in x })
     }
 
     // MARK: Actions

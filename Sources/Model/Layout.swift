@@ -26,6 +26,8 @@ struct Layout: Codable, Equatable {
     }
 
     struct Sheet: Codable, Equatable {
+        /// Index of the sheet's page group (§7.6), only with page groups.
+        var group: Int? = nil
         var items: [Item]
     }
 

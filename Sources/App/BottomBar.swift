@@ -26,7 +26,10 @@ enum BarItem: String, Identifiable, CaseIterable {
 }
 
 struct BottomBar: View {
+    /// The project as the shown sheet's page group sees it.
     @Binding var project: Project
+    /// The whole project, for page group changes.
+    @Binding var whole: Project
     @Binding var open: BarItem?
     @Bindable var workspace: Workspace
 
@@ -84,7 +87,7 @@ struct BottomBar: View {
 
     @ViewBuilder private func popover(_ item: BarItem) -> some View {
         switch item {
-        case .sheet: SheetMenu(project: $project)
+        case .sheet: SheetMenu(project: $project, whole: $whole, workspace: workspace)
         case .size: SizePopover(project: $project, firstArtwork: project.artwork.first.flatMap { workspace.info($0) })
         case .spacing: SpacingPopover(project: $project)
         case .marks: MarksPopover(project: $project)

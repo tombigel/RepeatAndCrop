@@ -193,6 +193,10 @@ private struct ArtworkInspector: View {
                     Text("Contain").tag(Project.Fit.contain)
                 }
                 .pickerStyle(.segmented)
+                if !project.groups.isEmpty {
+                    Text("With page groups, each group sets its own size and copies: show its pages and use the bar.")
+                        .font(.callout).foregroundStyle(.secondary)
+                } else {
                 Toggle("Own size and bleed", isOn: ownSettings)
                 if let o = project.artwork[index].override {
                     SizeField(w: overrideBinding(\.w, default: o.w), h: overrideBinding(\.h, default: o.h))
@@ -204,6 +208,7 @@ private struct ArtworkInspector: View {
                     if project.artwork[index].copies != nil {
                         CountField(title: "Copies", value: copies, range: 0...5000)
                     }
+                }
                 }
             }
             Section("File") {

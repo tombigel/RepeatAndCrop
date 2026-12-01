@@ -46,3 +46,115 @@ extension Project {
         grid.preset = nil
     }
 }
+
+// MARK: - Page groups (§7.6)
+
+enum PagesChoice: String, CaseIterable, Identifiable {
+    case one, sizes, perArtwork
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .one: return "One layout"
+        case .sizes: return "Another size on more pages"
+        case .perArtwork: return "Each artwork on its own pages"
+        }
+    }
+}
+
+extension Project {
+    var pagesChoice: PagesChoice {
+        groups.isEmpty ? .one : (pageGroupsByArtwork == true ? .perArtwork : .sizes)
+    }
+
+    /// Settings of the group for new pages: the project's own grid and copies.
+    private var baseGroup: PageGroup { PageGroup(name: nil, grid: grid, copies: copies, artwork: nil) }
+
+    /// One layout: back to the shared grid (taking the first group's settings).
+    mutating func useOneLayout() {
+        if let first = groups.first { grid = first.grid; copies = first.copies }
+        pageGroups = nil
+        pageGroupsByArtwork = nil
+    }
+
+    /// Adds a group like `from` (or the last one) with every artwork; returns its index.
+    @discardableResult
+    mutating func addSizeGroup(copying from: Int? = nil) -> Int {
+        var list = groups
+        if list.isEmpty || pageGroupsByArtwork == true { list = [baseGroup] }
+        var g = list[min(from ?? list.count - 1, list.count - 1)]
+        g.artwork = nil
+        g.name = nil
+        list.append(g)
+        pageGroups = list
+        pageGroupsByArtwork = nil
+        manual = nil
+        return list.count - 1
+    }
+
+    /// One group per artwork, each sized to its artwork's shape.
+    mutating func usePagesPerArtwork(infos: [String: ArtworkInfo]) {
+        pageGroupsByArtwork = true
+        pageGroups = []
+        manual = nil
+        syncPerArtworkGroups(infos: infos)
+    }
+
+    /// Keeps one group per artwork: groups of removed artwork go, new artwork gets a group.
+    mutating func syncPerArtworkGroups(infos: [String: ArtworkInfo]) {
+        guard pageGroupsByArtwork == true else { return }
+        let old = Dictionary(groups.compactMap { g in g.artwork?.first.map { ($0, g) } }, uniquingKeysWith: { a, _ in a })
+        let template = groups.first ?? baseGroup
+        pageGroups = artwork.map { art in
+            if var g = old[art.id] { g.name = art.name; return g }
+            var p = self
+            p.grid = template.grid
+            if let info = infos[art.id] { p.adoptShape(of: info) }
+            var copies = template.copies
+            if copies.mode == .auto { copies.mode = .fill }
+            return PageGroup(name: art.name, grid: p.grid, copies: copies, artwork: [art.id])
+        }
+    }
+
+    /// Removes group `index`; with one left, back to one layout.
+    mutating func removeGroup(_ index: Int) {
+        guard groups.indices.contains(index) else { return }
+        var list = groups
+        list.remove(at: index)
+        if list.count <= 1 && pageGroupsByArtwork != true {
+            pageGroups = list
+            useOneLayout()
+        } else {
+            pageGroups = list
+        }
+    }
+
+    /// The project as the bottom bar sees it while group `index` is shown: that group's
+    /// grid and copies in place of the shared ones.
+    func editing(group index: Int?) -> Project {
+        guard let i = index, groups.indices.contains(i) else { return self }
+        var p = self
+        p.grid = groups[i].grid
+        p.copies = groups[i].copies
+        return p
+    }
+
+    /// Writes an edited copy back: grid and copies into the group, the rest as is.
+    mutating func apply(_ edited: Project, group index: Int?) {
+        guard let i = index, groups.indices.contains(i) else { self = edited; return }
+        var p = edited
+        p.grid = grid
+        p.copies = copies
+        var list = groups
+        list[i].grid = edited.grid
+        list[i].copies = edited.copies
+        p.pageGroups = list
+        self = p
+    }
+
+    /// "Stickers" or "50 × 50 mm" for a group.
+    func groupLabel(_ index: Int, units: Units) -> String {
+        guard groups.indices.contains(index) else { return "" }
+        let g = groups[index]
+        return g.name ?? units.format(g.grid.w, g.grid.h)
+    }
+}

@@ -29,7 +29,6 @@ struct SheetView: View {
             let zoomed = workspace.zoom > 1.001
 
             VStack(spacing: 12) {
-                if project.manual != nil && !zoomed { pinnedBanner }
                 if !zoomed {
                     sheet(index: index, scale: scale, size: size, geometry: geometry)
                     pager(index: index, count: count)
@@ -70,11 +69,9 @@ struct SheetView: View {
                         .accessibilityHidden(true)
                 }
             }
-            // Zoomed, the banner floats over the sheet (above the hand layer).
+            // Floats over the sheet like the bottom bar (above the hand layer).
             .overlay(alignment: .top) {
-                if zoomed && project.manual != nil {
-                    pinnedBanner.padding(.top, 12).shadow(color: .black.opacity(0.2), radius: 10, y: 4)
-                }
+                if project.manual != nil { pinnedBanner.padding(.top, 14) }
             }
             .contentShape(Rectangle())
             .gesture(
@@ -128,9 +125,10 @@ struct SheetView: View {
             Button("Back to automatic") { project.manual = nil }
         }
         .font(.callout)
-        .padding(.horizontal, 12).padding(.vertical, 6)
-        .background(Color(nsColor: .windowBackgroundColor), in: Capsule())
-        .overlay(Capsule().strokeBorder(.separator, lineWidth: 0.5))
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .background(Color.floatingSurface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.separator, lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.15), radius: 14, y: 6)
     }
 
     private func items(_ items: [Layout.Item], sheet: Int, scale: CGFloat, geometry: SheetGeometry) -> some View {
@@ -160,6 +158,8 @@ struct SheetView: View {
     /// kept on the sheet.
     private func move(sheet: Int, index: Int, item: Layout.Item, by delta: CGSize, geometry: SheetGeometry) {
         guard abs(delta.width) > 0.01 || abs(delta.height) > 0.01 else { return }
+        // Placing by hand works on one layout only (page groups lay out each group).
+        guard project.groups.isEmpty else { return }
         if project.manual == nil {
             project.manual = Project.Manual(
                 sheets: layout.sheets.count,
@@ -179,13 +179,22 @@ struct SheetView: View {
         project.manual = manual
     }
 
+    /// "Sheet 3 of 4 · Stickers" with page groups, else "Sheet 1 of 2 · 18 copies".
+    private func pagerText(index: Int, count: Int, copies: Int) -> String {
+        if index < layout.sheets.count, let g = layout.sheets[index].group {
+            let onSheet = layout.sheets[index].items.count
+            return "Sheet \(index + 1) of \(count) · \(project.groupLabel(g, units: Units.current)) · \(onSheet) \(onSheet == 1 ? "copy" : "copies")"
+        }
+        return "Sheet \(index + 1) of \(count) · \(copies) \(copies == 1 ? "copy" : "copies")"
+    }
+
     private func pager(index: Int, count: Int) -> some View {
         let copies = layout.sheets.reduce(0) { $0 + $1.items.count }
         return HStack(spacing: 10) {
             Button { workspace.sheetIndex = index - 1 } label: { Image(systemName: "chevron.left") }
                 .disabled(index == 0)
                 .accessibilityLabel("Previous sheet")
-            Text("Sheet \(index + 1) of \(count) · \(copies) \(copies == 1 ? "copy" : "copies")")
+            Text(pagerText(index: index, count: count, copies: copies))
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()

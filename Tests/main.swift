@@ -27,6 +27,7 @@ func compareLayout(_ name: String, _ actual: Layout, _ expected: Layout) {
     check(actual.sheets.count == expected.sheets.count, "\(name): \(actual.sheets.count) sheets, expected \(expected.sheets.count)")
     for (s, sheet) in expected.sheets.enumerated() where s < actual.sheets.count {
         let items = actual.sheets[s].items
+        check(actual.sheets[s].group == sheet.group, "\(name): sheet \(s) group \(String(describing: actual.sheets[s].group)), expected \(String(describing: sheet.group))")
         check(items.count == sheet.items.count, "\(name): sheet \(s) has \(items.count) items, expected \(sheet.items.count)")
         for (i, e) in sheet.items.enumerated() where i < items.count {
             let a = items[i]
@@ -661,6 +662,30 @@ do {
     let card = ArtworkInfo(id: "c", kind: .vector, pageWidth: 90, pageHeight: 50)
     check(ArtworkShape.size(for: card, keepingLongSide: 85, printable: (190, 277)).map { near($0.w, 90) && near($0.h, 50) } == true,
           "vector that fits keeps its size")
+}
+
+// Page groups in the app: adding a size, per-artwork groups, editing the shown group.
+do {
+    var p = LayoutCommand.defaultProject(art: [])
+    p.artwork = [.init(id: "a1", name: "Card", source: .init(path: "a1.pdf"), fit: .cover, override: nil),
+                 .init(id: "a2", name: "Photo", source: .init(path: "a2.png"), fit: .cover, override: nil)]
+    let g = p.addSizeGroup()
+    check(g == 1 && p.groups.count == 2 && p.pagesChoice == .sizes && p.groups[1].grid == p.grid, "Another size adds a copy of the current settings")
+    var e = p.editing(group: 1)
+    e.grid.w = 50; e.grid.h = 50; e.sheet.margin = 7
+    p.apply(e, group: 1)
+    check(p.groups[1].grid.w == 50 && p.groups[0].grid.w == 85 && p.grid.w == 85 && p.sheet.margin == 7,
+          "editing the shown group changes only that group's size; shared settings still apply")
+    p.removeGroup(1)
+    check(p.pagesChoice == .one && p.pageGroups == nil, "removing down to one group goes back to one layout")
+    let infos = ["a1": ArtworkInfo(id: "a1", kind: .vector, pageWidth: 90, pageHeight: 50),
+                 "a2": ArtworkInfo(id: "a2", kind: .raster, pixelWidth: 600, pixelHeight: 800)]
+    p.usePagesPerArtwork(infos: infos)
+    check(p.groups.map { $0.artwork ?? [] } == [["a1"], ["a2"]] && near(p.groups[0].grid.w, 90) && near(p.groups[1].grid.h, 85),
+          "each artwork gets its own group sized to its shape")
+    p.artwork.removeFirst()
+    p.syncPerArtworkGroups(infos: infos)
+    check(p.groups.map { $0.artwork ?? [] } == [["a2"]], "per-artwork groups follow the artwork list")
 }
 
 print(failures == 0 ? "✓ \(passed) checks passed" : "✗ \(failures) failed, \(passed) passed")

@@ -6,6 +6,8 @@ import SwiftUI
 
 struct SheetMenu: View {
     @Binding var project: Project
+    @Binding var whole: Project
+    var workspace: Workspace
     @State private var presets = Presets(user: PresetsFile())
     @State private var showAll = false
     @State private var customOpen = false
@@ -82,6 +84,14 @@ struct SheetMenu: View {
                     MenuCheck(on: false)
                     Text("Edit sizes…")
                 }
+                MenuSeparator()
+                MenuHeader("Pages")
+                ForEach(PagesChoice.allCases) { choice in
+                    MenuRow(action: { choose(choice) }, selected: whole.pagesChoice == choice) {
+                        MenuCheck(on: whole.pagesChoice == choice)
+                        Text(choice.title)
+                    }
+                }
             }
             .font(.system(size: 13))
             .padding(5)
@@ -133,6 +143,20 @@ struct SheetMenu: View {
         }
         out.append(("My sizes", list.filter(\.custom)))
         return out.filter { !$0.1.isEmpty }.map { (title: $0.0, items: $0.1) }
+    }
+
+    /// Pages (advanced): one layout, another size on more pages, or each artwork on its own.
+    private func choose(_ choice: PagesChoice) {
+        switch choice {
+        case .one:
+            whole.useOneLayout()
+        case .sizes:
+            workspace.wantedGroup = whole.addSizeGroup()
+        case .perArtwork:
+            let infos = Dictionary(whole.artwork.compactMap { a in workspace.info(a).map { (a.id, $0) } }, uniquingKeysWith: { x, _ in x })
+            whole.usePagesPerArtwork(infos: infos)
+            workspace.sheetIndex = 0
+        }
     }
 
     private func isCurrent(_ p: SheetPreset) -> Bool {
