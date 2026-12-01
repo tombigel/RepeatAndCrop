@@ -67,48 +67,23 @@ struct SheetView: View {
     private func items(_ items: [Layout.Item], sheet: Int, scale: CGFloat, geometry: SheetGeometry) -> some View {
         let names = Dictionary(project.artwork.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
         return ForEach(Array(items.enumerated()), id: \.offset) { i, item in
-            let selected = workspace.selection == item.artwork
-            let moving = drag?.index == i ? drag!.offset : .zero
-            Button {
-                workspace.selection = selected ? nil : item.artwork
-            } label: {
-                Rectangle()
-                    .fill(Color.accentColor.opacity(drag?.index == i ? 0.12 : 0))
-                    .contentShape(Rectangle())
-                    .overlay(Rectangle().strokeBorder(Color.accentColor, lineWidth: selected || drag?.index == i ? 2.5 : 0))
-            }
-            .buttonStyle(.plain)
-            .frame(width: item.w * scale, height: item.h * scale)
-            .offset(x: item.x * scale + moving.width, y: item.y * scale + moving.height)
-            .highPriorityGesture(
-                DragGesture(minimumDistance: 4)
-                    .onChanged { v in drag = (i, v.translation) }
-                    .onEnded { v in
-                        drag = nil
-                        move(sheet: sheet, index: i, item: item, by: CGSize(width: v.translation.width / scale, height: v.translation.height / scale), geometry: geometry)
-                        workspace.selection = item.artwork
-                    }
+            ItemButton(
+                name: names[item.artwork] ?? "Artwork",
+                label: "\(names[item.artwork] ?? "Artwork"), item \(i + 1) on sheet \(sheet + 1)",
+                selected: workspace.selection == item.artwork,
+                pinned: project.manual != nil,
+                dragging: drag?.index == i,
+                frame: CGRect(x: item.x * scale, y: item.y * scale, width: item.w * scale, height: item.h * scale),
+                offset: drag?.index == i ? drag!.offset : .zero,
+                select: { workspace.selection = workspace.selection == item.artwork ? nil : item.artwork },
+                dragChanged: { drag = (i, $0) },
+                dragEnded: { t in
+                    drag = nil
+                    move(sheet: sheet, index: i, item: item, by: CGSize(width: t.width / scale, height: t.height / scale), geometry: geometry)
+                    workspace.selection = item.artwork
+                },
+                nudge: { move(sheet: sheet, index: i, item: item, by: $0, geometry: geometry) }
             )
-            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow], phases: [.down, .repeat]) { press in
-                let d: Double = press.modifiers.contains(.shift) ? 10 : 1
-                let delta: CGSize
-                switch press.key {
-                case .leftArrow: delta = CGSize(width: -d, height: 0)
-                case .rightArrow: delta = CGSize(width: d, height: 0)
-                case .upArrow: delta = CGSize(width: 0, height: -d)
-                default: delta = CGSize(width: 0, height: d)
-                }
-                move(sheet: sheet, index: i, item: item, by: delta, geometry: geometry)
-                return .handled
-            }
-            .accessibilityLabel("\(names[item.artwork] ?? "Artwork"), item \(i + 1) on sheet \(sheet + 1)")
-            .accessibilityValue(project.manual == nil ? "" : "pinned")
-            .accessibilityAddTraits(selected ? .isSelected : [])
-            .accessibilityAction(named: "Move left") { move(sheet: sheet, index: i, item: item, by: CGSize(width: -1, height: 0), geometry: geometry) }
-            .accessibilityAction(named: "Move right") { move(sheet: sheet, index: i, item: item, by: CGSize(width: 1, height: 0), geometry: geometry) }
-            .accessibilityAction(named: "Move up") { move(sheet: sheet, index: i, item: item, by: CGSize(width: 0, height: -1), geometry: geometry) }
-            .accessibilityAction(named: "Move down") { move(sheet: sheet, index: i, item: item, by: CGSize(width: 0, height: 1), geometry: geometry) }
-            .help("\(names[item.artwork] ?? ""): drag or use the arrow keys to move it")
         }
     }
 
@@ -150,5 +125,55 @@ struct SheetView: View {
                 .accessibilityLabel("Next sheet")
         }
         .buttonStyle(.borderless)
+    }
+}
+
+/// One item on the sheet: click to select, drag or arrow keys to move (pins the layout).
+private struct ItemButton: View {
+    let name: String
+    let label: String
+    let selected: Bool
+    let pinned: Bool
+    let dragging: Bool
+    let frame: CGRect
+    let offset: CGSize
+    let select: () -> Void
+    let dragChanged: (CGSize) -> Void
+    let dragEnded: (CGSize) -> Void
+    let nudge: (CGSize) -> Void
+
+    var body: some View {
+        Button(action: select) {
+            Rectangle()
+                .fill(Color.accentColor.opacity(dragging ? 0.12 : 0))
+                .contentShape(Rectangle())
+                .overlay(Rectangle().strokeBorder(Color.accentColor, lineWidth: selected || dragging ? 2.5 : 0))
+        }
+        .buttonStyle(.plain)
+        .frame(width: frame.width, height: frame.height)
+        .offset(x: frame.minX + offset.width, y: frame.minY + offset.height)
+        .highPriorityGesture(
+            DragGesture(minimumDistance: 4)
+                .onChanged { dragChanged($0.translation) }
+                .onEnded { dragEnded($0.translation) }
+        )
+        .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow], phases: [.down, .repeat]) { press in
+            let d: CGFloat = press.modifiers.contains(.shift) ? 10 : 1
+            switch press.key {
+            case .leftArrow: nudge(CGSize(width: -d, height: 0))
+            case .rightArrow: nudge(CGSize(width: d, height: 0))
+            case .upArrow: nudge(CGSize(width: 0, height: -d))
+            default: nudge(CGSize(width: 0, height: d))
+            }
+            return .handled
+        }
+        .accessibilityLabel(label)
+        .accessibilityValue(pinned ? "pinned" : "")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityAction(named: "Move left") { nudge(CGSize(width: -1, height: 0)) }
+        .accessibilityAction(named: "Move right") { nudge(CGSize(width: 1, height: 0)) }
+        .accessibilityAction(named: "Move up") { nudge(CGSize(width: 0, height: -1)) }
+        .accessibilityAction(named: "Move down") { nudge(CGSize(width: 0, height: 1)) }
+        .help("\(name): drag or use the arrow keys to move it")
     }
 }
