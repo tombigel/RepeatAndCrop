@@ -38,11 +38,17 @@ struct SheetView: View {
             // Zoomed, the sheet fills the whole area and scrolls behind the floating bar.
             .overlay(alignment: .top) {
                 if zoomed {
-                    ScrollView([.horizontal, .vertical]) {
-                        sheet(index: index, scale: scale, size: size, geometry: geometry)
-                            .padding(.horizontal, 48).padding(.top, 48).padding(.bottom, bottomInset + 48)
-                            .background(FreeScrolling { workspace.scrollView = $0 })
-                            .frame(minWidth: proxy.size.width, minHeight: proxy.size.height)
+                    ScrollViewReader { reader in
+                        ScrollView([.horizontal, .vertical]) {
+                            sheet(index: index, scale: scale, size: size, geometry: geometry)
+                                .padding(.horizontal, 48).padding(.top, 48).padding(.bottom, bottomInset + 48)
+                                .background(FreeScrolling { workspace.scrollView = $0 })
+                                .frame(minWidth: proxy.size.width, minHeight: proxy.size.height)
+                        }
+                        // Keyboard focus moving to an item off screen brings it into view.
+                        .onChange(of: workspace.focusedItem) { _, id in
+                            if let id { withAnimation(nil) { reader.scrollTo(id, anchor: .center) } }
+                        }
                     }
                     .frame(width: proxy.size.width, height: proxy.size.height)
                 }
@@ -154,8 +160,10 @@ struct SheetView: View {
                     move(sheet: sheet, index: i, item: item, by: CGSize(width: t.width / scale, height: t.height / scale), geometry: geometry)
                     workspace.selection = item.artwork
                 },
-                nudge: { move(sheet: sheet, index: i, item: item, by: $0, geometry: geometry) }
+                nudge: { move(sheet: sheet, index: i, item: item, by: $0, geometry: geometry) },
+                focusChanged: { if $0 { workspace.focusedItem = "item-\(sheet)-\(i)" } }
             )
+            .id("item-\(sheet)-\(i)")
         }
     }
 
@@ -228,6 +236,7 @@ private struct ItemButton: View {
     let dragChanged: (CGSize) -> Void
     let dragEnded: (CGSize) -> Void
     let nudge: (CGSize) -> Void
+    let focusChanged: (Bool) -> Void
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -246,8 +255,13 @@ private struct ItemButton: View {
         .buttonStyle(.plain)
         .focusEffectDisabled()
         .focused($focused)
+        .onChange(of: focused) { _, f in focusChanged(f) }
         .frame(width: frame.width, height: frame.height)
-        .offset(x: frame.minX + offset.width, y: frame.minY + offset.height)
+        // Placed by padding (a real layout position, so scrolling to it works), moved
+        // by the drag offset while dragging.
+        .offset(x: offset.width, y: offset.height)
+        .padding(.leading, max(0, frame.minX))
+        .padding(.top, max(0, frame.minY))
         .highPriorityGesture(
             DragGesture(minimumDistance: 4)
                 .onChanged { dragChanged($0.translation) }

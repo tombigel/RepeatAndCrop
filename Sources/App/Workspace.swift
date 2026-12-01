@@ -42,6 +42,8 @@ final class Workspace {
     /// The pointer tool: select and move items, or drag the zoomed sheet around.
     enum Tool { case select, hand }
     var tool: Tool = .select
+    /// The sheet item with keyboard focus ("item-sheet-index"), to scroll it into view.
+    var focusedItem: String?
     /// A page group just added, to show once it has sheets.
     var wantedGroup: Int?
     /// The zoomed sheet's scroll view, for the hand tool.
@@ -268,6 +270,7 @@ final class Workspace {
     }
 
     func cancelBusy() {
+        if busy != nil { AccessibilityNotification.Announcement("Cancelled").post() }
         busyFlag?.cancel()
         busyFlag = nil
         busy = nil

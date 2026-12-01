@@ -167,7 +167,7 @@ struct SizeField: View {
                     Text(units.unit.label).foregroundStyle(.secondary).frame(minWidth: 18, alignment: .leading)
                         .accessibilityHidden(true)
                     Toggle(isOn: locked) {
-                        Image(systemName: "link")
+                        Image(systemName: ratio == nil ? "link" : "link.circle.fill")
                     }
                     .toggleStyle(.button)
                     .buttonStyle(.borderless)

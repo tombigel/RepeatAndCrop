@@ -82,8 +82,10 @@ private struct ArtworkInspector: View {
                 }
                 Button("Replace File…") { replace(art.id) }
                 Button("Remove from Project", role: .destructive) {
+                    let name = project.artwork[index].name
                     workspace.selection = nil
                     project.artwork.remove(at: index)
+                    AccessibilityNotification.Announcement("Removed \(name)").post()
                 }
             }
         }

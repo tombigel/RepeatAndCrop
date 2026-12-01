@@ -137,7 +137,8 @@ private struct PhraseFieldSection: View {
                 .accessibilityLabel("Type size and count")
                 .accessibilityHint("A size like 85 × 55, a count like 8 per sheet or 40 copies, fill, or a preset name.")
             if notUnderstood {
-                Text("Not understood. Try 85 × 55, 8 per sheet, 40 copies or fill.").font(.callout).foregroundStyle(.red)
+                Label("Not understood. Try 85 × 55, 8 per sheet, 40 copies or fill.", systemImage: "exclamationmark.triangle")
+                    .font(.callout).foregroundStyle(.primary)
             }
             if !text.isEmpty {
                 ForEach(SizePhrase.suggestions(text, units: units, presets: presets)) { s in
@@ -187,7 +188,6 @@ private struct SmartFieldSection: View {
                     .lineLimit(1...3)
                     .focused($focused)
                     .onSubmit(run)
-                    .disabled(thinking)
                     .accessibilityLabel("Describe the whole job")
                 if thinking { ProgressView().controlSize(.small) }
             }

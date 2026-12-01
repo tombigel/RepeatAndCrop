@@ -71,7 +71,8 @@ enum HelpTopics {
             "⇧⌘A Add Artwork · ⌘E Export · ⌘P Print",
             "⌘1 Sheet · ⌘2 Size and Copies · ⌘3 Bleed and Spacing · ⌘4 Crop Marks · ⇧⌘L Landscape",
             "⌘+ Zoom In · ⌘− Zoom Out · ⌘0 Zoom to Fit · pinch to zoom",
-            "⌥⌘I Inspector · ⌥⌘L Artwork List · ⌃⌘U Switch Units (mm, in, px)",
+            "⌥⌘L Artwork List · ⌃⌘U Switch Units (mm, in, px)",
+            "Select an artwork to see its own settings in the sidebar; click empty space to close it.",
             "On the sheet: arrow keys move the selected item (⇧ for 10 mm).",
         ]),
         .init(id: "cli", title: "Command line", symbol: "terminal", paragraphs: [

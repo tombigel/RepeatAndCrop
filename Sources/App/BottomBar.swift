@@ -108,6 +108,9 @@ struct SpacingPopover: View {
                     .help("On: the bleed is taken from the size. Off: it is added around it.")
                 Toggle("Keep proportions", isOn: proportional)
                     .help("The longer side gets more bleed and the shorter side less, between half and one and a half times the bleed, so the card keeps its shape.")
+                if project.grid.bleedProportional == true {
+                    Text("The longer side gets more bleed, so the card keeps its shape.").font(.caption).foregroundStyle(.secondary)
+                }
                 UnitsReader { units in
                     Text(bleedSummary(units)).font(.callout).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -324,7 +327,7 @@ struct ZoomControl: View {
                 let i = min(workspace.sheetIndex, sheets - 1)
                 Button { workspace.sheetIndex = i - 1 } label: { Image(systemName: "chevron.left").frame(width: 24, height: 28) }
                     .disabled(i == 0).accessibilityLabel("Previous sheet")
-                Text("\(i + 1) / \(sheets)").monospacedDigit().foregroundStyle(.secondary)
+                Text("\(i + 1) / \(sheets)").monospacedDigit().foregroundStyle(.primary.opacity(0.85))
                     .accessibilityLabel("Sheet \(i + 1) of \(sheets)")
                 Button { workspace.sheetIndex = i + 1 } label: { Image(systemName: "chevron.right").frame(width: 24, height: 28) }
                     .disabled(i >= sheets - 1).accessibilityLabel("Next sheet")
@@ -343,7 +346,8 @@ struct ZoomControl: View {
             .menuStyle(.button)
             .buttonStyle(.borderless)
             .fixedSize()
-            .accessibilityLabel("Zoom, \(workspace.zoomPercent) percent")
+            .accessibilityLabel("Zoom")
+            .accessibilityValue("\(workspace.zoomPercent) percent")
         }
         .buttonStyle(.borderless)
         .font(.system(size: 13))
@@ -362,7 +366,9 @@ extension Color {
 
     /// The floating bars (bottom bar, zoom): in dark mode lighter than the canvas.
     static let floatingSurface = Color(nsColor: NSColor(name: "floatingSurface") { a in
-        a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 0.20, alpha: 0.96) : NSColor(white: 1, alpha: 0.9)
+        // Fully opaque when Reduce Transparency is on.
+        let opaque = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        return a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 0.20, alpha: opaque ? 1 : 0.96) : NSColor(white: 1, alpha: opaque ? 1 : 0.9)
     })
 }
 

@@ -179,7 +179,7 @@ private struct SizesPane: View {
                     ForEach(rows(), id: \.name) { r in
                         HStack {
                             Button { toggle { try $0.setFavourite(kind, r.name, !r.favourite) } } label: {
-                                Image(systemName: r.favourite ? "star.fill" : "star").foregroundStyle(r.favourite ? Color.orange : Color.secondary)
+                                Image(systemName: r.favourite ? "star.fill" : "star").foregroundStyle(r.favourite ? Color.favouriteStar : Color.secondary)
                                     .frame(width: 24, height: 24).contentShape(Rectangle())
                             }
                             .buttonStyle(.borderless)
@@ -210,11 +210,14 @@ private struct SizesPane: View {
                 .frame(height: 230)
                 HStack {
                     TextField("Name", text: $name).frame(width: 150)
-                    LengthField(title: "W", mm: $w, range: 1...5000)
-                    LengthField(title: "H", mm: $h, range: 1...5000)
+                    LengthField(title: "Width", mm: $w, range: 1...5000)
+                    LengthField(title: "Height", mm: $h, range: 1...5000)
                     Button("Add") { add() }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-                if let error { Text(error).font(.callout).foregroundStyle(.red) }
+                if let error {
+                    Label(error, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.primary)
+                        .onAppear { AccessibilityNotification.Announcement(error).post() }
+                }
                 HStack {
                     Button("Import…") { importing = true }
                     Button("Export…") { exporting = true }

@@ -41,7 +41,7 @@ struct SheetMenu: View {
                     ForEach(mine, id: \.preset.name) { row($0.preset, favourite: false, units: units) }
                     MenuSeparator()
                 }
-                MenuRow(action: { showAll.toggle() }, open: showAll) {
+                MenuRow(action: { showAll.toggle() }, open: showAll, expanded: showAll) {
                     MenuCheck(on: false)
                     Text("All sizes")
                     Spacer()
@@ -65,7 +65,7 @@ struct SheetMenu: View {
                 }
                 .accessibilityHint("Shows every sheet size")
                 MenuSeparator()
-                MenuRow(action: { customOpen.toggle() }, open: customOpen) {
+                MenuRow(action: { customOpen.toggle() }, open: customOpen, expanded: customOpen) {
                     MenuCheck(on: project.sheet.size.preset == nil)
                     Text("Add custom size…")
                     Spacer()
@@ -125,7 +125,7 @@ struct SheetMenu: View {
             Button(action: toggle) {
                 Image(systemName: favourite ? "star.fill" : "star")
                     .font(.system(size: 11))
-                    .foregroundStyle(favourite ? AnyShapeStyle(Color.orange) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(favourite ? AnyShapeStyle(Color.favouriteStar) : AnyShapeStyle(.secondary))
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())
             }
@@ -196,7 +196,10 @@ private struct CustomSheetSize: View {
                 }
                 .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
-            if saved { Text("Saved to your favourites.").font(.caption).foregroundStyle(.secondary) }
+            if saved {
+                Text("Saved to your favourites.").font(.caption).foregroundStyle(.secondary)
+                    .onAppear { AccessibilityNotification.Announcement("Saved to your favourites").post() }
+            }
         }
     }
 
@@ -217,6 +220,8 @@ struct MenuRow<Content: View>: View {
     var selected = false
     /// Its submenu or section is open.
     var open = false
+    /// For rows that open something: VoiceOver says expanded or collapsed.
+    var expanded: Bool? = nil
     @ViewBuilder var content: () -> Content
     @State private var hovering = false
     @FocusState private var focused: Bool
@@ -239,7 +244,15 @@ struct MenuRow<Content: View>: View {
         .focused($focused)
         .onHover { hovering = $0 }
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityValue(expanded.map { $0 ? "expanded" : "collapsed" } ?? "")
     }
+}
+
+extension Color {
+    /// The favourite star: orange in dark mode, a darker amber in light mode (contrast ≥ 3:1).
+    static let favouriteStar = Color(nsColor: NSColor(name: "favouriteStar") { a in
+        a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .systemOrange : NSColor(srgbRed: 0.72, green: 0.40, blue: 0.0, alpha: 1)
+    })
 }
 
 private struct MenuRowLitKey: EnvironmentKey { static let defaultValue = false }

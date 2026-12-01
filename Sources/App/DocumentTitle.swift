@@ -71,7 +71,8 @@ struct DocumentTitleView: View {
         }
         .buttonStyle(ToolbarTextButtonStyle())
         .help(status.state == .unsaved ? "Save and name the project" : "Rename the project")
-        .accessibilityLabel("\(status.name), \(stateText)")
+        .accessibilityLabel(status.name)
+        .accessibilityValue(stateText)
         .accessibilityHint(status.state == .unsaved ? "Saves and names the project" : "Renames the project")
     }
 

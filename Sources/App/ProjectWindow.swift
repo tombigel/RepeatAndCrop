@@ -305,13 +305,16 @@ struct ProjectWindow: View {
                             .labelsHidden()
                             .accessibilityValue(art.copies == nil ? "automatic, \(placed)" : "\(placed)")
                         if art.copies != nil {
-                            Button { document.project.artwork[i].copies = nil } label: { Image(systemName: "arrow.uturn.backward") }
+                            Button { document.project.artwork[i].copies = nil } label: {
+                                Image(systemName: "arrow.uturn.backward").frame(width: 24, height: 24).contentShape(Rectangle())
+                            }
                                 .buttonStyle(.borderless)
                                 .help("Back to the shared count")
                                 .accessibilityLabel("Use the shared count for \(art.name)")
                         }
                     } else {
                         Text("× \(placed)").foregroundStyle(.secondary).monospacedDigit()
+                            .accessibilityLabel("\(placed) \(placed == 1 ? "copy" : "copies")")
                     }
                 }
                 .padding(.vertical, 4).padding(.horizontal, 8)
@@ -375,7 +378,7 @@ struct ProjectWindow: View {
                 .padding(12)
                 .frame(width: 300)
                 .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.separator, lineWidth: 0.5))
+                .floatingBorder(12)
                 .shadow(color: .black.opacity(0.15), radius: 10, y: 4)
                 .accessibilityElement(children: .contain)
             }
@@ -386,6 +389,7 @@ struct ProjectWindow: View {
     private var emptyState: some View {
         VStack(spacing: 10) {
             Image(systemName: "square.and.arrow.down.on.square").font(.system(size: 36)).foregroundStyle(.secondary)
+                .accessibilityHidden(true)
             Text("Drop artwork here").font(.title3.weight(.semibold))
             Text("JPEG, PNG, PDF or SVG").foregroundStyle(.secondary)
             Button("Choose Files…") { replacing = nil; importing = true }

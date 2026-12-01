@@ -137,6 +137,9 @@ struct ProjectCommands: Commands {
             Button("Crop Marks…") { actions?.open(.marks) }.keyboardShortcut("4")
             Divider()
             if let p = actions?.project {
+                // A native submenu: arrow keys, type-to-select and VoiceOver work whatever
+                // the system's keyboard navigation setting.
+                SheetSizeMenu(project: p)
                 Toggle("Landscape", isOn: Binding(get: { p.wrappedValue.sheet.orientation == .landscape },
                                                   set: { p.wrappedValue.sheet.orientation = $0 ? .landscape : .portrait }))
                     .keyboardShortcut("l", modifiers: [.command, .shift])
@@ -227,6 +230,45 @@ struct TabAdopter: NSViewRepresentable {
             super.viewDidMoveToWindow()
             guard let window else { return }
             DispatchQueue.main.async { TabRequest.adopt(window) }
+        }
+    }
+}
+
+/// Layout ▸ Sheet Size: favourites, then every size by group, then the user's own.
+struct SheetSizeMenu: View {
+    let project: Binding<Project>
+
+    var body: some View {
+        let presets = PresetsStore.loadSeeded()
+        let list = presets.listSheets()
+        let current = Binding<String>(
+            get: { project.wrappedValue.sheet.size.preset ?? "" },
+            set: { name in
+                guard let p = list.first(where: { $0.preset.name == name })?.preset else { return }
+                project.wrappedValue.sheet.size = .init(w: p.w, h: p.h, preset: p.name)
+            })
+        Menu("Sheet Size") {
+            Picker("Favourites", selection: current) {
+                ForEach(list.filter(\.favourite), id: \.preset.name) { Text($0.preset.name).tag($0.preset.name) }
+            }
+            .pickerStyle(.inline)
+            ForEach([(SheetPreset.Group.paper, "Paper"), (.photo, "Photo"), (.large, "Large and Print Shop")], id: \.1) { g, title in
+                Menu(title) {
+                    Picker(title, selection: current) {
+                        ForEach(list.filter { !$0.custom && $0.preset.group == g }, id: \.preset.name) { Text($0.preset.name).tag($0.preset.name) }
+                    }
+                    .pickerStyle(.inline)
+                }
+            }
+            let mine = list.filter(\.custom)
+            if !mine.isEmpty {
+                Menu("My Sizes") {
+                    Picker("My Sizes", selection: current) {
+                        ForEach(mine, id: \.preset.name) { Text($0.preset.name).tag($0.preset.name) }
+                    }
+                    .pickerStyle(.inline)
+                }
+            }
         }
     }
 }
