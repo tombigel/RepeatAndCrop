@@ -37,12 +37,23 @@ final class Workspace {
     private(set) var previewMarks: PreviewMarks?
     /// Zoom of the sheet: 1 fits the window.
     var zoom: Double = ProcessInfo.processInfo.environment["REPEATCROP_ZOOM"].flatMap(Double.init) ?? 1 // for screenshots
-    static let zoomRange = 1.0...8.0
+    static let zoomRange = 0.25...8.0
     /// Points per mm at zoom 1 (set by the sheet view from the window size).
     var fitScale: Double = 1
 
-    /// The sheet's size on screen against its real size (72 pt to the inch), in percent.
-    var zoomPercent: Int { Int((fitScale * zoom / (72 / 25.4) * 100).rounded()) }
+    /// The sheet's size on screen against its real size, in percent.
+    var zoomPercent: Int { Int((fitScale * zoom / Self.screenPointsPerMM() * 100).rounded()) }
+
+    /// Points per real millimetre on the screen showing the front window: its size in
+    /// points over its physical width (from the display's EDID). Falls back to 72 per inch.
+    static func screenPointsPerMM() -> Double {
+        let screen = NSApp.keyWindow?.screen ?? NSScreen.main
+        if let screen, let n = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber {
+            let mm = CGDisplayScreenSize(CGDirectDisplayID(n.uint32Value)).width
+            if mm > 50 { return screen.frame.width / mm }
+        }
+        return 72 / 25.4
+    }
 
     func setZoom(_ z: Double) {
         let c = min(Self.zoomRange.upperBound, max(Self.zoomRange.lowerBound, z))
@@ -52,7 +63,7 @@ final class Workspace {
     /// Zooms so the sheet shows at `percent` of its real size (within the zoom range).
     func setZoomPercent(_ percent: Double) {
         guard fitScale > 0 else { return }
-        setZoom(percent / 100 * (72 / 25.4) / fitScale)
+        setZoom(percent / 100 * Self.screenPointsPerMM() / fitScale)
     }
     /// Messages dismissed from the floating notifications (still in the Messages list).
     var dismissed: Set<String> = []
