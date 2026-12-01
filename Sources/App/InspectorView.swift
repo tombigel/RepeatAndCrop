@@ -16,73 +16,138 @@ struct InspectorView: View {
             if let id = workspace.selection, let i = project.artwork.firstIndex(where: { $0.id == id }) {
                 ArtworkInspector(project: $project, index: i, layout: layout, workspace: workspace, units: units, replace: replace, link: link)
             } else {
-                ProjectInfo(project: project, layout: layout, messages: messages, workspace: workspace, units: units)
+                ProjectInfo(project: $project, layout: layout, messages: messages, workspace: workspace, units: units)
             }
         }
     }
 }
 
+/// Nothing selected: a short summary, the artwork, and one tip with a way to act on it.
 private struct ProjectInfo: View {
-    let project: Project
+    @Binding var project: Project
     let layout: Layout
     let messages: [Message]
     let workspace: Workspace
     let units: Units
+    @Environment(\.openWindow) private var openWindow
+    @AppStorage("helpTopic") private var helpTopic = "start"
 
     var body: some View {
         let geometry = SheetGeometry(project)
         let placed = layout.sheets.reduce(0) { $0 + $1.items.count }
+        let sheets = max(1, layout.sheets.count)
         let used = layout.sheets.flatMap(\.items).reduce(0.0) { $0 + $1.w * $1.h }
-        let paper = Double(max(1, layout.sheets.count)) * geometry.width * geometry.height
+        let paper = Double(sheets) * geometry.width * geometry.height
+        let percent = Int((used / paper * 100).rounded())
         let shared = Resolver.resolve(.init(id: "shared", name: "", source: .init(path: "x"), fit: .cover, override: nil), in: project, info: nil)
 
-        Form {
-            Section {
-                Text("Nothing selected. Click an artwork to edit it.").foregroundStyle(.secondary)
-            }
-            Section("Result") {
-                LabeledContent("Sheets", value: "\(layout.sheets.count)")
-                LabeledContent("Copies", value: "\(placed)")
-                if let r = shared {
-                    LabeledContent("Cut size", value: units.format(r.trimWidth, r.trimHeight))
-                    if r.bleed > 0 { LabeledContent("With bleed", value: units.format(r.boxWidth, r.boxHeight)) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                // Summary
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(placed) \(placed == 1 ? "copy" : "copies") on \(sheets) \(sheets == 1 ? "sheet" : "sheets")")
+                        .font(.title3.weight(.semibold))
+                    Text(summary(shared: shared, percent: percent))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                LabeledContent("Paper used", value: "\(Int((used / paper * 100).rounded()))%")
-            }
-            Section("Sheet") {
-                LabeledContent("Size", value: "\(project.sheet.size.preset ?? "Custom") \(project.sheet.orientation.rawValue)")
-                LabeledContent("Dimensions", value: units.format(geometry.width, geometry.height))
-                LabeledContent("Printable area", value: units.format(geometry.printableWidth, geometry.printableHeight))
-                LabeledContent("Background", value: project.sheet.background ?? "None")
-            }
-            Section("Artwork") {
-                if project.artwork.isEmpty {
-                    Text("Drop JPEG, PNG, PDF or SVG files on the window, or click Add.").foregroundStyle(.secondary)
-                }
-                ForEach(project.artwork, id: \.id) { art in
-                    Button { workspace.selection = art.id } label: {
-                        HStack(spacing: 10) {
-                            ArtworkThumb(image: workspace.thumbnail(art), height: 26)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(art.name).lineLimit(1)
-                                Text(quality(art)).font(.caption).foregroundStyle(.secondary)
+                .accessibilityElement(children: .combine)
+
+                // Artwork
+                if !project.artwork.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(project.artwork, id: \.id) { art in
+                            Button { workspace.selection = art.id } label: {
+                                HStack(spacing: 10) {
+                                    ArtworkThumb(image: workspace.thumbnail(art), height: 26)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(art.name).lineLimit(1)
+                                        Text(quality(art)).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Shows its own settings")
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
+                        Text("Click an artwork to give it its own size or number of copies.")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
                 }
+
+                tipCard(percent: percent)
+                Spacer(minLength: 0)
             }
-            Section("Output") {
-                LabeledContent("PDF", value: "\(layout.sheets.count) \(layout.sheets.count == 1 ? "page" : "pages")")
-                LabeledContent("Crop marks", value: MarksPreset.of(project.marks).label)
-                LabeledContent("Mark weight", value: "\(Units.trimmed(project.marks.weight, digits: 2)) pt")
-                LabeledContent("Mark colour", value: project.marks.color == "auto" ? "Automatic" : project.marks.color)
-                LabeledContent("Messages", value: messages.isEmpty ? "None" : "\(messages.count)")
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func summary(shared: ResolvedArtwork?, percent: Int) -> String {
+        let sheet = "\(project.sheet.size.preset ?? "custom") \(project.sheet.orientation.rawValue)"
+        guard let r = shared else { return "On \(sheet)." }
+        var text = "\(units.format(r.trimWidth, r.trimHeight)) on \(sheet)"
+        if r.bleed > 0 { text += ", with \(units.format(project.grid.bleed)) bleed" }
+        return text + ". \(percent)% of the paper is used."
+    }
+
+    // MARK: Tip
+
+    private struct Tip {
+        var text: String
+        var action: String?
+        var run: (() -> Void)?
+        var topic: String
+    }
+
+    /// One suggestion that fits the project now, most useful first.
+    private func tip(percent: Int) -> Tip {
+        if project.artwork.isEmpty {
+            return Tip(text: "Drop JPEG, PNG, PDF or SVG files on the window to start.", topic: "start")
+        }
+        if let m = messages.first {
+            return Tip(text: "\(m.title). \(m.detail)", action: m.artwork == nil ? nil : "Show", run: m.artwork.map { id in { workspace.selection = id } }, topic: "start")
+        }
+        if project.grid.bleed == 0 {
+            return Tip(text: "No bleed: a cut that is slightly off will show a white edge.", action: "Add 3 mm Bleed",
+                       run: { project.grid.bleed = 3 }, topic: "bleed")
+        }
+        if !project.marks.outer.enabled && !project.marks.inner.enabled {
+            return Tip(text: "No crop marks: nothing shows where to cut.", action: "Add Marks at the Page Edges",
+                       run: { MarksPreset.guillotine.apply(to: &project.marks) }, topic: "marks")
+        }
+        if percent < 50 && !project.grid.rotate {
+            return Tip(text: "Only \(percent)% of the paper is used. Turning items may fit more.", action: "Allow Turning",
+                       run: { project.grid.rotate = true }, topic: "size")
+        }
+        if project.manual != nil {
+            return Tip(text: "Items are pinned where you put them; new artwork isn't placed until the layout is automatic again.",
+                       action: "Back to Automatic", run: { project.manual = nil }, topic: "place")
+        }
+        return Tip(text: "Drag an item to place it by hand, or select it and use the arrow keys.", topic: "place")
+    }
+
+    private func tipCard(percent: Int) -> some View {
+        let t = tip(percent: percent)
+        return VStack(alignment: .leading, spacing: 8) {
+            Label {
+                Text(t.text).fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "lightbulb").foregroundStyle(.yellow)
+            }
+            HStack(spacing: 12) {
+                if let action = t.action, let run = t.run {
+                    Button(action, action: run).controlSize(.small)
+                }
+                Button("Learn More") { helpTopic = t.topic; openWindow(id: HelpView.windowID) }
+                    .buttonStyle(.link)
+                    .font(.callout)
             }
         }
-        .formStyle(.grouped)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
     }
 
     private func quality(_ art: Project.Artwork) -> String {

@@ -66,7 +66,17 @@ struct ProjectWindow: View {
                 .inspectorColumnWidth(min: 250, ideal: 290, max: 380)
         }
         .toolbar { toolbar(messages: messages) }
+        .background(TabAdopter())
         .focusedSceneValue(\.workspace, workspace)
+        .focusedSceneValue(\.windowActions, WindowActions(
+            project: $document.project,
+            addArtwork: { replacing = nil; importing = true },
+            export: export,
+            print: printSheets,
+            open: { item in openBar = openBar == item ? nil : item },
+            toggleInspector: { showInspector.toggle() },
+            inspectorShown: showInspector,
+            toggleArtworkList: { showList.toggle() }))
         .task(id: document.project) {
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
@@ -111,14 +121,12 @@ struct ProjectWindow: View {
             Button { replacing = nil; importing = true } label: { Label("Add Artwork", systemImage: "plus").labelStyle(.iconOnly) }
                 .buttonStyle(ToolbarTextButtonStyle())
                 .help("Add artwork (⇧⌘A)")
-                .keyboardShortcut("a", modifiers: [.command, .shift])
         }
         .withoutGlass()
         ToolbarItem(placement: .primaryAction) {
             Button { printSheets() } label: { Label("Print", systemImage: "printer").labelStyle(.titleAndIcon) }
                 .buttonStyle(ToolbarTextButtonStyle())
                 .help("Print (⌘P)")
-                .keyboardShortcut("p")
                 .disabled(document.project.artwork.isEmpty)
         }
         .withoutGlass()
@@ -126,7 +134,6 @@ struct ProjectWindow: View {
             Button { export() } label: { Label("Export", systemImage: "square.and.arrow.up").labelStyle(.titleAndIcon) }
                 .buttonStyle(ToolbarTextButtonStyle())
                 .help("Export as PDF or images (⌘E)")
-                .keyboardShortcut("e")
                 .disabled(document.project.artwork.isEmpty)
         }
         .withoutGlass()
