@@ -1,6 +1,6 @@
 // The inspect operation (spec/SPEC.md §5) with the §13 limits. Reads only headers:
 // image pixel sizes through ImageIO, PDF page sizes through Core Graphics, SVG
-// natural sizes from the root element (SVG.swift).
+// natural sizes, warnings and embedded image dpi from the parsed document (SVG.swift).
 // No network, no scripts.
 
 import CoreGraphics
@@ -9,6 +9,7 @@ import ImageIO
 
 enum ArtworkLimits {
     static let maxFileBytes = 200 * 1024 * 1024
+    static let maxSVGBytes = 20 * 1024 * 1024
     static let maxPixels = 50_000
     static let maxPDFPages = 500
 }
@@ -41,23 +42,31 @@ enum Inspector {
         case .pdf: return inspectPDF(data: data, id: id, page: page)
         case .image: return inspectImage(data: data, id: id)
         case .svg:
-            guard let svg = SVG.parse(data) else { return nil }
-            return ArtworkInfo(id: id, kind: .vector, pageWidth: svg.width, pageHeight: svg.height)
+            guard data.count <= ArtworkLimits.maxSVGBytes, let svg = SVG.parse(data) else { return nil }
+            return ArtworkInfo(id: id, kind: .vector, pageWidth: svg.width, pageHeight: svg.height,
+                               imageDpi: svg.imageDpi, warnings: svg.warnings.isEmpty ? nil : svg.warnings)
         case nil: return nil
         }
     }
 
     private static func inspectImage(data: Data, id: String) -> ArtworkInfo? {
+        guard let size = pixelSize(of: data), size.0 <= Double(ArtworkLimits.maxPixels), size.1 <= Double(ArtworkLimits.maxPixels) else { return nil }
+        return ArtworkInfo(id: id, kind: .raster, pixelWidth: size.0, pixelHeight: size.1)
+    }
+
+    /// A JPEG's or PNG's pixel size, upright after its EXIF orientation. Reads the header only.
+    static func pixelSize(of data: Data) -> (Double, Double)? {
+        guard kind(of: data) == .image else { return nil }
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithData(data as CFData, options),
               CGImageSourceGetCount(source) >= 1,
               let props = CGImageSourceCopyPropertiesAtIndex(source, 0, options) as? [CFString: Any],
               var w = (props[kCGImagePropertyPixelWidth] as? NSNumber)?.doubleValue,
               var h = (props[kCGImagePropertyPixelHeight] as? NSNumber)?.doubleValue,
-              w >= 1, h >= 1, w <= Double(ArtworkLimits.maxPixels), h <= Double(ArtworkLimits.maxPixels) else { return nil }
+              w >= 1, h >= 1 else { return nil }
         // EXIF orientations 5–8 turn the image a quarter turn.
         if let o = (props[kCGImagePropertyOrientation] as? NSNumber)?.intValue, (5...8).contains(o) { swap(&w, &h) }
-        return ArtworkInfo(id: id, kind: .raster, pixelWidth: w, pixelHeight: h)
+        return (w, h)
     }
 
     static func pdfPage(data: Data, page: Int) -> CGPDFPage? {

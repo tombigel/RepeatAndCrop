@@ -147,6 +147,27 @@ func writePNG(_ url: URL, _ w: Int, _ h: Int) {
     CGImageDestinationFinalize(dest)
 }
 
+/// PNG bytes of the given pixel size.
+func pngData(_ w: Int, _ h: Int) -> Data {
+    let url = scratch.appendingPathComponent("tmp-\(w)x\(h).png")
+    writePNG(url, w, h)
+    return (try? Data(contentsOf: url)) ?? Data()
+}
+
+/// An SVG with the natural size, warnings and imageDpi of `info`: a 300 × 300 px PNG drawn
+/// at the size that gives the dpi, a text element for `svg_text`, a script for `svg_content_removed`.
+func writeSVG(_ url: URL, _ info: ArtworkInfo) {
+    var body = ""
+    if let dpi = info.imageDpi {
+        let side = 96 * 300 / dpi
+        body += "<image width=\"\(side)\" height=\"\(side)\" href=\"data:image/png;base64,\(pngData(300, 300).base64EncodedString())\"/>"
+    }
+    if info.warnings?.contains(.svgText) == true { body += "<text x=\"1\" y=\"10\">Hi</text>" }
+    if info.warnings?.contains(.svgContentRemoved) == true { body += "<script>alert(1)</script>" }
+    let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"\(info.pageWidth ?? 10)mm\" height=\"\(info.pageHeight ?? 10)mm\">\(body)</svg>"
+    try? Data(svg.utf8).write(to: url)
+}
+
 /// A one-page PDF of the given size in mm.
 func writePDF(_ url: URL, _ wmm: Double, _ hmm: Double) {
     var box = CGRect(x: 0, y: 0, width: wmm * 72 / 25.4, height: hmm * 72 / 25.4)
@@ -170,6 +191,38 @@ if let data = try? Data(contentsOf: fixtures.appendingPathComponent("svg-natural
     }
 } else { check(false, "SVG size cases missing; update the spec submodule") }
 
+// SVG checks (spec fixtures/svg-checks.json, §9 step 8): warnings as a set, imageDpi within 0.01.
+struct SVGCheckCase: Decodable { var name: String; var svg: String; var warnings: [String]; var imageDpi: Double? }
+if let data = try? Data(contentsOf: fixtures.appendingPathComponent("svg-checks.json")),
+   let cases = try? JSONDecoder().decode([SVGCheckCase].self, from: data) {
+    check(cases.count > 10, "SVG check cases load")
+    for c in cases {
+        guard let info = Inspector.inspect(data: Data(c.svg.utf8), id: "a") else {
+            check(false, "SVG checks: \(c.name): load_failed"); continue
+        }
+        let got = Set((info.warnings ?? []).map(\.rawValue))
+        check(got == Set(c.warnings), "SVG checks: \(c.name): warnings \(got.sorted()), expected \(c.warnings.sorted())")
+        let dpiOK = switch (info.imageDpi, c.imageDpi) {
+        case (nil, nil): true
+        case let (a?, e?): near(a, e)
+        default: false
+        }
+        check(dpiOK, "SVG checks: \(c.name): imageDpi \(String(describing: info.imageDpi)), expected \(String(describing: c.imageDpi))")
+    }
+} else { check(false, "SVG check cases missing; update the spec submodule") }
+
+// The 20 MB SVG limit (§9 step 1, §13): a valid SVG just over it gets load_failed.
+do {
+    let head = Data(#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><desc>"#.utf8)
+    let tail = Data("</desc></svg>".utf8)
+    var big = head
+    big.append(Data(repeating: UInt8(ascii: "x"), count: ArtworkLimits.maxSVGBytes - head.count - tail.count))
+    big.append(tail)
+    check(big.count == 20 * 1024 * 1024 && Inspector.inspect(data: big, id: "a") != nil, "SVG of exactly 20 MB is read")
+    big.insert(UInt8(ascii: "x"), at: head.count)
+    check(Inspector.inspect(data: big, id: "a") == nil && SVG.parse(big) == nil, "SVG over 20 MB gets load_failed")
+}
+
 if FileManager.default.isExecutableFile(atPath: cliPath) {
     for name in names {
         let src = fixtures.appendingPathComponent(name)
@@ -185,6 +238,7 @@ if FileManager.default.isExecutableFile(atPath: cliPath) {
             guard let info = infos.first(where: { $0.id == art.id }), let path = art.source.path else { continue }
             let url = dir.appendingPathComponent(path)
             if info.kind == .raster { writePNG(url, Int(info.pixelWidth ?? 1), Int(info.pixelHeight ?? 1)) }
+            else if info.imageDpi != nil || info.warnings != nil { writeSVG(url, info) }
             else { writePDF(url, info.pageWidth ?? 10, info.pageHeight ?? 10) }
         }
         let projectPath = dir.appendingPathComponent("project.json").path

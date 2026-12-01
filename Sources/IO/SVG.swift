@@ -1,12 +1,14 @@
-// SVG artwork (spec/SPEC.md §9, "SVG artwork"): detection, natural size and the
-// prepared document the renderer draws. Parsed with Foundation's XMLDocument with
-// external entities off; scripts, foreignObject, event handlers and external
-// references are removed before anything draws it. No network.
+// SVG artwork (spec/SPEC.md §9, "SVG artwork"): detection, natural size, the step 8
+// checks (warnings, embedded image dpi) and the prepared document the renderer draws.
+// Entities are checked first (SVGEntities.swift), then parsed with Foundation's
+// XMLDocument with external entities off; scripts, foreignObject, event handlers and
+// external references are removed before anything draws it. No network.
 
 import Foundation
 
 enum SVG {
     static let namespace = "http://www.w3.org/2000/svg"
+    static let xlinkNamespace = "http://www.w3.org/1999/xlink"
     static let mmPerPx = 25.4 / 96
 
     struct Document {
@@ -16,6 +18,10 @@ enum SVG {
         /// The document with the root sized to the natural size (in px, with a viewBox)
         /// and the ignored parts removed.
         var prepared: Data
+        /// Lowest dpi of the checked embedded images at the natural size (step 8).
+        var imageDpi: Double?
+        /// `svg_text` and `svg_content_removed` as step 8 finds them.
+        var warnings: [Layout.WarningCode]
     }
 
     /// True when the bytes may be XML: a `<` after an optional BOM and whitespace.
@@ -28,8 +34,8 @@ enum SVG {
 
     /// The SVG document in `data`, or nil when it isn't SVG or has no usable size.
     static func parse(_ data: Data) -> Document? {
-        guard data.count <= ArtworkLimits.maxFileBytes, looksLikeXML(data),
-              String(data: data, encoding: .utf8) != nil,
+        guard data.count <= ArtworkLimits.maxSVGBytes, looksLikeXML(data),
+              String(data: data, encoding: .utf8) != nil, SVGEntities.allowed(data),
               let doc = try? XMLDocument(data: data, options: [.nodeLoadExternalEntitiesNever]) else { return nil }
         if let declared = doc.characterEncoding?.lowercased(), declared != "utf-8", declared != "utf8" { return nil }
         guard let root = doc.rootElement(), root.localName == "svg", root.uri == namespace else { return nil }
@@ -48,6 +54,8 @@ enum SVG {
         let limit = Double(ArtworkLimits.maxPixels)
         guard px.0 > 0, px.1 > 0, px.0 <= limit, px.1 <= limit else { return nil }
 
+        let warnings = checkWarnings(root)
+        let dpi = imageDpi(root: root, natural: px, viewBox: viewBox)
         sanitize(root)
         root.removeAttribute(forName: "width")
         root.removeAttribute(forName: "height")
@@ -57,7 +65,8 @@ enum SVG {
             root.removeAttribute(forName: "viewBox")
             root.addAttribute(XMLNode.attribute(withName: "viewBox", stringValue: "0 0 \(number(px.0)) \(number(px.1))") as! XMLNode)
         }
-        return Document(width: px.0 * mmPerPx, height: px.1 * mmPerPx, prepared: doc.xmlData)
+        return Document(width: px.0 * mmPerPx, height: px.1 * mmPerPx, prepared: doc.xmlData,
+                        imageDpi: dpi, warnings: warnings)
     }
 
     private static func number(_ v: Double) -> String { String(format: "%.6f", v) }
@@ -100,6 +109,176 @@ enum SVG {
             v.append(d)
         }
         return v[2] > 0 && v[3] > 0 ? (v[0], v[1], v[2], v[3]) : nil
+    }
+
+    // MARK: - Step 8 checks
+
+    private static func isSVG(_ e: XMLElement, _ local: String) -> Bool {
+        e.uri == namespace && e.localName == local
+    }
+
+    /// An attribute's namespace, or nil when it has none.
+    private static func namespaceOf(_ attr: XMLNode) -> String? {
+        guard let uri = attr.uri, !uri.isEmpty else { return nil }
+        return uri
+    }
+
+    /// The `href` attribute without a namespace, then the XLink one.
+    private static func hrefs(_ e: XMLElement) -> (plain: String?, xlink: String?) {
+        var plain: String?, xlink: String?
+        for attr in e.attributes ?? [] where (attr.localName ?? attr.name) == "href" {
+            switch namespaceOf(attr) {
+            case nil where attr.prefix?.isEmpty ?? true: plain = attr.stringValue ?? ""
+            case xlinkNamespace?: xlink = attr.stringValue ?? ""
+            default: break
+            }
+        }
+        return (plain, xlink)
+    }
+
+    private static func isLocalOrData(_ value: String) -> Bool {
+        let v = value.trimmingCharacters(in: trimSet).lowercased()
+        return v.hasPrefix("#") || v.hasPrefix("data:")
+    }
+
+    /// `svg_text` and `svg_content_removed` (step 8), in document order of first finding.
+    static func checkWarnings(_ root: XMLElement) -> [Layout.WarningCode] {
+        var text = false, removed = false
+        func visit(_ e: XMLElement) {
+            if isSVG(e, "text") { text = true }
+            if isSVG(e, "script") || isSVG(e, "foreignObject") { removed = true }
+            for attr in e.attributes ?? [] where namespaceOf(attr) == nil && (attr.prefix?.isEmpty ?? true) {
+                if (attr.localName ?? attr.name ?? "").lowercased().hasPrefix("on") { removed = true }
+            }
+            let (plain, xlink) = hrefs(e)
+            for h in [plain, xlink].compactMap({ $0 }) where !isLocalOrData(h) { removed = true }
+            for child in e.children ?? [] { if let c = child as? XMLElement { visit(c) } }
+        }
+        visit(root)
+        var out: [Layout.WarningCode] = []
+        if text { out.append(.svgText) }
+        if removed { out.append(.svgContentRemoved) }
+        return out
+    }
+
+    private static let excludedAncestors: Set<String> = ["defs", "symbol", "pattern", "mask", "clipPath", "marker", "svg"]
+
+    /// `imageDpi` (step 8): the lowest dpi of the checked images at the natural size.
+    static func imageDpi(root: XMLElement, natural: (Double, Double), viewBox: (Double, Double, Double, Double)?) -> Double? {
+        let (W, H) = natural
+        let sx = W / (viewBox?.2 ?? W), sy = H / (viewBox?.3 ?? H)
+        var words = (root.attribute(forName: "preserveAspectRatio")?.stringValue ?? "")
+            .split(whereSeparator: { " \t\r\n".contains($0) }).map(String.init)
+        if words.first == "defer" { words.removeFirst() }
+        let f: Double
+        if words.first == "none" { f = sx * sy }
+        else if words.contains("slice") { f = pow(max(sx, sy), 2) }
+        else { f = pow(min(sx, sy), 2) }
+
+        var lowest: Double?
+        // det is nil once a transform on the way down can't be read.
+        func visit(_ e: XMLElement, det parentDet: Double?) {
+            let det = parentDet.flatMap { d in transformDeterminant(e.attribute(forName: "transform")?.stringValue).map { d * $0 } }
+            if isSVG(e, "image"), let det, let dpi = dpi(of: e, det: det, f: f) {
+                lowest = min(lowest ?? dpi, dpi)
+            }
+            for child in e.children ?? [] {
+                guard let c = child as? XMLElement else { continue }
+                if c.uri == namespace, let local = c.localName, excludedAncestors.contains(local) { continue }
+                visit(c, det: det)
+            }
+        }
+        visit(root, det: 1)
+        return lowest
+    }
+
+    private static func dpi(of image: XMLElement, det: Double, f: Double) -> Double? {
+        let (plain, xlink) = hrefs(image)
+        guard det != 0, let ref = plain ?? xlink else { return nil }
+        let value = ref.trimmingCharacters(in: trimSet)
+        guard value.lowercased().hasPrefix("data:"), let comma = value.firstIndex(of: ",") else { return nil }
+        let header = value[..<comma].lowercased()
+        guard header.contains(";base64"),
+              let bytes = Data(base64Encoded: String(value[value.index(after: comma)...]), options: .ignoreUnknownCharacters),
+              let size = Inspector.pixelSize(of: bytes) else { return nil }
+        let (pw, ph) = size
+        let wAttr = image.attribute(forName: "width")?.stringValue.flatMap(parseLength)
+        let hAttr = image.attribute(forName: "height")?.stringValue.flatMap(parseLength)
+        let w: Double, h: Double
+        switch (wAttr, hAttr) {
+        case let (w0?, h0?): (w, h) = (w0, h0)
+        case let (w0?, nil): (w, h) = (w0, w0 * ph / pw)
+        case let (nil, h0?): (w, h) = (h0 * pw / ph, h0)
+        case (nil, nil): (w, h) = (pw, ph)
+        }
+        let area = w * h * abs(det) * f
+        guard area > 0, area.isFinite else { return nil }
+        return 96 * (pw * ph / area).squareRoot()
+    }
+
+    /// Step 2's number; the longer alternatives first, since the match is not anchored at the end.
+    private static let transformNumber = try! NSRegularExpression(pattern: #"[+-]?(?:[0-9]+\.[0-9]+|[0-9]+|\.[0-9]+)(?:[eE][+-]?[0-9]+)?"#)
+
+    /// The determinant of a transform list (step 8): 1 when absent, nil when it can't be read.
+    static func transformDeterminant(_ raw: String?) -> Double? {
+        guard let raw else { return 1 }
+        let chars = Array(raw.unicodeScalars)
+        var p = 0
+        func isWS(_ c: Unicode.Scalar) -> Bool { c == " " || c == "\t" || c == "\r" || c == "\n" }
+        func skipWS() { while p < chars.count && isWS(chars[p]) { p += 1 } }
+        /// Whitespace and/or one comma; false when there is neither.
+        func separator() -> Bool {
+            let start = p
+            skipWS()
+            if p < chars.count && chars[p] == "," { p += 1; skipWS() }
+            return p > start
+        }
+        func number() -> Double? {
+            let rest = String(String.UnicodeScalarView(chars[p...]))
+            let ns = rest as NSString
+            guard let m = transformNumber.firstMatch(in: rest, options: .anchored, range: NSRange(location: 0, length: ns.length)),
+                  let v = Double(ns.substring(with: m.range)), v.isFinite else { return nil }
+            p += m.range.length // ASCII only, so UTF-16 length = scalars
+            return v
+        }
+        var det = 1.0
+        skipWS()
+        var first = true
+        while p < chars.count {
+            if !first { guard separator(), p < chars.count else { return nil } }
+            first = false
+            var name = ""
+            while p < chars.count, (chars[p] >= "a" && chars[p] <= "z") || (chars[p] >= "A" && chars[p] <= "Z") {
+                name.unicodeScalars.append(chars[p]); p += 1
+            }
+            skipWS()
+            guard p < chars.count, chars[p] == "(" else { return nil }
+            p += 1
+            skipWS()
+            var args: [Double] = []
+            while p < chars.count, chars[p] != ")" {
+                guard let v = number() else { return nil }
+                args.append(v)
+                let before = p
+                let separated = separator()
+                let comma = chars[before..<p].contains(",")
+                guard p < chars.count, chars[p] == ")" ? !comma : separated else { return nil }
+            }
+            guard p < chars.count else { return nil }
+            p += 1 // )
+            switch (name, args.count) {
+            case ("matrix", 6): det *= args[0] * args[3] - args[1] * args[2]
+            case ("scale", 1): det *= args[0] * args[0]
+            case ("scale", 2): det *= args[0] * args[1]
+            case ("translate", 1), ("translate", 2), ("rotate", 1), ("rotate", 3), ("skewX", 1), ("skewY", 1): break
+            default: return nil
+            }
+            // Whitespace after the last function is allowed.
+            let save = p
+            skipWS()
+            if p < chars.count { p = save }
+        }
+        return det
     }
 
     /// Removes what step 6 ignores: script and foreignObject elements, on… attributes,

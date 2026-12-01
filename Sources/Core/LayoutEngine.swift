@@ -11,7 +11,7 @@ func roundMM(_ v: Double) -> Double {
 enum LayoutEngine {
     /// Total items a layout may hold (spec §7.3).
     static let maxItems = 5000
-    /// Below this effective dpi a raster artwork gets `low_dpi` (spec §5).
+    /// Below this effective dpi a artwork gets `low_dpi` (spec §5).
     static let lowDPI = 200.0
 
     private struct Oriented {
@@ -62,6 +62,10 @@ enum LayoutEngine {
                 warnings.append(.init(code: .largerThanPrintable, artwork: art.id)); continue
             }
             if let dpi = r.dpi, dpi < lowDPI { warnings.append(.init(code: .lowDPI, artwork: art.id)) }
+            for code in info.warnings ?? [] where code == .svgText || code == .svgContentRemoved {
+                let w = Layout.Warning(code: code, artwork: art.id)
+                if !warnings.contains(w) { warnings.append(w) }
+            }
             oriented[art.id] = o
         }
 

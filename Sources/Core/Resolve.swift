@@ -14,6 +14,16 @@ struct ArtworkInfo: Codable, Equatable {
     var pixelHeight: Double?
     var pageWidth: Double?
     var pageHeight: Double?
+    /// SVG only: the lowest dpi of its embedded images at its natural size (spec §9 step 8).
+    var imageDpi: Double?
+    /// SVG only: `svg_text` and `svg_content_removed` (spec §9 step 8).
+    var warnings: [Layout.WarningCode]?
+
+    init(id: String, kind: Kind, pixelWidth: Double? = nil, pixelHeight: Double? = nil, pageWidth: Double? = nil,
+         pageHeight: Double? = nil, imageDpi: Double? = nil, warnings: [Layout.WarningCode]? = nil) {
+        (self.id, self.kind, self.pixelWidth, self.pixelHeight, self.pageWidth, self.pageHeight, self.imageDpi, self.warnings)
+            = (id, kind, pixelWidth, pixelHeight, pageWidth, pageHeight, imageDpi, warnings)
+    }
 }
 
 /// The sizing fields shared by the grid and an override.
@@ -62,7 +72,7 @@ struct ResolvedArtwork: Equatable {
     var trimWidth: Double
     var trimHeight: Double
     var bleed: Double
-    /// Raster artwork only.
+    /// Raster artwork, and vector artwork with `imageDpi`.
     var dpi: Double?
 }
 
@@ -106,10 +116,17 @@ enum Resolver {
         }
         guard trimW > layoutEpsilon, trimH > layoutEpsilon else { return nil }
 
+        // Effective dpi: cover scales the image until it covers the box, so the smaller
+        // ratio decides; contain until it fits, so the larger one does.
         var dpi: Double?
         if let info, info.kind == .raster, let pw = info.pixelWidth, let ph = info.pixelHeight, pw > 0, ph > 0 {
             let rx = pw / (boxW / 25.4), ry = ph / (boxH / 25.4)
-            dpi = artwork.fit == .cover ? max(rx, ry) : min(rx, ry)
+            dpi = artwork.fit == .cover ? min(rx, ry) : max(rx, ry)
+        } else if let info, info.kind == .vector, let d = info.imageDpi, d > 0,
+                  let iw = info.pageWidth, let ih = info.pageHeight, iw > 0, ih > 0 {
+            let kx = boxW / iw, ky = boxH / ih
+            let k = artwork.fit == .cover ? max(kx, ky) : min(kx, ky)
+            if k > 0 { dpi = d / k }
         }
         return ResolvedArtwork(artwork: artwork, settings: g, boxWidth: boxW, boxHeight: boxH,
                                trimWidth: trimW, trimHeight: trimH, bleed: b, dpi: dpi)

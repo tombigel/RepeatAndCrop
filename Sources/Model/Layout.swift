@@ -24,6 +24,8 @@ struct Layout: Codable, Equatable {
         case largerThanPrintable = "larger_than_printable"
         case lowDPI = "low_dpi"
         case loadFailed = "load_failed"
+        case svgText = "svg_text"
+        case svgContentRemoved = "svg_content_removed"
     }
 
     struct Warning: Codable, Equatable {
