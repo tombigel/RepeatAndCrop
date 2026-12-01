@@ -107,7 +107,7 @@ enum SizePhrase {
         case .fixed: size = g.preset ?? units.format(g.w, g.h)
         case .fitN, .fitNMax: size = "\(g.perSheet) per sheet"
         }
-        let shared = project.artwork.filter { $0.override == nil }.count
+        let shared = project.artwork.filter { $0.override == nil && $0.copies == nil }.count
         let count: String
         switch project.copies.mode {
         case .fill: count = "fill the sheet"

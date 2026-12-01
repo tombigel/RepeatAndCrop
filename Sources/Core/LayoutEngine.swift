@@ -145,7 +145,7 @@ enum LayoutEngine {
         let overrides = project.artwork.filter { $0.override != nil }
         let fill: Bool
         switch project.copies.mode {
-        case .auto: fill = shared.count <= 1
+        case .auto: fill = shared.filter { $0.copies == nil }.count <= 1
         case .fill: fill = true
         case .exact: fill = false
         }
