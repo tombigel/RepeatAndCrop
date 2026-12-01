@@ -11,8 +11,18 @@ struct Layout: Codable, Equatable {
         /// Trim size as placed on the sheet (already swapped when rotation is 90).
         var w: Double
         var h: Double
+        /// Bleed on the left and right edges as placed.
         var bleed: Double
+        /// Bleed on the top and bottom as placed, when it differs from `bleed` (§7.5).
+        var bleedY: Double? = nil
         var rotation: Int
+
+        init(artwork: String, x: Double, y: Double, w: Double, h: Double, bleed: Double, bleedY: Double? = nil, rotation: Int) {
+            (self.artwork, self.x, self.y, self.w, self.h, self.bleed, self.bleedY, self.rotation) = (artwork, x, y, w, h, bleed, bleedY, rotation)
+        }
+
+        /// Top and bottom bleed (absent `bleedY` = `bleed`).
+        var bleedV: Double { bleedY ?? bleed }
     }
 
     struct Sheet: Codable, Equatable {

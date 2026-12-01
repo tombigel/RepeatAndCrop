@@ -176,8 +176,8 @@ enum PDFRenderer {
 
     /// One item (§9 placement), in the sheet frame (mm, y down).
     private static func draw(_ d: Drawable, item: Layout.Item, fit: Project.Fit, in ctx: CGContext) {
-        let b = item.bleed
-        let placed = CGRect(x: item.x - b, y: item.y - b, width: item.w + 2 * b, height: item.h + 2 * b)
+        let (bx, by) = (item.bleed, item.bleedV)
+        let placed = CGRect(x: item.x - bx, y: item.y - by, width: item.w + 2 * bx, height: item.h + 2 * by)
         let rotated = item.rotation == 90
         let bw = rotated ? placed.height : placed.width
         let bh = rotated ? placed.width : placed.height

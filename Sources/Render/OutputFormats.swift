@@ -83,7 +83,7 @@ enum OutputFormat: String, CaseIterable {
     static func smaller(_ sources: [String: Data], layout: Layout, dpi: Int) -> [String: Data] {
         var boxes: [String: [(w: Double, h: Double)]] = [:]
         for item in layout.sheets.flatMap(\.items) {
-            let (w, h) = (item.w + 2 * item.bleed, item.h + 2 * item.bleed)
+            let (w, h) = (item.w + 2 * item.bleed, item.h + 2 * item.bleedV)
             boxes[item.artwork, default: []].append(item.rotation % 180 == 0 ? (w, h) : (h, w))
         }
         var out = sources

@@ -19,11 +19,15 @@ enum LayoutEngine {
         /// Oriented artwork box.
         var w: Double
         var h: Double
+        /// Placed bleed: left and right, top and bottom (swapped when rotated, §6).
+        var bl: Double
+        var bt: Double
         var rotation: Int
 
         init(_ r: ResolvedArtwork, rotated: Bool) {
             resolved = r
             (w, h) = rotated ? (r.boxHeight, r.boxWidth) : (r.boxWidth, r.boxHeight)
+            (bl, bt) = rotated ? (r.bleedY, r.bleedX) : (r.bleedX, r.bleedY)
             rotation = rotated ? 90 : 0
         }
     }
@@ -94,11 +98,12 @@ enum LayoutEngine {
                 dy = (ah - (maxY - minY)) / 2 - minY
             }
             let items = onSheet.map { p -> Layout.Item in
-                let b = p.item.resolved.bleed
+                let (bl, bt) = (p.item.bl, p.item.bt)
                 return Layout.Item(artwork: p.item.resolved.artwork.id,
-                                   x: roundMM(p.x + dx + offset + b), y: roundMM(p.y + dy + offset + b),
-                                   w: roundMM(p.item.w - 2 * b), h: roundMM(p.item.h - 2 * b),
-                                   bleed: roundMM(b), rotation: p.item.rotation)
+                                   x: roundMM(p.x + dx + offset + bl), y: roundMM(p.y + dy + offset + bt),
+                                   w: roundMM(p.item.w - 2 * bl), h: roundMM(p.item.h - 2 * bt),
+                                   bleed: roundMM(bl), bleedY: abs(bl - bt) > 0.0005 ? roundMM(bt) : nil,
+                                   rotation: p.item.rotation)
             }
             sheets.append(Layout.Sheet(items: items))
         }
@@ -183,7 +188,7 @@ enum LayoutEngine {
         manual.items.prefix(maxItems).compactMap { item in
             guard let base = oriented[item.artwork] else { return nil }
             let o = Oriented(base.resolved, rotated: item.rotation == 90)
-            return Placed(sheet: item.sheet, x: item.x - o.resolved.bleed, y: item.y - o.resolved.bleed, item: o)
+            return Placed(sheet: item.sheet, x: item.x - o.bl, y: item.y - o.bt, item: o)
         }
     }
 }

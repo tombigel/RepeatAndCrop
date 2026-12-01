@@ -52,6 +52,8 @@ struct Project: Codable, Equatable {
         var bleed: Double
         var bleedModel: BleedModel
         var rotate: Bool
+        /// §6: bleed per axis, keeping the size's proportions. Absent means false.
+        var bleedProportional: Bool? = nil
     }
 
     struct Override: Codable, Equatable {
@@ -64,6 +66,7 @@ struct Project: Codable, Equatable {
         var bleedModel: BleedModel
         var rotate: Bool
         var qty: Int
+        var bleedProportional: Bool? = nil
     }
 
     enum CopiesMode: String, Codable { case auto, fill, exact }

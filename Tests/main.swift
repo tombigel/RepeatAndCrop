@@ -31,7 +31,7 @@ func compareLayout(_ name: String, _ actual: Layout, _ expected: Layout) {
         for (i, e) in sheet.items.enumerated() where i < items.count {
             let a = items[i]
             let ok = a.artwork == e.artwork && a.rotation == e.rotation
-                && near(a.x, e.x) && near(a.y, e.y) && near(a.w, e.w) && near(a.h, e.h) && near(a.bleed, e.bleed)
+                && near(a.x, e.x) && near(a.y, e.y) && near(a.w, e.w) && near(a.h, e.h) && near(a.bleed, e.bleed) && near(a.bleedV, e.bleedV)
             check(ok, "\(name): sheet \(s) item \(i) is \(a), expected \(e)")
         }
     }
@@ -600,6 +600,21 @@ do {
     check(rs.code == 0, "--format pdf-small writes a PDF: \(rs.err)")
     check(cli([art.path, "--format", "gif", "-o", out.path]).code == 2 && cli([art.path, "--dpi", "20", "-o", out.path]).code == 2,
           "--format and --dpi refuse bad values")
+}
+
+// Proportional bleed (§6): the clamp, and the CLI flag.
+do {
+    let a = SizeSettings.proportionalBleed(3, w: 10, h: 20)
+    check(near(a.bx, 2) && near(a.by, 4), "proportional bleed 10 × 20, 3 mm → 2 and 4")
+    let c = SizeSettings.proportionalBleed(4, w: 25, h: 100)
+    check(near(c.bx, 2) && near(c.by, 6), "proportional bleed 1 : 4 is clamped to half and one and a half: \(c)")
+    let art = scratch.appendingPathComponent("prop.png")
+    writePNG(art, 400, 800)
+    let r = cli([art.path, "--size", "40x80", "--bleed", "3", "--bleed-proportional", "--no-rotate", "--copies", "1", "--layout-json"])
+    if let l = try? JSONDecoder().decode(Layout.self, from: r.out), let item = l.sheets.first?.items.first {
+        check(near(item.w, 36) && near(item.h, 72) && near(item.bleed, 2) && item.bleedY.map { near($0, 4) } == true,
+              "--bleed-proportional: 40 × 80 with 3 mm inside cuts to 36 × 72")
+    } else { check(false, "--bleed-proportional failed: \(r.err)") }
 }
 
 print(failures == 0 ? "✓ \(passed) checks passed" : "✗ \(failures) failed, \(passed) passed")

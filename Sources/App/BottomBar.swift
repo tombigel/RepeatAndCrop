@@ -49,8 +49,8 @@ struct BottomBar: View {
     private func button(_ item: BarItem, label: String, value: String) -> some View {
         let isOpen = Binding(get: { open == item }, set: { open = $0 ? item : nil })
         return Button { open = open == item ? nil : item } label: {
-            Image(systemName: item.symbol)
-                .font(.system(size: 15))
+            BarIcon(item: item)
+                .frame(width: 18, height: 18)
                 .frame(width: 36, height: 36)
                 .contentShape(Rectangle())
         }
@@ -84,11 +84,14 @@ struct SpacingPopover: View {
         Form {
             Section("Bleed") {
                 LengthField(title: "Bleed", mm: $project.grid.bleed, range: 0...100)
-                Toggle("Size already includes the bleed", isOn: bleedInside)
-                Text(project.grid.bleedModel == .inside
-                     ? "The cut card is smaller than the size by the bleed on each side."
-                     : "The bleed is added outside, so the cut card is the size you set.")
-                    .font(.callout).foregroundStyle(.secondary)
+                Toggle("Size includes bleed", isOn: bleedInside)
+                    .help("On: the bleed is taken from the size. Off: it is added around it.")
+                Toggle("Keep proportions", isOn: proportional)
+                    .help("The longer side gets more bleed and the shorter side less, between half and one and a half times the bleed, so the card keeps its shape.")
+                UnitsReader { units in
+                    Text(bleedSummary(units)).font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Section("Gaps") {
                 LengthField(title: "Across", mm: $project.spacing.gapX, range: 0...1000)
@@ -104,6 +107,31 @@ struct SpacingPopover: View {
             }
         }
         .popoverForm()
+    }
+
+    private var proportional: Binding<Bool> {
+        Binding(get: { project.grid.bleedProportional ?? false }, set: { project.grid.bleedProportional = $0 ? true : nil })
+    }
+
+    /// "The final size will be 79 × 49 mm (85 × 55 mm with bleed)", plus the bleed per
+    /// side when it differs, for the shared size.
+    private func bleedSummary(_ units: Units) -> String {
+        let sheet = SheetGeometry(project)
+        let g = SizeSettings(project.grid)
+        let s = Resolver.scale(g, printableWidth: sheet.printableWidth, printableHeight: sheet.printableHeight,
+                               gapX: project.spacing.gapX, gapY: project.spacing.gapY)
+        let (bx, by) = g.bleeds
+        let (w, h) = (g.w * s, g.h * s)
+        let trim = g.bleedModel == .inside ? (w - 2 * bx, h - 2 * by) : (w, h)
+        let box = g.bleedModel == .inside ? (w, h) : (w + 2 * bx, h + 2 * by)
+        guard trim.0 > 0, trim.1 > 0 else { return "The bleed is larger than the size: nothing is left to cut." }
+        var text = "The final size will be \(units.format(trim.0, trim.1))"
+        if g.bleed > 0 { text += " (\(units.format(box.0, box.1)) with bleed)" }
+        text += "."
+        if g.bleed > 0 && abs(bx - by) > 0.0005 {
+            text += " Bleed \(units.format(bx)) left and right, \(units.format(by)) top and bottom."
+        }
+        return text
     }
 
     private var bleedInside: Binding<Bool> {
@@ -126,11 +154,11 @@ enum MarksPreset: String, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .none: return "None"
-        case .guillotine: return "Guillotine"
-        case .everyCard: return "Every card"
-        case .crosses: return "Crosses only"
-        case .guillotineCrosses: return "Guillotine and crosses"
-        case .everyCardCrosses: return "Every card and crosses"
+        case .guillotine: return "Page edges"
+        case .everyCard: return "Around each item"
+        case .crosses: return "Crosses on the items"
+        case .guillotineCrosses: return "Page edges and crosses"
+        case .everyCardCrosses: return "Around each item and crosses"
         case .custom: return "Custom"
         }
     }
@@ -164,10 +192,19 @@ struct MarksPopover: View {
 
     var body: some View {
         Form {
-            Picker("Style", selection: preset) {
-                ForEach(MarksPreset.allCases.filter { $0 != .custom || MarksPreset.of(project.marks) == .custom }) {
-                    Text($0.label).tag($0)
+            // Two plain questions instead of a list of combinations: lines outside the
+            // artwork, and crosses on it.
+            Section {
+                Picker("Lines", selection: outer) {
+                    Text("None").tag(OuterMarks.none)
+                    Text("Page edges").tag(OuterMarks.page)
+                    Text("Each item").tag(OuterMarks.item)
                 }
+                .pickerStyle(.segmented)
+                Text(outerNote).font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Toggle("Crosses on the items", isOn: $project.marks.inner.enabled)
+                    .help("A small cross at the corners where items meet, printed over the artwork.")
             }
             if project.marks.outer.enabled {
                 LengthField(title: "Offset", mm: $project.marks.outer.offset, range: 0...100)
@@ -186,8 +223,24 @@ struct MarksPopover: View {
         .popoverForm()
     }
 
-    private var preset: Binding<MarksPreset> {
-        Binding(get: { MarksPreset.of(project.marks) }, set: { $0.apply(to: &project.marks) })
+    private enum OuterMarks { case none, page, item }
+
+    private var outer: Binding<OuterMarks> {
+        Binding(get: {
+            !project.marks.outer.enabled ? .none : project.marks.outer.style == .edge ? .page : .item
+        }, set: { v in
+            project.marks.outer.enabled = v != .none
+            if v == .page { project.marks.outer.style = .edge }
+            if v == .item { project.marks.outer.style = .item }
+        })
+    }
+
+    private var outerNote: String {
+        switch outer.wrappedValue {
+        case .none: return "No lines outside the artwork."
+        case .page: return "Short lines in the margin, in line with every cut (for a guillotine)."
+        case .item: return "Short lines at the corners of every item (for cutting each one by hand)."
+        }
     }
 
     private var autoColor: Binding<Bool> {
@@ -205,5 +258,46 @@ extension View {
         formStyle(.grouped)
             .scrollDisabled(true)
             .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// The bottom bar's icons, drawn from the mock (18 × 18, 1.4 stroke).
+struct BarIcon: View {
+    let item: BarItem
+
+    var body: some View {
+        Canvas { ctx, size in
+            let k = size.width / 18
+            ctx.scaleBy(x: k, y: k)
+            let style = StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round)
+            let ink = GraphicsContext.Shading.foreground
+            func rect(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ r: Double) -> Path {
+                Path(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerRadius: r)
+            }
+            switch item {
+            case .sheet:
+                var p = Path()
+                p.move(to: CGPoint(x: 4, y: 1.75)); p.addLine(to: CGPoint(x: 11, y: 1.75)); p.addLine(to: CGPoint(x: 14, y: 4.75))
+                p.addLine(to: CGPoint(x: 14, y: 16.25)); p.addLine(to: CGPoint(x: 4, y: 16.25)); p.closeSubpath()
+                p.move(to: CGPoint(x: 11, y: 1.75)); p.addLine(to: CGPoint(x: 11, y: 4.75)); p.addLine(to: CGPoint(x: 14, y: 4.75))
+                ctx.stroke(p, with: ink, style: style)
+            case .size:
+                for (x, y) in [(2.5, 3.5), (10, 3.5), (2.5, 10.5), (10, 10.5)] {
+                    ctx.stroke(rect(x, y, 5.5, 4, 1), with: ink, style: style)
+                }
+            case .spacing:
+                // Bleed and spacing: the artwork box inside its dashed bleed.
+                ctx.stroke(rect(5, 5, 8, 8, 1), with: ink, style: style)
+                ctx.stroke(rect(2, 2, 14, 14, 2), with: ink, style: StrokeStyle(lineWidth: 1.4, dash: [2, 2]))
+            case .marks:
+                var p = Path()
+                for (x1, y1, x2, y2) in [(5.0, 1.5, 5.0, 5.5), (1.5, 5, 5.5, 5), (13, 1.5, 13, 5.5), (16.5, 5, 12.5, 5),
+                                         (5, 16.5, 5, 12.5), (1.5, 13, 5.5, 13), (13, 16.5, 13, 12.5), (16.5, 13, 12.5, 13)] {
+                    p.move(to: CGPoint(x: x1, y: y1)); p.addLine(to: CGPoint(x: x2, y: y2))
+                }
+                ctx.stroke(p, with: ink, style: style)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }

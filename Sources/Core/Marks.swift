@@ -26,7 +26,7 @@ enum MarksEngine {
     }
 
     private static func artworkBox(_ i: Layout.Item) -> Rect {
-        Rect(l: i.x - i.bleed, t: i.y - i.bleed, r: i.x + i.w + i.bleed, b: i.y + i.h + i.bleed)
+        Rect(l: i.x - i.bleed, t: i.y - i.bleedV, r: i.x + i.w + i.bleed, b: i.y + i.h + i.bleedV)
     }
 
     /// Fraction t in [0, 1] along P→P+d where the segment first enters `rect`, or nil.
@@ -79,11 +79,11 @@ enum MarksEngine {
                 let o = outer.offset, l = outer.length
                 for (index, item) in items.enumerated() {
                     let others = boxes.enumerated().filter { $0.offset != index }.map { $0.element }
-                    let d = item.bleed + o
+                    let dh = item.bleed + o, dv = item.bleedV + o
                     let (left, top, right, bottom) = (item.x, item.y, item.x + item.w, item.y + item.h)
                     for (cx, cy, sx, sy) in [(left, top, -1.0, -1.0), (left, bottom, -1, 1), (right, top, 1, -1), (right, bottom, 1, 1)] {
-                        add(Segment(x1: cx + sx * d, y1: cy, x2: cx + sx * (d + l), y2: cy), others)
-                        add(Segment(x1: cx, y1: cy + sy * d, x2: cx, y2: cy + sy * (d + l)), others)
+                        add(Segment(x1: cx + sx * dh, y1: cy, x2: cx + sx * (dh + l), y2: cy), others)
+                        add(Segment(x1: cx, y1: cy + sy * dv, x2: cx, y2: cy + sy * (dv + l)), others)
                     }
                 }
             }

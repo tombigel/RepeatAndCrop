@@ -35,13 +35,29 @@ struct SizeSettings: Equatable {
     var bleed: Double
     var bleedModel: Project.BleedModel
     var rotate: Bool
+    var proportional = false
 
     init(_ g: Project.Grid) {
         (sizing, w, h, perSheet, bleed, bleedModel, rotate) = (g.sizing, g.w, g.h, g.perSheet, g.bleed, g.bleedModel, g.rotate)
+        proportional = g.bleedProportional ?? false
     }
 
     init(_ o: Project.Override) {
         (sizing, w, h, perSheet, bleed, bleedModel, rotate) = (o.sizing, o.w, o.h, o.perSheet, o.bleed, o.bleedModel, o.rotate)
+        proportional = o.bleedProportional ?? false
+    }
+
+    /// §6 bleed per axis, unrotated: `bx` left and right, `by` top and bottom.
+    var bleeds: (bx: Double, by: Double) {
+        guard proportional, w + h > 0 else { return (bleed, bleed) }
+        return SizeSettings.proportionalBleed(bleed, w: w, h: h)
+    }
+
+    /// `clamp(2b·w/(w+h))`, `clamp(2b·h/(w+h))` with clamp to [b/2, 3b/2].
+    static func proportionalBleed(_ b: Double, w: Double, h: Double) -> (bx: Double, by: Double) {
+        guard w + h > 0 else { return (b, b) }
+        let clamp = { (v: Double) in min(max(v, b / 2), 3 * b / 2) }
+        return (clamp(2 * b * w / (w + h)), clamp(2 * b * h / (w + h)))
     }
 }
 
@@ -71,7 +87,11 @@ struct ResolvedArtwork: Equatable {
     var boxHeight: Double
     var trimWidth: Double
     var trimHeight: Double
-    var bleed: Double
+    /// Unrotated bleed on the left and right (`bx`) and top and bottom (`by`).
+    var bleedX: Double
+    var bleedY: Double
+    /// The larger of the two, for "has bleed" checks.
+    var bleed: Double { max(bleedX, bleedY) }
     /// Raster artwork, and vector artwork with `imageDpi`.
     var dpi: Double?
 }
@@ -80,16 +100,17 @@ enum Resolver {
     /// Scale `s` for one artwork's settings (spec §6).
     static func scale(_ g: SizeSettings, printableWidth aw: Double, printableHeight ah: Double, gapX gx: Double, gapY gy: Double) -> Double {
         guard g.sizing != .fixed else { return 1 }
-        let ex = g.bleedModel == .around ? 2 * g.bleed : 0
+        let (bx, by) = g.bleeds
+        let (exw, exh) = g.bleedModel == .around ? (2 * bx, 2 * by) : (0, 0)
         let n = max(1, g.perSheet)
-        var orientations = [(g.w, g.h)]
-        if g.rotate { orientations.append((g.h, g.w)) }
+        var orientations = [(g.w, g.h, exw, exh)]
+        if g.rotate { orientations.append((g.h, g.w, exh, exw)) }
         var best = -Double.infinity
-        for (w0, h0) in orientations {
+        for (w0, h0, ew, eh) in orientations {
             for c in 1...n {
                 let r = (n + c - 1) / c
                 let cd = Double(c), rd = Double(r)
-                let sc = min((aw - (cd - 1) * gx - cd * ex) / (cd * w0), (ah - (rd - 1) * gy - rd * ex) / (rd * h0))
+                let sc = min((aw - (cd - 1) * gx - cd * ew) / (cd * w0), (ah - (rd - 1) * gy - rd * eh) / (rd * h0))
                 best = max(best, sc)
             }
         }
@@ -104,15 +125,15 @@ enum Resolver {
         let g = artwork.override.map(SizeSettings.init) ?? SizeSettings(project.grid)
         let s = scale(g, printableWidth: sheet.printableWidth, printableHeight: sheet.printableHeight,
                       gapX: project.spacing.gapX, gapY: project.spacing.gapY)
-        let b = g.bleed
+        let (bx, by) = g.bleeds
         let boxW, boxH, trimW, trimH: Double
         switch g.bleedModel {
         case .inside:
             (boxW, boxH) = (g.w * s, g.h * s)
-            (trimW, trimH) = (boxW - 2 * b, boxH - 2 * b)
+            (trimW, trimH) = (boxW - 2 * bx, boxH - 2 * by)
         case .around:
             (trimW, trimH) = (g.w * s, g.h * s)
-            (boxW, boxH) = (trimW + 2 * b, trimH + 2 * b)
+            (boxW, boxH) = (trimW + 2 * bx, trimH + 2 * by)
         }
         guard trimW > layoutEpsilon, trimH > layoutEpsilon else { return nil }
 
@@ -129,6 +150,6 @@ enum Resolver {
             if k > 0 { dpi = d / k }
         }
         return ResolvedArtwork(artwork: artwork, settings: g, boxWidth: boxW, boxHeight: boxH,
-                               trimWidth: trimW, trimHeight: trimH, bleed: b, dpi: dpi)
+                               trimWidth: trimW, trimHeight: trimH, bleedX: bx, bleedY: by, dpi: dpi)
     }
 }

@@ -12,7 +12,7 @@ enum CLI {
 
       --sheet A4|210x297     --landscape       --margin 10     --gap 4[,4]   --no-center
       --size 85x55 | --per-sheet 8 [--max 85x55]
-      --bleed 3 [--bleed-around]   --no-rotate   --fit cover|contain
+      --bleed 3 [--bleed-around] [--bleed-proportional]   --no-rotate   --fit cover|contain
       --copies auto|fill|N
       --marks outer,inner|none   --mark-style item|edge   --mark-offset 2
       --mark-length 5   --cross-size 6   --mark-weight 0.25   --mark-color '#000'|auto
@@ -153,6 +153,7 @@ enum LayoutCommand {
         var max: String?
         var bleed: Double?
         var bleedAround = false
+        var bleedProportional = false
         var noRotate = false
         var fit: Project.Fit?
         var copies: String?
@@ -203,6 +204,7 @@ enum LayoutCommand {
             case "--max": o.max = try value(a)
             case "--bleed": o.bleed = try CLIValue.length(try value(a), a)
             case "--bleed-around": o.bleedAround = true
+            case "--bleed-proportional": o.bleedProportional = true
             case "--no-rotate": o.noRotate = true
             case "--fit":
                 guard let f = Project.Fit(rawValue: try value(a)) else { throw CLI.Failure("--fit takes cover or contain") }
@@ -317,6 +319,7 @@ enum LayoutCommand {
             project.grid.bleed = b
             project.grid.bleedModel = o.bleedAround ? .around : .inside
         }
+        if o.bleedProportional { project.grid.bleedProportional = true }
         if o.noRotate { project.grid.rotate = false }
         if let f = o.fit { for i in project.artwork.indices { project.artwork[i].fit = f } }
         if let c = o.copies {
