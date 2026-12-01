@@ -29,7 +29,7 @@ struct SheetView: View {
             let zoomed = workspace.zoom > 1.001
 
             VStack(spacing: 12) {
-                if project.manual != nil { pinnedBanner }
+                if project.manual != nil && !zoomed { pinnedBanner }
                 if !zoomed {
                     sheet(index: index, scale: scale, size: size, geometry: geometry)
                     pager(index: index, count: count)
@@ -68,6 +68,12 @@ struct SheetView: View {
                             else { NSCursor.arrow.set() }
                         }
                         .accessibilityHidden(true)
+                }
+            }
+            // Zoomed, the banner floats over the sheet (above the hand layer).
+            .overlay(alignment: .top) {
+                if zoomed && project.manual != nil {
+                    pinnedBanner.padding(.top, 12).shadow(color: .black.opacity(0.2), radius: 10, y: 4)
                 }
             }
             .contentShape(Rectangle())
