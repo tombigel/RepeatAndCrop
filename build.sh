@@ -29,11 +29,11 @@ cp Info.plist "$APP/Contents/Info.plist"
 # App icon, once it exists: an Icon Composer file compiled by actool.
 if [[ -d Resources/AppIcon.icon ]]; then
   xcrun actool Resources/AppIcon.icon --compile "$APP/Contents/Resources" --platform macosx \
-    --minimum-deployment-target 13.0 --app-icon AppIcon \
+    --minimum-deployment-target 14.0 --app-icon AppIcon \
     --output-partial-info-plist build/icon-partial.plist >/dev/null
 fi
-swiftc -O -swift-version 5 -target arm64-apple-macos13 -o build/rc-arm64 "${SOURCES[@]}"
-swiftc -O -swift-version 5 -target x86_64-apple-macos13 -o build/rc-x86_64 "${SOURCES[@]}"
+swiftc -O -swift-version 5 -target arm64-apple-macos14 -o build/rc-arm64 "${SOURCES[@]}"
+swiftc -O -swift-version 5 -target x86_64-apple-macos14 -o build/rc-x86_64 "${SOURCES[@]}"
 lipo -create build/rc-arm64 build/rc-x86_64 -output "$APP/Contents/MacOS/RepeatAndCrop"
 
 if [[ -n "${SIGN_ID:-}" ]]; then

@@ -29,8 +29,10 @@ BUILD_ONLY=1 ./build.sh          # build into build/
 - `Sources/Presets/`: built-ins (tested against `spec/presets/builtin.json`), user store at `~/Library/Application Support/RepeatAndCrop/presets.json` (`REPEATCROP_PRESETS` overrides it, used by the tests).
 - `Sources/Render/PDFRenderer.swift`: §9 with Core Graphics, plus AppKit's `NSImage` for SVG (CoreSVG draws vector paths, fonts and gradients into the PDF context; it was checked to fetch nothing). JPEG via `CGImage(jpegDataProviderSource:)` is embedded byte for byte (tested), PNG via the PNG provider (lossless), PDF pages drawn as vectors (CropBox, /Rotate), EXIF orientation applied, contain fills white, marks with butt caps and outline.
 - `Sources/CLI.swift`: the full §10 grammar, `-o` writes the PDF. `./Tests/run.sh` runs every fixture through the CLI binary with generated PNG/PDF/SVG artwork, plus option, save-project, presets and PDF checks (366 checks, incl. SVG: vectors only, placement sampled from the rasterised PDF, sanitising).
+- The app (`Sources/App/`): SwiftUI `DocumentGroup` started from `main.swift` (the same binary is the CLI). `ProjectDocument` (FileDocument: project JSON with embedded artwork, extension `.repeatcrop`, UTType `com.tombigel.repeatcrop.project`), `Workspace` (per-window caches, preview PDF, selection, messages), `SheetView` (draws the rendered PDF page, one accessible button per item), `BottomBar` (icon bar + popovers), `InspectorView` (project info / selected artwork), `SizePhrase` (the size and count field's fixed parser, tested), `Units` (mm/in/px display, tested). Minimum macOS 14 (`.inspector`, Observation). UX direction and mock: the product spec doc's "UX direction" tab and the Design canvas "Repeat & Crop — Mac app mock".
 
 ## Next
 
-1. A `render` fixture in the spec (PDF structure), then a check against it here.
-2. Then the app UI. UX is still to be designed; the HTML prototype (private web repo, `prototype/StepRepeat.html`) shows the current behaviour.
+1. Spec changes the UX needs, then the app: favourite sheet sizes, a count per artwork, the `.repeatcrop` ZIP (embed or link), pinned items (drag to pin), background colour, automatic black/white marks, px unit in the spec.
+2. App polish: the temporary unit-switch key, the "Describe the whole job" AI row (Foundation Models, experimental), dark-mode and VoiceOver passes on every screen.
+3. A `render` fixture in the spec (PDF structure), then a check against it here.

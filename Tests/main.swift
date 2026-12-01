@@ -392,5 +392,38 @@ if FileManager.default.isExecutableFile(atPath: cliPath) {
     check(false, "CLI binary not found at '\(cliPath)'; run ./Tests/run.sh")
 }
 
+
+// App: display units and the "Size and count" field.
+do {
+    let mm = Units(unit: .mm, dpi: 300), inch = Units(unit: .inch, dpi: 300), px = Units(unit: .px, dpi: 300)
+    check(mm.format(85) == "85 mm" && mm.format(3.25) == "3.25 mm" && inch.format(25.4) == "1 in" && px.format(25.4) == "300 px", "units format")
+    check(mm.parse("3") == 3 && mm.parse("1 cm") == 10 && mm.parse("1in") == 25.4 && near(mm.parse("72 pt") ?? 0, 25.4)
+          && inch.parse("2") == 50.8 && near(px.parse("300") ?? 0, 25.4) && mm.parse("abc") == nil && mm.parse("3 furlongs") == nil, "units parse")
+    let presets = BuiltinPresets.artwork
+    func meaning(_ t: String, _ u: Units = mm) -> SizePhrase.Meaning? { SizePhrase.parse(t, units: u, presets: presets) }
+    check(meaning("85x55") == .size(w: 85, h: 55, preset: nil, bleed: nil, bleedModel: nil), "size phrase: 85x55")
+    check(meaning("85 × 55 mm") == .size(w: 85, h: 55, preset: nil, bleed: nil, bleedModel: nil), "size phrase: 85 × 55 mm")
+    if case let .size(w, h, nil, nil, nil)? = meaning("3.5 x 2 in") { check(near(w, 88.9) && near(h, 50.8), "size phrase: inches") } else { check(false, "size phrase: inches") }
+    check(meaning("2x1", inch) == .size(w: 50.8, h: 25.4, preset: nil, bleed: nil, bleedModel: nil), "size phrase: display unit")
+    check(meaning("8 per sheet") == .perSheet(8) && meaning("8 up") == .perSheet(8), "size phrase: per sheet")
+    check(meaning("40 copies") == .copies(40) && meaning("1 copy") == .copies(1), "size phrase: copies")
+    check(meaning("fill") == .fill && meaning("Fill the sheet") == .fill, "size phrase: fill")
+    if case .size(85, 55, "Business card"?, _, _)? = meaning("business card") { check(true, "size phrase: preset") } else { check(false, "size phrase: preset") }
+    check(meaning("40") == nil && meaning("0 per sheet") == nil && meaning("6000x10") == nil && meaning("hello") == nil, "size phrase: rejects")
+    let sug = SizePhrase.suggestions("40 c", units: mm, presets: presets).map(\.title)
+    check(sug == ["40 copies"], "size phrase suggestions for '40 c': \(sug)")
+    check(SizePhrase.suggestions("40", units: mm, presets: presets).map(\.title) == ["40 copies", "40 per sheet"], "size phrase suggestions for '40'")
+    check(SizePhrase.suggestions("", units: mm, presets: presets).count == 4, "size phrase suggestions when empty")
+    var p = LayoutCommand.defaultProject(art: ["a.png"])
+    SizePhrase.apply(.perSheet(6), to: &p)
+    check(p.grid.sizing == .fitN && p.grid.perSheet == 6 && SizePhrase.describe(p, units: mm) == "6 per sheet", "size phrase apply: per sheet")
+    SizePhrase.apply(.size(w: 90, h: 50, preset: nil, bleed: nil, bleedModel: nil), to: &p)
+    SizePhrase.apply(.copies(12), to: &p)
+    check(p.grid.sizing == .fixed && SizePhrase.describe(p, units: mm) == "90 × 50 mm · 12 copies", "size phrase apply: size and copies")
+    var m = p.marks
+    MarksPreset.guillotine.apply(to: &m)
+    check(MarksPreset.of(m) == .guillotine && m.outer.style == .edge, "marks presets round-trip")
+}
+
 print(failures == 0 ? "✓ \(passed) checks passed" : "✗ \(failures) failed, \(passed) passed")
 exit(failures == 0 ? 0 : 1)

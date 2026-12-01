@@ -1,0 +1,251 @@
+// One document window: toolbar, sheet, floating bottom bar, inspector, notifications.
+
+import AppKit
+import PDFKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct ProjectWindow: View {
+    @Binding var document: ProjectDocument
+    @State private var workspace: Workspace
+    @State private var showInspector = true
+    @State private var openBar: BarItem?
+    @State private var showList = false
+    @State private var showMessages = false
+    @State private var importing = false
+    @State private var replacing: String?
+    @State private var exporting = false
+    @State private var exportFile: PDFFile?
+    /// Problems with files the user tried to add (not layout warnings).
+    @State private var fileErrors: [Message] = []
+    private let fileURL: URL?
+
+    static let artworkTypes: [UTType] = [.jpeg, .png, .pdf, .svg, .gif, .webP, .bmp]
+
+    init(document: Binding<ProjectDocument>, fileURL: URL?) {
+        _document = document
+        self.fileURL = fileURL
+        _workspace = State(initialValue: Workspace(fileURL: fileURL))
+    }
+
+    var body: some View {
+        let (layout, _) = workspace.compute(document.project)
+        let messages = fileErrors + workspace.messages(document.project, layout: layout)
+        let floating = messages.filter { !workspace.dismissed.contains($0.id) }
+
+        ZStack(alignment: .bottom) {
+            Color(nsColor: .underPageBackgroundColor)
+                .ignoresSafeArea()
+                .onTapGesture { workspace.selection = nil }
+                .accessibilityHidden(true)
+            SheetView(project: document.project, layout: layout, workspace: workspace)
+            BottomBar(project: $document.project, open: $openBar)
+                .padding(.bottom, 18)
+        }
+        .overlay(alignment: .topTrailing) { notifications(Array(floating.prefix(3))) }
+        .overlay {
+            if document.project.artwork.isEmpty { emptyState }
+        }
+        .frame(minWidth: 720, minHeight: 560)
+        .inspector(isPresented: $showInspector) {
+            InspectorView(project: $document.project, layout: layout, messages: messages, workspace: workspace,
+                          replace: { id in replacing = id; importing = true })
+                .inspectorColumnWidth(min: 250, ideal: 290, max: 380)
+        }
+        .toolbar { toolbar(messages: messages) }
+        .task(id: document.project) {
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
+            await workspace.refreshPreview(document.project)
+        }
+        .onChange(of: fileURL) { _, url in workspace.fileURL = url }
+        .onChange(of: floating.map(\.id)) { old, new in
+            for m in floating where !old.contains(m.id) {
+                AccessibilityNotification.Announcement("\(m.title). \(m.detail)").post()
+            }
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: Self.artworkTypes,
+                      allowsMultipleSelection: replacing == nil) { result in
+            if case .success(let urls) = result { add(urls) }
+            replacing = nil
+        }
+        .fileExporter(isPresented: $exporting, document: exportFile, contentType: .pdf,
+                      defaultFilename: (fileURL?.deletingPathExtension().lastPathComponent ?? "Sheets") + ".pdf") { _ in
+            exportFile = nil
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            add(urls)
+            return true
+        }
+    }
+
+    // MARK: Toolbar
+
+    @ToolbarContentBuilder
+    private func toolbar(messages: [Message]) -> some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            Button { showList.toggle() } label: {
+                Label("Artwork (\(document.project.artwork.count))", systemImage: "square.stack")
+            }
+            .help("Artwork list")
+            .popover(isPresented: $showList, arrowEdge: .bottom) { artworkList.frame(width: 300) }
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button { replacing = nil; importing = true } label: { Label("Add Artwork", systemImage: "plus") }
+                .help("Add artwork (⇧⌘A)")
+                .keyboardShortcut("a", modifiers: [.command, .shift])
+            Button { printSheets() } label: { Label("Print", systemImage: "printer") }
+                .help("Print (⌘P)")
+                .keyboardShortcut("p")
+                .disabled(document.project.artwork.isEmpty)
+            Button { export() } label: { Label("Export PDF", systemImage: "square.and.arrow.up") }
+                .help("Export PDF (⌘E)")
+                .keyboardShortcut("e")
+                .disabled(document.project.artwork.isEmpty)
+            Button { showMessages.toggle() } label: {
+                Label(messages.isEmpty ? "Messages" : "Messages (\(messages.count))",
+                      systemImage: messages.isEmpty ? "bell" : "bell.badge")
+            }
+            .help(messages.isEmpty ? "No messages" : "\(messages.count) messages")
+            .popover(isPresented: $showMessages, arrowEdge: .bottom) { messageList(messages).frame(width: 340) }
+            Button { showInspector.toggle() } label: { Label("Inspector", systemImage: "sidebar.trailing") }
+                .help(showInspector ? "Hide inspector" : "Show inspector")
+        }
+    }
+
+    private var artworkList: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Artwork").font(.headline).padding(.bottom, 4)
+            if document.project.artwork.isEmpty {
+                Text("No artwork yet.").foregroundStyle(.secondary)
+            }
+            ForEach(document.project.artwork, id: \.id) { art in
+                let placed = workspace.compute(document.project).0.sheets.flatMap(\.items).filter { $0.artwork == art.id }.count
+                Button { workspace.selection = art.id; showList = false } label: {
+                    HStack {
+                        Text(art.name).lineLimit(1)
+                        Spacer()
+                        Text("× \(placed)").foregroundStyle(.secondary).monospacedDigit()
+                    }
+                    .padding(.vertical, 5).padding(.horizontal, 8)
+                    .background(workspace.selection == art.id ? Color.accentColor.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 6))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(art.name), \(placed) copies")
+                .accessibilityAddTraits(workspace.selection == art.id ? .isSelected : [])
+            }
+            Divider().padding(.vertical, 4)
+            Button("Add Artwork…") { showList = false; replacing = nil; importing = true }
+                .buttonStyle(.link)
+        }
+        .padding(12)
+    }
+
+    private func messageList(_ messages: [Message]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Messages").font(.headline)
+            if messages.isEmpty { Text("Nothing to report.").foregroundStyle(.secondary) }
+            ForEach(messages) { m in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(m.title).fontWeight(.medium)
+                    Text(m.detail).font(.callout).foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(14)
+    }
+
+    // MARK: Notifications and empty state
+
+    private func notifications(_ list: [Message]) -> some View {
+        VStack(alignment: .trailing, spacing: 8) {
+            ForEach(list) { m in
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(m.title).fontWeight(.semibold)
+                        Text(m.detail).font(.callout).foregroundStyle(.secondary)
+                        if let id = m.artwork, document.project.artwork.contains(where: { $0.id == id }) {
+                            Button("Show") { workspace.selection = id; showInspector = true }
+                                .buttonStyle(.link)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    Button {
+                        workspace.dismissed.insert(m.id)
+                        fileErrors.removeAll { $0.id == m.id }
+                    } label: { Image(systemName: "xmark") }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Dismiss")
+                }
+                .padding(12)
+                .frame(width: 300)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .shadow(color: .black.opacity(0.15), radius: 10, y: 4)
+                .accessibilityElement(children: .contain)
+            }
+        }
+        .padding(16)
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "square.and.arrow.down.on.square").font(.system(size: 36)).foregroundStyle(.secondary)
+            Text("Drop artwork here").font(.title3.weight(.semibold))
+            Text("JPEG, PNG, PDF or SVG").foregroundStyle(.secondary)
+            Button("Choose Files…") { replacing = nil; importing = true }
+        }
+        .padding(28)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    // MARK: Actions
+
+    private func add(_ urls: [URL]) {
+        for url in urls {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            let name = url.lastPathComponent
+            guard let data = Inspector.read(url: url), let type = Project.Artwork.mimeType(of: data),
+                  Inspector.inspect(data: data, id: "check") != nil else {
+                fileErrors.append(Message(id: "file:\(UUID().uuidString)", title: "\(name) can't be used",
+                                          detail: "Use a JPEG, PNG, PDF or SVG file under 200 MB.", artwork: nil))
+                continue
+            }
+            let source = Project.Source(path: nil, page: nil, data: data.base64EncodedString(), type: type)
+            if let id = replacing, let i = document.project.artwork.firstIndex(where: { $0.id == id }) {
+                document.project.artwork[i].source = source
+                document.project.artwork[i].name = String(name.prefix(256))
+                replacing = nil
+            } else {
+                let used = Set(document.project.artwork.map(\.id))
+                let id = (1...).lazy.map { "a\($0)" }.first { !used.contains($0) }!
+                document.project.artwork.append(.init(id: id, name: String(name.prefix(256)), source: source, fit: .cover, override: nil))
+            }
+        }
+    }
+
+    private func export() {
+        let result = workspace.render(document.project)
+        exportFile = PDFFile(data: result.pdf)
+        exporting = true
+    }
+
+    private func printSheets() {
+        let result = workspace.render(document.project)
+        guard let pdf = PDFDocument(data: result.pdf), let window = NSApp.keyWindow else { return }
+        let geometry = SheetGeometry(document.project)
+        let k = PDFRenderer.pointsPerMM
+        let info = (NSPrintInfo.shared.copy() as? NSPrintInfo) ?? NSPrintInfo()
+        info.orientation = geometry.width > geometry.height ? .landscape : .portrait
+        info.paperSize = NSSize(width: min(geometry.width, geometry.height) * k, height: max(geometry.width, geometry.height) * k)
+        info.topMargin = 0; info.bottomMargin = 0; info.leftMargin = 0; info.rightMargin = 0
+        info.isHorizontallyCentered = true
+        info.isVerticallyCentered = true
+        guard let op = pdf.printOperation(for: info, scalingMode: .pageScaleNone, autoRotate: false) else { return }
+        op.jobTitle = fileURL?.deletingPathExtension().lastPathComponent ?? "Repeat & Crop"
+        op.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
+    }
+}

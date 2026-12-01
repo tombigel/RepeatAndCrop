@@ -3,6 +3,7 @@
 // Command-line options: see CLI.swift (or run with --help).
 
 import AppKit
+import SwiftUI
 
 let cliArgs = CommandLine.arguments.dropFirst().filter {
     !$0.hasPrefix("-psn_") && !$0.hasPrefix("-NS") && !$0.hasPrefix("-Apple")
@@ -13,8 +14,4 @@ if !cliArgs.isEmpty || CLI.commandNames.contains(invokedAs) {
     exit(CLI.run(Array(cliArgs)))
 }
 
-let app = NSApplication.shared
-let appDelegate = AppDelegate()
-app.delegate = appDelegate
-app.setActivationPolicy(.regular)
-app.run()
+RepeatAndCropApp.main()

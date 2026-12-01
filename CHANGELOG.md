@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The app (1 Dec 2026): a document window per project (`.repeatcrop`, artwork embedded; open, save, autosave, undo). The sheet preview is the rendered PDF; items can be selected with the mouse, keyboard or VoiceOver. An icon bar at the bottom opens Sheet, Size and count, Spacing, Bleed and Crop marks in popovers. "Size and count" reads typed phrases ("85 × 55", "8 per sheet", "40 copies", "fill", preset names) with suggestions. The inspector shows project information, or the selected artwork's own settings. Add artwork by dropping files or with Add; Print and Export PDF in the toolbar; warnings as dismissible notifications and a Messages list. Settings: lengths in mm, in or px (at a chosen dpi). Needs macOS 14.
 - SVG checks (1 Dec 2026): 20 MB limit per SVG; internal entities expanded only within the spec's rules (no parameter or external entities, no markup, no loops, at most 1,000,000 characters); `svg_text` and `svg_content_removed` warnings; `low_dpi` for SVG with embedded JPEG/PNG images. Fixed: `cover` and `contain` effective dpi were swapped.
 - SVG artwork: sized from its root element as the spec defines, drawn into the PDF as vectors; scripts, foreignObject, event handlers and external references are removed first.
 - PDF output (`-o`): exact sheet size, JPEG embedded byte for byte, PNG lossless, PDF artwork as vectors, EXIF orientation, `cover` and `contain`, crop marks with optional white outline.
