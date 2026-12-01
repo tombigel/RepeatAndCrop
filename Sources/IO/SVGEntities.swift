@@ -274,3 +274,84 @@ enum SVGEntities {
         }
     }
 }
+
+/// §13: SVG elements nested at most 1,000 deep, checked on the raw bytes in one pass
+/// (no recursion) before the document is parsed. Entities can't add elements: their
+/// replacement text may not contain `<` (§9 step 1).
+enum SVGDepth {
+    static let maxDepth = 1_000
+
+    static func withinLimit(_ data: Data) -> Bool { prepared(data) != nil }
+
+    /// The document without its comments (they don't draw anything, and Foundation's XML
+    /// parser gets very slow on a comment over 10 MB), or nil when elements nest deeper
+    /// than the limit.
+    static func prepared(_ data: Data) -> Data? {
+        let b = [UInt8](data)
+        let n = b.count
+        var i = 0, depth = 0
+        var out = [UInt8]()
+        out.reserveCapacity(n)
+        var copied = 0 // bytes of b before this index are in out
+        func matches(_ u: [UInt8], at p: Int) -> Bool {
+            guard p + u.count <= n else { return false }
+            for k in 0..<u.count where b[p + k] != u[k] { return false }
+            return true
+        }
+        func starts(_ s: String, at p: Int) -> Bool { matches(Array(s.utf8), at: p) }
+        func skip(past s: String, from p: Int) -> Int {
+            let u = Array(s.utf8)
+            var q = p
+            while q + u.count <= n { if b[q] == u[0] && matches(u, at: q) { return q + u.count }; q += 1 }
+            return n
+        }
+        while i < n {
+            guard b[i] == 0x3C else { i += 1; continue } // <
+            if starts("<!--", at: i) {
+                out.append(contentsOf: b[copied..<i])
+                i = skip(past: "-->", from: i + 4)
+                copied = i
+                continue
+            }
+            if starts("<![CDATA[", at: i) { i = skip(past: "]]>", from: i + 9); continue }
+            if starts("<?", at: i) { i = skip(past: "?>", from: i + 2); continue }
+            if starts("<!", at: i) {
+                // <!DOCTYPE …> with an optional [internal subset].
+                var q = i + 2, bracket = 0, quote: UInt8 = 0
+                while q < n {
+                    let c = b[q]
+                    if quote != 0 { if c == quote { quote = 0 } }
+                    else if c == 0x22 || c == 0x27 { quote = c }
+                    else if c == 0x5B { bracket += 1 }
+                    else if c == 0x5D { bracket -= 1 }
+                    else if c == 0x3E && bracket <= 0 { break }
+                    q += 1
+                }
+                i = q + 1; continue
+            }
+            if i + 1 < n && b[i + 1] == 0x2F { // </name>
+                depth -= 1
+                i = skip(past: ">", from: i + 2); continue
+            }
+            // A start tag: find its end, minding quoted attribute values.
+            var q = i + 1, quote: UInt8 = 0
+            while q < n {
+                let c = b[q]
+                if quote != 0 { if c == quote { quote = 0 } }
+                else if c == 0x22 || c == 0x27 { quote = c }
+                else if c == 0x3E { break }
+                q += 1
+            }
+            let selfClosing = q > 0 && q < n && b[q - 1] == 0x2F
+            if !selfClosing {
+                depth += 1
+                if depth > maxDepth { return nil }
+            } else if depth + 1 > maxDepth {
+                return nil
+            }
+            i = q + 1
+        }
+        out.append(contentsOf: b[min(copied, n)..<n])
+        return Data(out)
+    }
+}

@@ -35,8 +35,8 @@ enum SVG {
     /// The SVG document in `data`, or nil when it isn't SVG or has no usable size.
     static func parse(_ data: Data) -> Document? {
         guard data.count <= ArtworkLimits.maxSVGBytes, looksLikeXML(data),
-              String(data: data, encoding: .utf8) != nil, SVGEntities.allowed(data),
-              let doc = try? XMLDocument(data: data, options: [.nodeLoadExternalEntitiesNever]) else { return nil }
+              String(data: data, encoding: .utf8) != nil, SVGEntities.allowed(data), let prepared = SVGDepth.prepared(data),
+              let doc = try? XMLDocument(data: prepared, options: [.nodeLoadExternalEntitiesNever]) else { return nil }
         if let declared = doc.characterEncoding?.lowercased(), declared != "utf-8", declared != "utf8" { return nil }
         guard let root = doc.rootElement(), root.localName == "svg", root.uri == namespace else { return nil }
 

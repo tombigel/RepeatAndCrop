@@ -747,5 +747,13 @@ do {
     check(!css.contains("http") && css.contains("url(#ok)") && css.contains("data:image/png"), "CSS url() and @import cleaned: \(css)")
 }
 
+// A huge comment doesn't stall the SVG parser (Foundation's is very slow on one > 10 MB).
+do {
+    let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10mm\" height=\"10mm\"><!--" + String(repeating: "x", count: 12_000_000) + "--><rect width=\"5\" height=\"5\"/></svg>"
+    let start = Date()
+    let doc = SVG.parse(Data(svg.utf8))
+    check(doc != nil && Date().timeIntervalSince(start) < 3, "a 12 MB comment parses quickly: \(Date().timeIntervalSince(start)) s")
+}
+
 print(failures == 0 ? "✓ \(passed) checks passed" : "✗ \(failures) failed, \(passed) passed")
 exit(failures == 0 ? 0 : 1)
