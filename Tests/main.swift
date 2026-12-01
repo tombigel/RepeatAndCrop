@@ -396,6 +396,36 @@ if FileManager.default.isExecutableFile(atPath: cliPath) {
     if let dark = autoMarkGrays("#101010"), let light = autoMarkGrays("#F0F0F0") {
         check(dark.allSatisfy { $0 > 200 } && light.allSatisfy { $0 < 60 }, "auto marks: white on dark \(dark.prefix(4)), black on light \(light.prefix(4))")
     } else { check(false, "auto marks render failed") }
+    // Crosses on dark cards with bleed and a white gap: every arm of every cross white
+    // (the user's case: arms reaching into the gap must not turn black on their own).
+    do {
+        let dark = scratch.appendingPathComponent("dark-card.png")
+        let ctx = CGContext(data: nil, width: 850, height: 550, bitsPerComponent: 8, bytesPerRow: 3400,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.setFillColor(CGColor(srgbRed: 0.21, green: 0.35, blue: 0.43, alpha: 1)); ctx.fill(CGRect(x: 0, y: 0, width: 850, height: 550))
+        if let dest = CGImageDestinationCreateWithURL(dark as CFURL, "public.png" as CFString, 1, nil) {
+            CGImageDestinationAddImage(dest, ctx.makeImage()!, nil); CGImageDestinationFinalize(dest)
+        }
+        let args = [dark.path, "--size", "85x55", "--bleed", "3", "--gap", "6", "--marks", "inner", "--cross-size", "6",
+                    "--mark-weight", "2", "--copies", "6", "--no-rotate"]
+        let pdf = scratch.appendingPathComponent("crosses-auto.pdf")
+        if cli(args + ["--mark-color", "auto", "-o", pdf.path]).code == 0, let page = CGPDFDocument(pdf as CFURL)?.page(at: 1),
+           let segs = (try? JSONDecoder().decode(MarksOutput.self, from: cli(args + ["--marks-json"]).out))?.sheets.first, !segs.isEmpty {
+            let s = 8.0, W = 1680, H = 2376
+            let bmp = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W * 4,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            bmp.setFillColor(CGColor(gray: 1, alpha: 1)); bmp.fill(CGRect(x: 0, y: 0, width: W, height: H))
+            bmp.scaleBy(x: s * 25.4 / 72, y: s * 25.4 / 72)
+            bmp.drawPDFPage(page)
+            let px = bmp.data!.assumingMemoryBound(to: UInt8.self)
+            // Sample each arm a quarter of the way from its start (inside the bleed, on the line).
+            let greys = segs.map { seg -> Int in
+                let x = seg[0] + (seg[2] - seg[0]) * 0.25, y = seg[1] + (seg[3] - seg[1]) * 0.25
+                return Int(px[(Int(y * s) * W + Int(x * s)) * 4 + 1])
+            }
+            check(greys.allSatisfy { $0 > 200 }, "auto marks: every arm of crosses on dark cards is white: \(greys)")
+        } else { check(false, "crosses auto render failed") }
+    }
     // --save-project to .repeatcrop writes a package that --project reads back.
     let pkg = scratch.appendingPathComponent("job.repeatcrop")
     let rPkg = cli(svgArgs + ["--save-project", pkg.path, "--layout-json"])

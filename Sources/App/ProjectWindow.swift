@@ -48,6 +48,12 @@ struct ProjectWindow: View {
             BottomBar(project: $document.project, open: $openBar)
                 .padding(.bottom, 18)
         }
+        .overlay(alignment: .bottomTrailing) {
+            if !document.project.artwork.isEmpty {
+                ZoomControl(workspace: workspace, sheets: max(1, layout.sheets.count))
+                    .padding(.trailing, 18).padding(.bottom, 18)
+            }
+        }
         .overlay(alignment: .topTrailing) { notifications(Array(floating.prefix(3))) }
         .overlay {
             if document.project.artwork.isEmpty { emptyState }

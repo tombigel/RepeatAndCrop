@@ -63,7 +63,6 @@ struct ZoomCommands: Commands {
 
     private func set(_ z: Double?) {
         guard let workspace, let z else { return }
-        let clamped = min(Workspace.zoomRange.upperBound, max(Workspace.zoomRange.lowerBound, z))
-        workspace.zoom = abs(clamped - 1) < 0.01 ? 1 : clamped
+        workspace.setZoom(z)
     }
 }

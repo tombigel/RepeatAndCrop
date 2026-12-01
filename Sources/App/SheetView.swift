@@ -29,18 +29,25 @@ struct SheetView: View {
 
             VStack(spacing: 12) {
                 if project.manual != nil { pinnedBanner }
-                ScrollView(zoomed ? [.horizontal, .vertical] : []) {
+                if !zoomed {
                     sheet(index: index, scale: scale, size: size, geometry: geometry)
-                        .padding(zoomed ? 32 : 0)
-                        .background(FreeScrolling())
-                        .frame(minWidth: zoomed ? proxy.size.width : nil, minHeight: zoomed ? proxy.size.height - bottomInset - 96 : nil)
+                    pager(index: index, count: count)
                 }
-                .scrollIndicators(zoomed ? .automatic : .hidden)
-                .frame(width: zoomed ? proxy.size.width : size.width,
-                       height: zoomed ? max(0, proxy.size.height - bottomInset - 96) : size.height)
-                pager(index: index, count: count)
             }
             .frame(width: proxy.size.width, height: proxy.size.height - bottomInset, alignment: .center)
+            // Zoomed, the sheet fills the whole area and scrolls behind the floating bar.
+            .overlay(alignment: .top) {
+                if zoomed {
+                    ScrollView([.horizontal, .vertical]) {
+                        sheet(index: index, scale: scale, size: size, geometry: geometry)
+                            .padding(.horizontal, 48).padding(.top, 48).padding(.bottom, bottomInset + 48)
+                            .background(FreeScrolling())
+                            .frame(minWidth: proxy.size.width, minHeight: proxy.size.height)
+                    }
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                }
+            }
+            .onChange(of: fit, initial: true) { _, f in workspace.fitScale = f }
             .contentShape(Rectangle())
             .gesture(
                 MagnifyGesture()

@@ -36,8 +36,24 @@ final class Workspace {
     /// The preview's marks, drawn on screen over it (so thin marks stay visible).
     private(set) var previewMarks: PreviewMarks?
     /// Zoom of the sheet: 1 fits the window.
-    var zoom: Double = 1
+    var zoom: Double = ProcessInfo.processInfo.environment["REPEATCROP_ZOOM"].flatMap(Double.init) ?? 1 // for screenshots
     static let zoomRange = 1.0...8.0
+    /// Points per mm at zoom 1 (set by the sheet view from the window size).
+    var fitScale: Double = 1
+
+    /// The sheet's size on screen against its real size (72 pt to the inch), in percent.
+    var zoomPercent: Int { Int((fitScale * zoom / (72 / 25.4) * 100).rounded()) }
+
+    func setZoom(_ z: Double) {
+        let c = min(Self.zoomRange.upperBound, max(Self.zoomRange.lowerBound, z))
+        zoom = abs(c - 1) < 0.01 ? 1 : c
+    }
+
+    /// Zooms so the sheet shows at `percent` of its real size (within the zoom range).
+    func setZoomPercent(_ percent: Double) {
+        guard fitScale > 0 else { return }
+        setZoom(percent / 100 * (72 / 25.4) / fitScale)
+    }
     /// Messages dismissed from the floating notifications (still in the Messages list).
     var dismissed: Set<String> = []
 

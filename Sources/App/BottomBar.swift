@@ -297,3 +297,45 @@ struct BarIcon: View {
         .accessibilityHidden(true)
     }
 }
+
+/// Bottom right: the zoom as a percentage of real size, with a menu; when zoomed, the
+/// sheet pager too (the one under the sheet is out of view then).
+struct ZoomControl: View {
+    @Bindable var workspace: Workspace
+    let sheets: Int
+
+    var body: some View {
+        HStack(spacing: 2) {
+            if workspace.zoom > 1.001 && sheets > 1 {
+                let i = min(workspace.sheetIndex, sheets - 1)
+                Button { workspace.sheetIndex = i - 1 } label: { Image(systemName: "chevron.left").frame(width: 22, height: 28) }
+                    .disabled(i == 0).accessibilityLabel("Previous sheet")
+                Text("\(i + 1) / \(sheets)").monospacedDigit().foregroundStyle(.secondary)
+                    .accessibilityLabel("Sheet \(i + 1) of \(sheets)")
+                Button { workspace.sheetIndex = i + 1 } label: { Image(systemName: "chevron.right").frame(width: 22, height: 28) }
+                    .disabled(i >= sheets - 1).accessibilityLabel("Next sheet")
+                Divider().frame(height: 18).padding(.horizontal, 4)
+            }
+            Menu {
+                Button("Zoom In") { workspace.setZoom(workspace.zoom * 1.25) }
+                Button("Zoom Out") { workspace.setZoom(workspace.zoom / 1.25) }
+                Button("Zoom to Fit") { workspace.setZoom(1) }
+                Divider()
+                Button("Actual Size") { workspace.setZoomPercent(100) }
+                Button("200%") { workspace.setZoomPercent(200) }
+            } label: {
+                Text("\(workspace.zoomPercent)%").monospacedDigit()
+            }
+            .menuStyle(.button)
+            .buttonStyle(.borderless)
+            .fixedSize()
+            .accessibilityLabel("Zoom, \(workspace.zoomPercent) percent")
+        }
+        .buttonStyle(.borderless)
+        .font(.system(size: 13))
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.separator, lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.15), radius: 14, y: 6)
+    }
+}

@@ -159,19 +159,34 @@ enum PDFRenderer {
         drawContent(page, project: project, sheet: sheet, drawables: drawables, fits: fits, in: bmp)
         let px = raw.assumingMemoryBound(to: UInt8.self)
         func linear(_ c: Double) -> Double { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
-        return segments.map { s in
-            guard s.count == 4 else { return black }
-            let x0 = max(0, Int(((min(s[0], s[2]) - 1) * k).rounded(.down))), x1 = min(w - 1, Int(((max(s[0], s[2]) + 1) * k).rounded(.up)))
-            let y0 = max(0, Int(((min(s[1], s[3]) - 1) * k).rounded(.down))), y1 = min(h - 1, Int(((max(s[1], s[3]) + 1) * k).rounded(.up)))
-            guard x0 <= x1, y0 <= y1 else { return black }
-            var r = 0.0, g = 0.0, b = 0.0, n = 0.0
-            for y in y0...y1 { for x in x0...x1 {
-                let o = (y * w + x) * 4
-                r += Double(px[o]); g += Double(px[o + 1]); b += Double(px[o + 2]); n += 1
-            } }
-            let L = 0.2126 * linear(r / n / 255) + 0.7152 * linear(g / n / 255) + 0.0722 * linear(b / n / 255)
-            return L > 0.179 ? black : white
+        // Groups: segments that start at one point (the arms of a cross) share a colour.
+        var groups: [String: [Int]] = [:]
+        for (i, s) in segments.enumerated() where s.count == 4 {
+            groups["\((s[0] * 100).rounded()),\((s[1] * 100).rounded())", default: []].append(i)
         }
+        var colors = segments.map { _ in black }
+        for members in groups.values {
+            // Pixels whose centre lies in any member's rectangle (widened by 1 mm), once each.
+            var seen = Set<Int>()
+            var r = 0.0, g = 0.0, b = 0.0, n = 0.0
+            for i in members {
+                let s = segments[i]
+                let (l, t) = (min(s[0], s[2]) - 1, min(s[1], s[3]) - 1)
+                let (rt, bt) = (max(s[0], s[2]) + 1, max(s[1], s[3]) + 1)
+                // Pixel x covers [x/k, (x+1)/k): its centre (x + 0.5)/k is inside when l·k − 0.5 ≤ x ≤ rt·k − 0.5.
+                let x0 = max(0, Int((l * k - 0.5).rounded(.up))), x1 = min(w - 1, Int((rt * k - 0.5).rounded(.down)))
+                let y0 = max(0, Int((t * k - 0.5).rounded(.up))), y1 = min(h - 1, Int((bt * k - 0.5).rounded(.down)))
+                guard x0 <= x1, y0 <= y1 else { continue }
+                for y in y0...y1 { for x in x0...x1 where seen.insert(y * w + x).inserted {
+                    let o = (y * w + x) * 4
+                    r += Double(px[o]); g += Double(px[o + 1]); b += Double(px[o + 2]); n += 1
+                } }
+            }
+            guard n > 0 else { continue }
+            let L = 0.2126 * linear(r / n / 255) + 0.7152 * linear(g / n / 255) + 0.0722 * linear(b / n / 255)
+            for i in members { colors[i] = L > 0.179 ? black : white }
+        }
+        return colors
     }
 
     /// One item (§9 placement), in the sheet frame (mm, y down).
