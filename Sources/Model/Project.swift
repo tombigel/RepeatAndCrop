@@ -224,6 +224,7 @@ extension Project {
             errors.append("sheet background must look like #RRGGBB")
         }
 
+        if artwork.count > 1000 { errors.append("at most 1,000 artworks") }
         var ids = Set<String>()
         for art in artwork {
             if art.name.count > 256 { errors.append("artwork '\(art.id)' name is longer than 256 characters") }

@@ -54,6 +54,8 @@ enum SVG {
         let limit = Double(ArtworkLimits.maxPixels)
         guard px.0 > 0, px.1 > 0, px.0 <= limit, px.1 <= limit, px.0 * px.1 <= ArtworkLimits.maxArea else { return nil }
 
+        // §9 step 8: use instances and embedded images within the limits.
+        guard SVGLimits.ok(root) else { return nil }
         let warnings = checkWarnings(root)
         let dpi = imageDpi(root: root, natural: px, viewBox: viewBox)
         sanitize(root)
