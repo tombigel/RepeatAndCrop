@@ -61,7 +61,15 @@ struct BottomBar: View {
         .accessibilityLabel(label)
         .accessibilityValue(value)
         .popover(isPresented: isOpen, arrowEdge: .top) {
-            popover(item).frame(width: item == .sheet ? 300 : 360).popoverSurface()
+            Group {
+                // The sheet menu is as wide as its longest row; the forms share one width.
+                if item == .sheet {
+                    popover(item).frame(minWidth: 220).fixedSize(horizontal: true, vertical: false)
+                } else {
+                    popover(item).frame(width: 360)
+                }
+            }
+            .popoverSurface()
         }
     }
 
