@@ -54,7 +54,9 @@ enum EdgeColor {
     static func thumbnail(data: Data, page: Int) -> CGImage? {
         switch Inspector.kind(of: data) {
         case .image:
-            guard let src = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+            // Within the §13 pixel limits before anything is decoded.
+            guard let (w, h) = Inspector.pixelSize(of: data), w <= Double(ArtworkLimits.maxPixels), h <= Double(ArtworkLimits.maxPixels),
+                  w * h <= ArtworkLimits.maxArea, let src = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
             let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
                                          kCGImageSourceCreateThumbnailWithTransform: true,
                                          kCGImageSourceThumbnailMaxPixelSize: size * 4]

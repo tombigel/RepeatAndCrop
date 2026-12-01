@@ -106,6 +106,22 @@ enum Exporter {
             d.set(options.format.rawValue, forKey: formatKey)
             d.set(options.dpi, forKey: dpiKey)
             let (layout, marks) = workspace.compute(project)
+            // Images of several sheets go to numbered names the save panel didn't ask
+            // about: confirm before replacing any that exist.
+            if options.format.isImage && layout.sheets.count > 1 {
+                let existing = (1...layout.sheets.count).map { OutputFormat.numbered(url, $0) }
+                    .filter { FileManager.default.fileExists(atPath: $0.path) }
+                if !existing.isEmpty {
+                    let alert = NSAlert()
+                    alert.messageText = "Replace \(existing.count) existing \(existing.count == 1 ? "file" : "files")?"
+                    alert.informativeText = "One image per sheet is saved as \(OutputFormat.numbered(url, 1).lastPathComponent) and so on. "
+                        + existing.prefix(3).map(\.lastPathComponent).joined(separator: ", ")
+                        + (existing.count > 3 ? " and others already exist." : " already \(existing.count == 1 ? "exists" : "exist").")
+                    alert.addButton(withTitle: "Replace")
+                    alert.addButton(withTitle: "Cancel")
+                    guard alert.runModal() == .alertFirstButtonReturn else { return }
+                }
+            }
             let sources = workspace.sources(project)
             let ready = workspace.readyPrintPDF(for: project)
             let format = options.format.output, dpi = options.dpi

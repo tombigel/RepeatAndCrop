@@ -165,8 +165,10 @@ enum ProjectPackage {
             if isLinked(art) { continue }
             guard let data = bytes(art) else { continue }
             let ext = Project.Artwork.mimeType(of: data).map(fileExtension) ?? "bin"
-            var base = art.name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: "\\", with: "-")
-                .replacingOccurrences(of: ":", with: "-")
+            // Entry names the reader accepts: letters, digits, space and . _ - ( ) only.
+            var base = String(String.UnicodeScalarView(art.name.unicodeScalars.map { c in
+                CharacterSet.alphanumerics.contains(c) || " ._-()".unicodeScalars.contains(c) ? c : "-"
+            }).prefix(120))
             if base.isEmpty || base.hasPrefix(".") { base = art.id }
             if !base.lowercased().hasSuffix(".\(ext)") { base += ".\(ext)" }
             var name = "artwork/\(base)"

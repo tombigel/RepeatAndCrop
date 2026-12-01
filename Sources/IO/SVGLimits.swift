@@ -15,7 +15,12 @@ enum SVGLimits {
         var stack: [XMLElement] = [root]
         while let e = stack.popLast() {
             elements.append(e)
-            if let id = e.attribute(forName: "id")?.stringValue, byID[id] == nil { byID[id] = e }
+            // Ids must be unique, and xml:id isn't allowed (renderers differ on both).
+            if e.attributes?.contains(where: { ($0.name ?? "") == "xml:id" || ($0.localName == "id" && $0.uri == "http://www.w3.org/XML/1998/namespace") }) == true { return false }
+            if let id = e.attribute(forName: "id")?.stringValue {
+                guard byID[id] == nil else { return false }
+                byID[id] = e
+            }
             for case let c as XMLElement in (e.children ?? []).reversed() { stack.append(c) }
         }
         return instancesWithinLimit(root, byID: byID) && embeddedImagesWithinLimit(elements)
@@ -30,6 +35,36 @@ enum SVGLimits {
         return byID[String(ref.dropFirst())]
     }
 
+    static let urlProperties: Set<String> = ["fill", "stroke", "clip-path", "mask", "marker-start", "marker-mid", "marker-end"]
+    private static let urlRef = try! NSRegularExpression(pattern: #"url\(\s*['"]?#([^'")\s]+)"#, options: .caseInsensitive)
+
+    /// Elements named by url(#id) in the counted properties (attributes or style).
+    private static func urlTargets(_ e: XMLElement, _ byID: [String: XMLElement]) -> [XMLElement] {
+        var found: [XMLElement] = []
+        func scan(_ value: String) {
+            let range = NSRange(value.startIndex..., in: value)
+            for m in urlRef.matches(in: value, range: range) {
+                if let r = Range(m.range(at: 1), in: value), let t = byID[String(value[r])] { found.append(t) }
+            }
+        }
+        for attr in e.attributes ?? [] {
+            let name = (attr.localName ?? attr.name ?? "").lowercased()
+            guard let value = attr.stringValue, value.contains("url(") else { continue }
+            if urlProperties.contains(name) {
+                scan(value)
+            } else if name == "style" {
+                // Only declarations of the counted properties.
+                for decl in value.split(separator: ";") {
+                    let parts = decl.split(separator: ":", maxSplits: 1)
+                    if parts.count == 2, urlProperties.contains(parts[0].trimmingCharacters(in: .whitespaces).lowercased()) {
+                        scan(String(parts[1]))
+                    }
+                }
+            }
+        }
+        return found
+    }
+
     /// Instance count of the root (each element 1; a `use` adds its target's count),
     /// with a post-order walk on an explicit stack and one count per element. A cycle
     /// (a `use` reaching itself or an element containing it) fails.
@@ -41,6 +76,7 @@ enum SVGLimits {
         func deps(_ e: XMLElement) -> [XMLElement] {
             var d = (e.children ?? []).compactMap { $0 as? XMLElement }
             if let t = useTarget(e, byID) { d.append(t) }
+            d += urlTargets(e, byID)
             return d
         }
         while let (e, expanded) = stack.popLast() {

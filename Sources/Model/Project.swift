@@ -199,8 +199,16 @@ extension Project {
             if !(value > 0 && value <= 5000) { errors.append("\(name) must be between 0 and 5000 mm") }
         }
         func length(_ value: Double, _ name: String) {
-            if !(value >= 0 && value.isFinite) { errors.append("\(name) must be 0 or more") }
+            if !(value >= 0 && value <= 5000) { errors.append("\(name) must be 0 to 5000 mm") }
         }
+        func plainName(_ value: String?, _ what: String) {
+            if let v = value, v.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) {
+                errors.append("\(what) has control characters")
+            }
+        }
+        length(marks.outer.offset, "mark offset")
+        length(marks.outer.length, "mark length")
+        length(marks.inner.size, "cross size")
 
         size(sheet.size.w, "sheet width")
         size(sheet.size.h, "sheet height")
@@ -228,6 +236,7 @@ extension Project {
         var ids = Set<String>()
         for art in artwork {
             if art.name.count > 256 { errors.append("artwork '\(art.id)' name is longer than 256 characters") }
+            plainName(art.name, "artwork '\(art.id)' name")
             if art.id.range(of: "^[A-Za-z0-9_-]{1,64}$", options: .regularExpression) == nil {
                 errors.append("artwork id '\(art.id)' is not allowed")
             }
@@ -248,6 +257,7 @@ extension Project {
         if groups.count > 100 { errors.append("at most 100 page groups") }
         for (i, g) in groups.enumerated() {
             if (g.name?.count ?? 0) > 80 { errors.append("page group \(i + 1) name is longer than 80 characters") }
+            plainName(g.name, "page group \(i + 1) name")
             size(g.grid.w, "page group \(i + 1) width")
             size(g.grid.h, "page group \(i + 1) height")
             length(g.grid.bleed, "page group \(i + 1) bleed")
@@ -262,6 +272,8 @@ extension Project {
                 if !ids.contains(item.artwork) { errors.append("manual item refers to unknown artwork '\(item.artwork)'") }
                 if item.rotation != 0 && item.rotation != 90 { errors.append("manual rotation must be 0 or 90") }
                 if item.sheet < 0 || item.sheet >= manual.sheets { errors.append("manual item sheet \(item.sheet) is out of range") }
+                length(item.x, "manual item x")
+                length(item.y, "manual item y")
             }
         }
         return errors

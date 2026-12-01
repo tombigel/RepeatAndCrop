@@ -135,7 +135,7 @@ struct ProjectWindow: View {
                     workspace.wantedGroup = nil
                 }
             }
-            .task(id: PreviewKey(project: document.project, density: workspace.previewDensity(for: document.project))) {
+            .task(id: PreviewKey(project: document.project, density: workspace.previewDensity(for: document.project), sheet: workspace.sheetIndex)) {
                 try? await Task.sleep(for: .milliseconds(60))
                 guard !Task.isCancelled else { return }
                 let p = document.project
@@ -559,4 +559,5 @@ struct FlexibleToolbarSpace: ToolbarContent {
 struct PreviewKey: Equatable {
     var project: Project
     var density: Double
+    var sheet: Int
 }

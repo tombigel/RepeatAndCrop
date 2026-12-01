@@ -708,7 +708,7 @@ do {
         return Int(b[y * img.bytesPerRow + x * (img.bitsPerPixel / 8) + 1])
     }
     let points = [(30, 40), (100, 200), (200, 300), (5, 5), (300, 500)]
-    let diffs = points.map { abs(grey(bmp.sheets.first, $0.0, $0.1) - grey(ref, $0.0, $0.1)) }
+    let diffs = points.map { abs(grey(bmp.sheets[0], $0.0, $0.1) - grey(ref, $0.0, $0.1)) }
     check(bmp.sheets.count == layout.sheets.count && diffs.allSatisfy { $0 <= 8 }, "preview bitmap matches the PDF render: \(diffs)")
     // Progress reaches 1 and cancelling stops the render.
     var last = 0.0
@@ -749,10 +749,44 @@ do {
 
 // A huge comment doesn't stall the SVG parser (Foundation's is very slow on one > 10 MB).
 do {
-    let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10mm\" height=\"10mm\"><!--" + String(repeating: "x", count: 12_000_000) + "--><rect width=\"5\" height=\"5\"/></svg>"
+    let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10mm\" height=\"10mm\"><!--" + String(repeating: "x", count: 7_000_000) + "--><rect width=\"5\" height=\"5\"/></svg>"
     let start = Date()
     let doc = SVG.parse(Data(svg.utf8))
-    check(doc != nil && Date().timeIntervalSince(start) < 3, "a 12 MB comment parses quickly: \(Date().timeIntervalSince(start)) s")
+    check(doc != nil && Date().timeIntervalSince(start) < 3, "a 7 MB comment parses quickly: \(Date().timeIntervalSince(start)) s")
+}
+
+// Security round 2b (§9 step 8, §13).
+do {
+    let head = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10mm\" height=\"10mm\">"
+    let longTag = head + "<path d=\"" + String(repeating: "M0 0", count: 2_000_001) + "\"/></svg>"
+    let t0 = Date()
+    check(SVG.parse(Data(longTag.utf8)) == nil && Date().timeIntervalSince(t0) < 3, "a tag over 8 MB is refused quickly")
+    let wide = head + String(repeating: "<a/>", count: 100_001) + "</svg>"
+    let t1 = Date()
+    check(SVG.parse(Data(wide.utf8)) == nil && Date().timeIntervalSince(t1) < 3, "over 100,000 elements is refused before parsing")
+    check(SVG.parse(Data((head + "<g>").utf8)) == nil, "a document ending inside an element is refused")
+    var p = LayoutCommand.defaultProject(art: [])
+    p.sheet.margin = 1e300
+    check(!p.validationErrors().isEmpty, "lengths over 5,000 mm are refused")
+    var q = LayoutCommand.defaultProject(art: [])
+    q.artwork = [.init(id: "a1", name: "bad\u{0}name/../x", source: .init(path: nil, page: nil, data: pngData(4, 4).base64EncodedString(), type: "image/png"), fit: .cover, override: nil)]
+    check(!q.validationErrors().isEmpty, "names with control characters are refused")
+    let (_, entries) = ProjectPackage.embed(q, bytes: { _ in pngData(4, 4) }, isLinked: { _ in false })
+    let zip = ProjectPackage.write(project: q, entries: entries)
+    let name = entries.first?.name ?? ""
+    check((try? ProjectPackage.entries(of: zip)) != nil && name.split(separator: "/").count == 2
+          && !name.unicodeScalars.contains { $0.properties.generalCategory == .control }, "package entry names are safe: \(name)")
+    // A header claiming 60,000 × 60,000 px makes no thumbnail and no preview copy.
+    func pngHeader(_ w: UInt32, _ h: UInt32) -> Data {
+        var d = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        var ihdr = Data("IHDR".utf8)
+        for v in [w, h] { ihdr += withUnsafeBytes(of: v.bigEndian) { Data($0) } }
+        ihdr += Data([8, 2, 0, 0, 0])
+        d += withUnsafeBytes(of: UInt32(13).bigEndian) { Data($0) } + ihdr + withUnsafeBytes(of: CRC32.of(ihdr).bigEndian) { Data($0) }
+        return d
+    }
+    check(EdgeColor.thumbnail(data: pngHeader(60_000, 60_000), page: 1) == nil, "no thumbnail for an image over the pixel limit")
+    check(MainActor.assumeIsolated { Workspace.proxy(pngHeader(60_000, 60_000)) } == nil, "no preview copy for an image over the pixel limit")
 }
 
 print(failures == 0 ? "✓ \(passed) checks passed" : "✗ \(failures) failed, \(passed) passed")

@@ -144,11 +144,36 @@ enum SVG {
     }
 
     /// `svg_text` and `svg_content_removed` (step 8), in document order of first finding.
+    /// A `filter` attribute or style declaration.
+    static func hasFilterProperty(_ e: XMLElement) -> Bool {
+        if e.attribute(forName: "filter") != nil { return true }
+        guard let style = e.attribute(forName: "style")?.stringValue?.lowercased() else { return false }
+        return style.split(separator: ";").contains { $0.split(separator: ":", maxSplits: 1).first?.trimmingCharacters(in: .whitespaces) == "filter" }
+    }
+
+    /// A data: URI that isn't JPEG or PNG (an SVG or anything else nested in an image).
+    static func isUnsupportedDataImage(_ href: String) -> Bool {
+        let raw = href.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard raw.lowercased().hasPrefix("data:"), let comma = raw.firstIndex(of: ",") else { return false }
+        // Judge by the bytes, not the label: only JPEG and PNG stay.
+        let header = raw[..<comma].lowercased()
+        let payload = String(raw[raw.index(after: comma)...])
+        let bytes: Data? = header.contains(";base64")
+            ? Data(base64Encoded: String(payload.prefix(64).filter { !$0.isWhitespace }).padding(toLength: 64, withPad: "=", startingAt: 0))
+                ?? Data(base64Encoded: String(payload.filter { !$0.isWhitespace }))
+            : payload.removingPercentEncoding.map { Data($0.utf8) }
+        guard let b = bytes, b.count >= 4 else { return true }
+        let jpeg = b.starts(with: [0xFF, 0xD8, 0xFF]), png = b.starts(with: [0x89, 0x50, 0x4E, 0x47])
+        return !(jpeg || png)
+    }
+
     static func checkWarnings(_ root: XMLElement) -> [Layout.WarningCode] {
         var text = false, removed = false
         func visit(_ e: XMLElement) {
             if isSVG(e, "text") { text = true }
-            if isSVG(e, "script") || isSVG(e, "foreignObject") { removed = true }
+            if isSVG(e, "script") || isSVG(e, "foreignObject") || isSVG(e, "filter") { removed = true }
+            if hasFilterProperty(e) { removed = true }
+            if isSVG(e, "image"), let h = hrefs(e).plain ?? hrefs(e).xlink, isUnsupportedDataImage(h) { removed = true }
             for attr in e.attributes ?? [] where namespaceOf(attr) == nil && (attr.prefix?.isEmpty ?? true) {
                 if (attr.localName ?? attr.name ?? "").lowercased().hasPrefix("on") { removed = true }
             }
@@ -296,6 +321,14 @@ enum SVG {
                 attr.stringValue = cleanCSS(raw)
             }
         }
+        // Filters (unbounded drawing time) go: the attribute, and style declarations.
+        element.removeAttribute(forName: "filter")
+        if let style = element.attribute(forName: "style")?.stringValue, style.lowercased().contains("filter") {
+            let kept = style.split(separator: ";").filter {
+                !$0.split(separator: ":", maxSplits: 1).first.map { $0.trimmingCharacters(in: .whitespaces).lowercased() == "filter" }!
+            }
+            element.attribute(forName: "style")?.stringValue = kept.joined(separator: ";")
+        }
         for child in element.children ?? [] {
             guard let e = child as? XMLElement else {
                 // Text inside <style>: the same CSS cleaning.
@@ -306,7 +339,8 @@ enum SVG {
                 continue
             }
             let local = (e.localName ?? "").lowercased()
-            if local == "script" || local == "foreignobject" {
+            let dataImage = local == "image" && (hrefs(e).plain ?? hrefs(e).xlink).map(isUnsupportedDataImage) == true
+            if local == "script" || local == "foreignobject" || local == "filter" || dataImage {
                 e.detach()
             } else {
                 sanitize(e)

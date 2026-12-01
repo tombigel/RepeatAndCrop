@@ -101,9 +101,8 @@ struct SheetView: View {
             Canvas { context, canvasSize in
                 // The sheet's picture, then the marks on top in mm, at least one point
                 // wide so thin marks show.
-                if index < workspace.previewSheets.count {
-                    context.draw(Image(decorative: workspace.previewSheets[index], scale: 1),
-                                 in: CGRect(origin: .zero, size: canvasSize))
+                if let picture = workspace.previewSheets[index] {
+                    context.draw(Image(decorative: picture, scale: 1), in: CGRect(origin: .zero, size: canvasSize))
                 }
                 context.withCGContext { cg in
                     if let m = workspace.previewMarks, index < m.segments.count {

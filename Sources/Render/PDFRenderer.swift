@@ -82,13 +82,14 @@ enum PDFRenderer {
     /// background, artwork; no marks), with the marks' automatic colours. The same drawing
     /// code as the PDF, a different destination, and no PDF file to build.
     struct Bitmaps {
-        var sheets: [CGImage]
+        /// Pictures of the sheets asked for, by sheet index.
+        var sheets: [Int: CGImage]
         var markColors: [[CGColor]?]
         var failed: [String]
     }
 
     static func renderBitmaps(_ project: Project, layout: Layout, marks: MarksOutput, sources: [String: Data],
-                              pixelsPerMM px: Double, isCancelled: () -> Bool = { false }) -> Bitmaps {
+                              pixelsPerMM px: Double, only: Set<Int>? = nil, isCancelled: () -> Bool = { false }) -> Bitmaps {
         let sheet = SheetGeometry(project)
         var drawables: [String: Drawable] = [:]
         var failed: [String] = []
@@ -102,10 +103,12 @@ enum PDFRenderer {
         }
         let fits = Dictionary(project.artwork.map { ($0.id, $0.fit) }, uniquingKeysWith: { a, _ in a })
         let w = max(1, Int((sheet.width * px).rounded())), h = max(1, Int((sheet.height * px).rounded()))
-        var images: [CGImage] = []
+        var images: [Int: CGImage] = [:]
         var colors: [[CGColor]?] = []
         for (index, page) in layout.sheets.enumerated() {
             if isCancelled() { break }
+            // Only the sheets asked for (the preview: the one shown and its neighbours).
+            if let only, !only.contains(index) { colors.append(nil); continue }
             guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                       bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { break }
@@ -115,7 +118,7 @@ enum PDFRenderer {
             ctx.translateBy(x: 0, y: CGFloat(h))
             ctx.scaleBy(x: px, y: -px)
             drawContent(page, project: project, sheet: sheet, drawables: drawables, fits: fits, in: ctx)
-            if let image = ctx.makeImage() { images.append(image) }
+            if let image = ctx.makeImage() { images[index] = image }
             var c: [CGColor]? = nil
             if project.marks.color == "auto", index < marks.sheets.count {
                 c = autoColors(marks.sheets[index], page: page, project: project, sheet: sheet, drawables: drawables, fits: fits)

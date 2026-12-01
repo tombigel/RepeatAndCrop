@@ -280,16 +280,23 @@ enum SVGEntities {
 /// replacement text may not contain `<` (§9 step 1).
 enum SVGDepth {
     static let maxDepth = 1_000
+    /// §9 step 8: any single comment, CDATA section, processing instruction or tag.
+    static let maxToken = 8_000_000
+    /// Each element is at least one instance (§9 step 8), so more start tags than the
+    /// instance limit can stop here, before parsing.
+    static let maxElements = SVGLimits.maxInstances
 
     static func withinLimit(_ data: Data) -> Bool { prepared(data) != nil }
 
-    /// The document without its comments (they don't draw anything, and Foundation's XML
-    /// parser gets very slow on a comment over 10 MB), or nil when elements nest deeper
-    /// than the limit.
+    /// The document without its body comments (they don't draw anything, and
+    /// Foundation's XML parser gets very slow on long tokens), or nil when elements nest
+    /// deeper than the limit, there are more elements than instances allowed, a token is
+    /// too long, or the document ends inside a construct (fail closed). One pass, no
+    /// recursion.
     static func prepared(_ data: Data) -> Data? {
         let b = [UInt8](data)
         let n = b.count
-        var i = 0, depth = 0
+        var i = 0, depth = 0, elements = 0
         var out = [UInt8]()
         out.reserveCapacity(n)
         var copied = 0 // bytes of b before this index are in out
@@ -299,39 +306,68 @@ enum SVGDepth {
             return true
         }
         func starts(_ s: String, at p: Int) -> Bool { matches(Array(s.utf8), at: p) }
-        func skip(past s: String, from p: Int) -> Int {
+        /// Index just past `s` found from `p`, or nil at the end of the document.
+        func skip(past s: String, from p: Int) -> Int? {
             let u = Array(s.utf8)
             var q = p
             while q + u.count <= n { if b[q] == u[0] && matches(u, at: q) { return q + u.count }; q += 1 }
-            return n
+            return nil
+        }
+        /// End of a token that starts at `start`, within the token limit, or nil.
+        func token(from start: Int, past s: String, after p: Int) -> Int? {
+            guard let end = skip(past: s, from: p), end - start <= maxToken else { return nil }
+            return end
         }
         while i < n {
             guard b[i] == 0x3C else { i += 1; continue } // <
             if starts("<!--", at: i) {
+                guard let end = token(from: i, past: "-->", after: i + 4) else { return nil }
                 out.append(contentsOf: b[copied..<i])
-                i = skip(past: "-->", from: i + 4)
+                i = end
                 copied = i
                 continue
             }
-            if starts("<![CDATA[", at: i) { i = skip(past: "]]>", from: i + 9); continue }
-            if starts("<?", at: i) { i = skip(past: "?>", from: i + 2); continue }
+            if starts("<![CDATA[", at: i) {
+                guard let end = token(from: i, past: "]]>", after: i + 9) else { return nil }
+                i = end; continue
+            }
+            if starts("<?", at: i) {
+                guard let end = token(from: i, past: "?>", after: i + 2) else { return nil }
+                i = end; continue
+            }
             if starts("<!", at: i) {
-                // <!DOCTYPE …> with an optional [internal subset].
-                var q = i + 2, bracket = 0, quote: UInt8 = 0
+                // <!DOCTYPE …> with an optional [internal subset]: quoted literals,
+                // comments and processing instructions inside it are skipped as wholes.
+                var q = i + 2, bracket = 0
+                var closed = false
                 while q < n {
                     let c = b[q]
-                    if quote != 0 { if c == quote { quote = 0 } }
-                    else if c == 0x22 || c == 0x27 { quote = c }
-                    else if c == 0x5B { bracket += 1 }
+                    if c == 0x22 || c == 0x27 {
+                        var r = q + 1
+                        while r < n && b[r] != c { r += 1 }
+                        guard r < n else { return nil }
+                        q = r + 1; continue
+                    }
+                    if starts("<!--", at: q) {
+                        guard let end = token(from: q, past: "-->", after: q + 4) else { return nil }
+                        q = end; continue
+                    }
+                    if starts("<?", at: q) {
+                        guard let end = token(from: q, past: "?>", after: q + 2) else { return nil }
+                        q = end; continue
+                    }
+                    if c == 0x5B { bracket += 1 }
                     else if c == 0x5D { bracket -= 1 }
-                    else if c == 0x3E && bracket <= 0 { break }
+                    else if c == 0x3E && bracket <= 0 { closed = true; break }
                     q += 1
                 }
+                guard closed else { return nil }
                 i = q + 1; continue
             }
             if i + 1 < n && b[i + 1] == 0x2F { // </name>
                 depth -= 1
-                i = skip(past: ">", from: i + 2); continue
+                guard let end = token(from: i, past: ">", after: i + 2) else { return nil }
+                i = end; continue
             }
             // A start tag: find its end, minding quoted attribute values.
             var q = i + 1, quote: UInt8 = 0
@@ -342,7 +378,10 @@ enum SVGDepth {
                 else if c == 0x3E { break }
                 q += 1
             }
-            let selfClosing = q > 0 && q < n && b[q - 1] == 0x2F
+            guard q < n, q - i + 1 <= maxToken else { return nil }
+            elements += 1
+            if elements > maxElements { return nil }
+            let selfClosing = b[q - 1] == 0x2F
             if !selfClosing {
                 depth += 1
                 if depth > maxDepth { return nil }

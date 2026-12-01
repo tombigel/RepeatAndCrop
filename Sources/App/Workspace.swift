@@ -33,11 +33,11 @@ final class Workspace {
     /// The sheet shown.
     var sheetIndex = 0
     /// The preview: one picture per sheet, drawn straight from the artwork (no PDF).
-    private(set) var previewSheets: [CGImage] = []
+    private(set) var previewSheets: [Int: CGImage] = [:]
     /// The preview's marks, drawn on screen over it (so thin marks stay visible).
     private(set) var previewMarks: PreviewMarks?
     /// Zoom of the sheet: 1 fits the window.
-    var zoom: Double = ProcessInfo.processInfo.environment["REPEATCROP_ZOOM"].flatMap(Double.init) ?? 1 // for screenshots
+    var zoom: Double = min(8, max(0.25, ProcessInfo.processInfo.environment["REPEATCROP_ZOOM"].flatMap(Double.init) ?? 1)) // for screenshots
     static let zoomRange = 0.25...8.0
     /// The pointer tool: select and move items, or drag the zoomed sheet around.
     enum Tool { case select, hand }
@@ -191,6 +191,10 @@ final class Workspace {
         // Print and Export use the originals.
         let keys = Dictionary(project.artwork.map { ($0.id, Self.key($0)) }, uniquingKeysWith: { a, _ in a })
         let cached = proxyCache
+        // Only the sheet shown and its neighbours are drawn (memory doesn't grow with the
+        // number of sheets); moving to another sheet draws it then.
+        let shown = min(sheetIndex, max(0, layout.sheets.count - 1))
+        let wanted: Set<Int> = [shown - 1, shown, shown + 1]
         let (result, made) = await Task.detached(priority: .userInitiated) { () -> (PDFRenderer.Bitmaps, [String: (key: String, data: Data)]) in
             var made: [String: (key: String, data: Data)] = [:]
             var preview = sources
@@ -200,7 +204,7 @@ final class Workspace {
                 if let proxy = Self.proxy(data) { made[id] = (key, proxy); preview[id] = proxy }
             }
             let bitmaps = PDFRenderer.renderBitmaps(project, layout: layout, marks: marks, sources: preview,
-                                                    pixelsPerMM: density, isCancelled: { Task.isCancelled })
+                                                    pixelsPerMM: density, only: wanted, isCancelled: { Task.isCancelled })
             return (bitmaps, made)
         }.value
         for (id, entry) in made { proxyCache[id] = entry }
@@ -305,7 +309,8 @@ final class Workspace {
               type == "public.jpeg" || type == "public.png",
               let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
               let w = props[kCGImagePropertyPixelWidth] as? Int, let h = props[kCGImagePropertyPixelHeight] as? Int,
-              max(w, h) > proxyLongSide else { return nil }
+              max(w, h) > proxyLongSide, w <= ArtworkLimits.maxPixels, h <= ArtworkLimits.maxPixels,
+              Double(w) * Double(h) <= ArtworkLimits.maxArea else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
