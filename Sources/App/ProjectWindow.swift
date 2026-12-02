@@ -131,6 +131,8 @@ struct ProjectWindow: View {
                 matchBackground()
             }
             .onChange(of: layout.sheets.count, initial: true) { _, n in workspace.sheetCount = max(1, n) }
+            // Edge colours are worked out in the background; check the background again then.
+            .onChange(of: workspace.edgesVersion) { matchBackground() }
             .onChange(of: layout.sheets.map(\.group)) { _, groups in
                 // A group just added: show its first sheet.
                 if let wanted = workspace.wantedGroup, let i = groups.firstIndex(of: wanted) {

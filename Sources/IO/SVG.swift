@@ -173,7 +173,7 @@ enum SVG {
             if isSVG(e, "text") { text = true }
             if isSVG(e, "script") || isSVG(e, "foreignObject") || isSVG(e, "filter") { removed = true }
             if hasFilterProperty(e) { removed = true }
-            if isSVG(e, "image"), let h = hrefs(e).plain ?? hrefs(e).xlink, isUnsupportedDataImage(h) { removed = true }
+            if (e.localName ?? "") == "image", [hrefs(e).plain, hrefs(e).xlink].compactMap({ $0 }).contains(where: isUnsupportedDataImage) { removed = true }
             for attr in e.attributes ?? [] where namespaceOf(attr) == nil && (attr.prefix?.isEmpty ?? true) {
                 if (attr.localName ?? attr.name ?? "").lowercased().hasPrefix("on") { removed = true }
             }
@@ -339,7 +339,7 @@ enum SVG {
                 continue
             }
             let local = (e.localName ?? "").lowercased()
-            let dataImage = local == "image" && (hrefs(e).plain ?? hrefs(e).xlink).map(isUnsupportedDataImage) == true
+            let dataImage = local == "image" && [hrefs(e).plain, hrefs(e).xlink].compactMap { $0 }.contains(where: isUnsupportedDataImage)
             if local == "script" || local == "foreignobject" || local == "filter" || dataImage {
                 e.detach()
             } else {

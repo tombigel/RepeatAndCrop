@@ -3,6 +3,7 @@
 // marks match the expected output (spec/SPEC.md §12).
 
 import CoreGraphics
+import Compression
 import Foundation
 import ImageIO
 import CryptoKit
@@ -787,6 +788,34 @@ do {
     }
     check(EdgeColor.thumbnail(data: pngHeader(60_000, 60_000), page: 1) == nil, "no thumbnail for an image over the pixel limit")
     check(MainActor.assumeIsolated { Workspace.proxy(pngHeader(60_000, 60_000)) } == nil, "no preview copy for an image over the pixel limit")
+}
+
+// Embedded-image limit can't be dodged with another namespace or a second href.
+do {
+    // A real 25,000 × 20,000 px (500 MP) 1-bit PNG of zeros: tiny once compressed.
+    let (W, H) = (25_000, 20_000)
+    let rowBytes = 1 + (W + 7) / 8
+    var raw = [UInt8](repeating: 0, count: rowBytes * H)
+    var deflated = [UInt8](repeating: 0, count: raw.count / 100 + 1024)
+    let n = compression_encode_buffer(&deflated, deflated.count, &raw, raw.count, nil, COMPRESSION_ZLIB)
+    var a1: UInt32 = 1, a2: UInt32 = 0
+    for _ in 0..<raw.count { a2 = (a2 + a1) % 65521 } // bytes are all zero: a1 stays 1
+    let zlib = Data([0x78, 0x9C]) + Data(deflated[0..<n]) + withUnsafeBytes(of: ((a2 << 16) | a1).bigEndian) { Data($0) }
+    func chunk(_ type: String, _ body: Data) -> Data {
+        let t = Data(type.utf8) + body
+        return withUnsafeBytes(of: UInt32(body.count).bigEndian) { Data($0) } + t + withUnsafeBytes(of: CRC32.of(t).bigEndian) { Data($0) }
+    }
+    var ihdr = Data()
+    for v in [UInt32(W), UInt32(H)] { ihdr += withUnsafeBytes(of: v.bigEndian) { Data($0) } }
+    ihdr += Data([1, 0, 0, 0, 0])
+    let d = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) + chunk("IHDR", ihdr) + chunk("IDAT", zlib) + chunk("IEND", Data())
+    check(Inspector.pixelSize(of: d).map { $0.0 * $0.1 } == 500_000_000, "the test PNG reads as 500 MP")
+    let uri = "data:image/png;base64," + d.base64EncodedString()
+    let head = "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"10mm\" height=\"10mm\">"
+    let noNS = head + "<image xmlns=\"\" width=\"5\" height=\"5\" href=\"\(uri)\"/></svg>"
+    let twoHrefs = head + "<g id=\"x\"/><image width=\"5\" height=\"5\" href=\"#x\" xlink:href=\"\(uri)\"/></svg>"
+    check(SVG.parse(Data(noNS.utf8)) == nil, "a 900 MP image in an image element without a namespace is refused")
+    check(SVG.parse(Data(twoHrefs.utf8)) == nil, "a 900 MP image behind a second href is refused")
 }
 
 print(failures == 0 ? "✓ \(passed) checks passed" : "✗ \(failures) failed, \(passed) passed")

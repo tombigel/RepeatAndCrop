@@ -106,13 +106,29 @@ final class Workspace {
     @ObservationIgnored private var thumbCache: [String: (key: String, image: CGImage?)] = [:]
 
     /// A small picture of the artwork for lists.
+    /// Made in the background (decoding or drawing a file can be slow); nil until ready.
     func thumbnail(_ art: Project.Artwork) -> CGImage? {
+        _ = thumbsVersion // views redraw when a thumbnail arrives
         let k = Self.key(art)
         if let hit = thumbCache[art.id], hit.key == k { return hit.image }
-        let image = data(art).flatMap { EdgeColor.thumbnail(data: $0, page: art.source.page ?? 1) }
-        thumbCache[art.id] = (k, image)
-        return image
+        guard !pending.contains("t" + art.id + k), let data = data(art) else { return nil }
+        pending.insert("t" + art.id + k)
+        let id = art.id, page = art.source.page ?? 1
+        Task.detached(priority: .utility) {
+            let image = EdgeColor.thumbnail(data: data, page: page)
+            await MainActor.run {
+                self.thumbCache[id] = (k, image)
+                self.pending.remove("t" + id + k)
+                self.thumbsVersion += 1
+            }
+        }
+        return nil
     }
+
+    /// Bumped when a thumbnail or an edge colour arrives from the background.
+    private(set) var thumbsVersion = 0
+    private(set) var edgesVersion = 0
+    @ObservationIgnored private var pending: Set<String> = []
     /// The user removed an automatic background in this window: don't set it again.
     var autoBackgroundDeclined = false
     /// The colour the app last set automatically, to offer removing it.
@@ -142,18 +158,33 @@ final class Workspace {
         return i
     }
 
-    func edgeColor(_ art: Project.Artwork) -> String? {
+    /// The artwork's solid edge colour, worked out in the background. `ready` is false
+    /// while it is still being worked out.
+    func edgeColor(_ art: Project.Artwork) -> (ready: Bool, color: String?) {
         let k = Self.key(art)
-        if let hit = edgeCache[art.id], hit.key == k { return hit.color }
-        let c = data(art).flatMap { EdgeColor.of(data: $0, page: art.source.page ?? 1) }
-        edgeCache[art.id] = (k, c)
-        return c
+        if let hit = edgeCache[art.id], hit.key == k { return (true, hit.color) }
+        guard let data = data(art) else { return (true, nil) }
+        if !pending.contains("e" + art.id + k) {
+            pending.insert("e" + art.id + k)
+            let id = art.id, page = art.source.page ?? 1
+            Task.detached(priority: .utility) {
+                let c = EdgeColor.of(data: data, page: page)
+                await MainActor.run {
+                    self.edgeCache[id] = (k, c)
+                    self.pending.remove("e" + id + k)
+                    self.edgesVersion += 1
+                }
+            }
+        }
+        return (false, nil)
     }
 
     /// The one edge colour every artwork shares, or nil.
     func sharedEdgeColor(_ project: Project) -> String? {
         guard !project.artwork.isEmpty else { return nil }
-        let colors = project.artwork.map(edgeColor)
+        let results = project.artwork.map(edgeColor)
+        guard results.allSatisfy(\.ready) else { return nil } // asked again when they arrive
+        let colors = results.map(\.color)
         guard let first = colors.first ?? nil, colors.allSatisfy({ $0.map { EdgeColor.same($0, first) } ?? false }) else { return nil }
         return EdgeColor.isWhite(first) ? nil : first
     }
