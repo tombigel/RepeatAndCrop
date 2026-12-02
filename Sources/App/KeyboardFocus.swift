@@ -72,3 +72,26 @@ struct RingedPlainButtonStyle: ButtonStyle {
             .overlay(SubtleFocusRing(cornerRadius: cornerRadius))
     }
 }
+
+// MARK: - Tooltips
+
+/// A tooltip set on its own AppKit view, the size of the control. SwiftUI's `.help` loses
+/// track inside a toolbar item that holds several buttons (it shows a neighbour's text,
+/// or nothing); a plain `NSView.toolTip` per control is handled by AppKit itself.
+private struct NativeToolTip: NSViewRepresentable {
+    let text: String
+    func makeNSView(context: Context) -> NSView { let v = TipView(); v.toolTip = text; return v }
+    func updateNSView(_ view: NSView, context: Context) { if view.toolTip != text { view.toolTip = text } }
+
+    /// Never takes clicks: they go to the control under it.
+    final class TipView: NSView {
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+}
+
+extension View {
+    /// A tooltip for toolbar and bar controls (see `NativeToolTip`).
+    func toolTip(_ text: String) -> some View {
+        overlay(NativeToolTip(text: text).accessibilityHidden(true))
+    }
+}

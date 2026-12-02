@@ -70,7 +70,7 @@ struct BottomBar: View {
         .focusEffectDisabled()
         .foregroundStyle(open == item ? Color.accentColor : Color.primary)
         .background(open == item ? Color.accentColor.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 10))
-        .help("\(label): \(value)")
+        .toolTip("\(label): \(value)")
         .accessibilityLabel(label)
         .accessibilityValue(open == item ? "\(value), open" : value)
         .popover(isPresented: isOpen, arrowEdge: .top) {
@@ -398,7 +398,7 @@ struct ToolButtons: View {
         .focusEffectDisabled()
         .foregroundStyle(on ? Color.accentColor : Color.primary)
         .background(on ? Color.accentColor.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 10))
-        .help(label)
+        .toolTip(label)
         .accessibilityLabel(label)
         .accessibilityAddTraits(on ? .isSelected : [])
     }

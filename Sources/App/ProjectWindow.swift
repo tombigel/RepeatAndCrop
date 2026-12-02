@@ -293,7 +293,7 @@ struct ProjectWindow: View {
                 }
             }
             .buttonStyle(ToolbarTextButtonStyle())
-            .help("Artwork list (⌥⌘L)")
+            .toolTip("Artwork list (⌥⌘L)")
             .accessibilityLabel("Artwork list, \(document.project.artwork.count) artworks")
             .popover(isPresented: $showList, arrowEdge: .bottom) { artworkList.frame(width: 340).popoverSurface() }
             .focusEffectDisabled()   // the style draws a subtler ring
@@ -302,7 +302,7 @@ struct ProjectWindow: View {
         ToolbarItem(placement: .navigation) {
             Button { replacing = nil; importing = true } label: { Label("Add Artwork", systemImage: "plus").labelStyle(.iconOnly) }
                 .buttonStyle(ToolbarTextButtonStyle())
-                .help("Add artwork (⇧⌘A)")
+                .toolTip("Add artwork (⇧⌘A)")
                 .focusEffectDisabled()   // the style draws a subtler ring
         }
         .withoutGlass()
@@ -312,20 +312,20 @@ struct ProjectWindow: View {
                 Button { docStatus.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward").labelStyle(.iconOnly) }
                     .buttonStyle(ToolbarTextButtonStyle())
                     .disabled(!docStatus.canUndo)
-                    .help("Undo (⌘Z)")
+                    .toolTip("Undo (⌘Z)")
                 Button { docStatus.redo() } label: { Label("Redo", systemImage: "arrow.uturn.forward").labelStyle(.iconOnly) }
                     .buttonStyle(ToolbarTextButtonStyle())
                     .disabled(!docStatus.canRedo)
-                    .help("Redo (⇧⌘Z)")
+                    .toolTip("Redo (⇧⌘Z)")
                 Rectangle().fill(Color.primary.opacity(0.2)).frame(width: 1, height: 18).padding(.horizontal, 8)
                     .accessibilityHidden(true)
                 Button { printSheets() } label: { Label("Print", systemImage: "printer").labelStyle(.titleAndIcon) }
                     .buttonStyle(ToolbarTextButtonStyle())
-                    .help("Print (⌘P)")
+                    .toolTip("Print (⌘P)")
                     .disabled(document.project.artwork.isEmpty)
                 Button { export() } label: { Label("Export", systemImage: "square.and.arrow.up").labelStyle(.titleAndIcon) }
                     .buttonStyle(ToolbarTextButtonStyle())
-                    .help("Export as PDF or images (⌘E)")
+                    .toolTip("Export as PDF or images (⌘E)")
                     .disabled(document.project.artwork.isEmpty)
             }
             .focusEffectDisabled()   // the style draws a subtler ring
@@ -335,10 +335,10 @@ struct ProjectWindow: View {
             HStack(spacing: 0) {
                 SettingsLink { Label("Settings", systemImage: "gearshape").labelStyle(.iconOnly) }
                     .buttonStyle(ToolbarTextButtonStyle())
-                    .help("Settings (⌘,)")
+                    .toolTip("Settings (⌘,)")
                 Button { Credits.open(Credits.docs()) } label: { Label("Help", systemImage: "questionmark.circle").labelStyle(.iconOnly) }
                     .buttonStyle(ToolbarTextButtonStyle())
-                    .help("Help Docs Site (⌘?)")
+                    .toolTip("Help Docs Site (⌘?)")
                 // Only when there are messages; otherwise View ▸ Messages (⌥⌘M).
                 if !messages.isEmpty {
                     Button { showMessages.toggle() } label: {
@@ -346,7 +346,7 @@ struct ProjectWindow: View {
                     }
                     .buttonStyle(ToolbarTextButtonStyle())
                     .accessibilityLabel("Messages, \(messages.count)")
-                    .help("\(messages.count) messages")
+                    .toolTip("\(messages.count) messages")
                 }
             }
             // On the group, so View ▸ Messages opens it with or without the bell.
