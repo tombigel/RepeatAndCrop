@@ -210,7 +210,16 @@
 
     <section id="command-line">
       <h2>Command line</h2>
-      <p>The same engine runs in Terminal as <code>repeatcrop</code> (or <code>rnc</code>). It makes the same PDF the app does.</p>
+      <p>The same engine runs in Terminal as <code>repeatcrop</code> (or <code>rnc</code>). It makes the same PDF the app does, from the same options and the same project files.</p>
+      <h3>For scripts and AI agents</h3>
+      <p>The command line is built to be run by other programs as well as by people, so you can ask an AI agent such as Claude Code to "lay out these cards on A4 with 3 mm bleed and make a PDF", and it can do it for you:</p>
+      <ul>
+        <li>Every setting is a plain option, and sizes take names like <code>--sheet A4</code> or <code>--size "Business card"</code>.</li>
+        <li><code>--layout-json</code> and <code>--marks-json</code> print the layout and the crop marks as JSON, so a program can check the result before writing anything.</li>
+        <li>Warnings (low resolution, artwork that doesn't fit) go to stderr as <code>warning: CODE</code>, and <code>--strict</code> turns them into exit code 1.</li>
+        <li><code>--save-project</code> writes a project you can open and finish in the app, and <code>--project</code> runs one you saved in the app.</li>
+        <li>It never asks questions, opens windows or uses the network.</li>
+      </ul>
       <div class="cmd"><pre>repeatcrop card.png --size 85x55 --bleed 3 -o sheet.pdf</pre></div>
       <div class="cmd"><pre>repeatcrop a.pdf b.pdf --per-sheet 8 --marks outer,inner -o sheet.pdf</pre></div>
       <div class="cmd"><pre>repeatcrop card.png --layout "Business cards" -o sheet.pdf</pre></div>
