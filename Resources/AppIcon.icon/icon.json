@@ -1,0 +1,34 @@
+{
+  "fill" : {
+    "automatic-gradient" : "extended-srgb:0.17647,0.54118,0.35294,1.00000"
+  },
+  "groups" : [
+    {
+      "layers" : [
+        { "image-name" : "marks.svg", "name" : "marks" }
+      ],
+      "name" : "marks",
+      "translucency" : { "enabled" : false, "value" : 0 }
+    },
+    {
+      "layers" : [
+        { "image-name" : "tile.svg", "name" : "tile" },
+        { "image-name" : "tiles.svg", "name" : "tiles" },
+        { "image-name" : "sheet.svg", "name" : "sheet" }
+      ],
+      "name" : "sheet"
+    },
+    {
+      "layers" : [
+        { "image-name" : "grid.svg", "name" : "grid" }
+      ],
+      "name" : "mat",
+      "translucency" : { "enabled" : false, "value" : 0 }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : [
+      "macOS"
+    ]
+  }
+}
