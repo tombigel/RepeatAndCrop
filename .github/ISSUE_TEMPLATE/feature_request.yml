@@ -1,0 +1,11 @@
+name: Feature request
+description: An idea for Repeat & Crop
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: Describe the idea and the job it helps with (what you print, on which paper, how you cut it).
+    validations:
+      required: true

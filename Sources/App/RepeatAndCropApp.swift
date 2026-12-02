@@ -5,6 +5,8 @@ import SwiftUI
 
 struct RepeatAndCropApp: App {
     init() {
+        // Start with a new empty project, not the Open dialog, when nothing is opened.
+        UserDefaults.standard.register(defaults: ["NSShowAppCentricOpenPanelInsteadOfUntitledFile": false])
         ArtworkCheck.markLaunch()
         KeyboardFocus.shared.start()
         SyncWatcher.shared.start()
@@ -266,9 +268,18 @@ struct ProjectCommands: Commands {
             }
         }
 
+        CommandGroup(replacing: .appInfo) {
+            Button("About \(Credits.appName)") { Credits.showAboutPanel() }
+        }
         CommandGroup(replacing: .help) {
-            Button("Repeat & Crop Help") { openWindow(id: HelpView.windowID) }
+            Button("\(Credits.appName) Help") { openWindow(id: HelpView.windowID) }
                 .keyboardShortcut("?", modifiers: .command)
+            Divider()
+            Button("Release Notes") { Credits.open(Credits.releaseNotes) }
+            Button("GitHub") { Credits.open(Credits.repo) }
+            Divider()
+            Button("Report a Bug…") { Credits.open(Credits.bugReport) }
+            Button("Suggest a Feature…") { Credits.open(Credits.featureRequest) }
         }
     }
 

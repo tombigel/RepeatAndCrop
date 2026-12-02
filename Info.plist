@@ -4,30 +4,6 @@
 <dict>
 	<key>CFBundleDisplayName</key>
 	<string>Repeat &amp; Crop</string>
-	<key>CFBundleExecutable</key>
-	<string>RepeatAndCrop</string>
-	<key>CFBundleIdentifier</key>
-	<string>com.tombigel.RepeatAndCrop</string>
-	<key>CFBundleName</key>
-	<string>RepeatAndCrop</string>
-	<key>CFBundlePackageType</key>
-	<string>APPL</string>
-	<key>CFBundleShortVersionString</key>
-	<string>0.1.0</string>
-	<key>CFBundleVersion</key>
-	<string>1</string>
-	<key>LSApplicationCategoryType</key>
-	<string>public.app-category.graphics-design</string>
-	<key>LSMinimumSystemVersion</key>
-	<string>14.0</string>
-	<key>NSHighResolutionCapable</key>
-	<true/>
-	<key>NSHumanReadableCopyright</key>
-	<string>© 2026 Tom Bigelajzen</string>
-	<key>CFBundleIconFile</key>
-	<string>AppIcon</string>
-	<key>CFBundleIconName</key>
-	<string>AppIcon</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -45,17 +21,43 @@
 			<string>com.tombigel.RepeatAndCrop.editing</string>
 		</dict>
 	</array>
+	<key>CFBundleExecutable</key>
+	<string>RepeatAndCrop</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIconName</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.tombigel.RepeatAndCrop</string>
+	<key>CFBundleName</key>
+	<string>Repeat &amp; Crop</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.graphics-design</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 Tom Bigelajzen</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>
-			<key>UTTypeIdentifier</key>
-			<string>com.tombigel.repeatcrop.project</string>
-			<key>UTTypeDescription</key>
-			<string>Repeat &amp; Crop Project</string>
 			<key>UTTypeConformsTo</key>
 			<array>
 				<string>public.data</string>
 			</array>
+			<key>UTTypeDescription</key>
+			<string>Repeat &amp; Crop Project</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.tombigel.repeatcrop.project</string>
 			<key>UTTypeTagSpecification</key>
 			<dict>
 				<key>public.filename-extension</key>
@@ -65,7 +67,5 @@
 			</dict>
 		</dict>
 	</array>
-	<key>NSPrincipalClass</key>
-	<string>NSApplication</string>
 </dict>
 </plist>

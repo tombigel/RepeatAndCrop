@@ -152,6 +152,13 @@ struct HelpView: View {
                 .padding(28)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 0) {
+                    Divider()
+                    HelpFooter().padding(.horizontal, 28).padding(.vertical, 12)
+                }
+                .background(.bar)
+            }
         }
     }
 }
@@ -202,5 +209,24 @@ enum HelpBlock {
             }
         }
         return out
+    }
+}
+
+/// Who made it and where to go next, as in Choose With's Help.
+private struct HelpFooter: View {
+    var body: some View {
+        HStack(spacing: 4) {
+            Text("Made by \(Credits.author) · Version \(Credits.version)")
+                .foregroundStyle(.secondary)
+            Spacer()
+            HStack(spacing: 4) {
+                Link(Credits.websiteName, destination: Credits.website)
+                Text("·").foregroundStyle(.secondary).accessibilityHidden(true)
+                Link("GitHub", destination: Credits.repo)
+                Text("·").foregroundStyle(.secondary).accessibilityHidden(true)
+                Link("Report a bug", destination: Credits.bugReport)
+            }
+        }
+        .font(.callout)
     }
 }

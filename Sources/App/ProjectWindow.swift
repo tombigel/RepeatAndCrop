@@ -11,7 +11,7 @@ struct ProjectWindow: View {
     /// REPEATCROP_OPEN_POPOVER=size (etc.) opens that popover at launch, so a screenshot
     /// can check it without UI scripting.
     @State private var openBar: BarItem? = ProcessInfo.processInfo.environment["REPEATCROP_OPEN_POPOVER"].flatMap(BarItem.init(rawValue:))
-    /// REPEATCROP_OPEN_SETTINGS=1 / REPEATCROP_OPEN_HELP=1 open Settings or Help at launch (for screenshots).
+    /// REPEATCROP_OPEN_SETTINGS / _HELP / _ABOUT=1 open Settings, Help or About at launch (for screenshots).
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
     @State private var showList = false
@@ -160,6 +160,7 @@ struct ProjectWindow: View {
                 let env = ProcessInfo.processInfo.environment
                 if env["REPEATCROP_OPEN_SETTINGS"] != nil { openSettings() }
                 if env["REPEATCROP_OPEN_HELP"] != nil { openWindow(id: HelpView.windowID) }
+                if env["REPEATCROP_OPEN_ABOUT"] != nil { Credits.showAboutPanel() }
             }
             .alert("Save Layout as Preset", isPresented: $savingLayout) {
                 TextField("Name", text: $layoutName)

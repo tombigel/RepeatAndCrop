@@ -72,7 +72,7 @@ enum MacPreferences {
 
 /// Export, Import and the pieces sync shares with them.
 enum SettingsFile {
-    static let appName = "Repeat & Crop"
+    static let appName = Credits.appName
 
     static func computerName() -> String { Host.current().localizedName ?? "a Mac" }
 
