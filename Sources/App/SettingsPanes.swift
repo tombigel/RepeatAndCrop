@@ -11,10 +11,10 @@ struct SettingsFileSection: View {
     @State private var message: String?
 
     var body: some View {
-        Section("Settings") {
+        Section("iCloud Drive") {
             Toggle(isOn: Binding(get: { syncOn }, set: { setSync($0) })) {
                 Text("Sync through iCloud Drive")
-                Text("Layouts, sizes and these settings, the same on every Mac where sync is on.")
+                Text("Layouts, sizes and settings stay the same on every Mac where sync is on.")
             }
             .disabled(!Sync.isAvailable && !syncOn)
             if syncOn {
@@ -34,6 +34,10 @@ struct SettingsFileSection: View {
             } else if !Sync.isAvailable {
                 Text("Turn on iCloud Drive in System Settings to sync.").font(.callout).foregroundStyle(.secondary)
             }
+        }
+        Section("Export and import") {
+            Text("A file with your layouts, sizes and settings, to keep or to bring to another Mac. Import backs up your current settings first.")
+                .font(.callout).foregroundStyle(.secondary)
             HStack {
                 Button("Export…") { exportSettings() }
                     .help("Save your layouts, sizes and settings to a file")
@@ -160,106 +164,88 @@ struct SettingsFileSection: View {
 
 // MARK: - Layouts
 
-/// Layout presets (§11): the list, which one new projects start from, rename and delete.
-/// Layouts are made from a project (Layout ▸ Save Layout as Preset…), not edited here.
+/// Layout presets (§11): which one new projects start with, and the list to rename and
+/// delete. Layouts are made from a project (Layout ▸ Save Layout as Preset…), not here.
 struct LayoutsPane: View {
     @State private var presets = Presets(user: PresetsFile())
-    @State private var selection: String?
     @State private var error: String?
-    @State private var renaming = ""
+    @State private var renaming: String?
+    @State private var newName = ""
 
     var body: some View {
         UnitsReader { units in
-            HStack(alignment: .top, spacing: 16) {
-                VStack(spacing: 0) {
-                    List(selection: $selection) {
-                        ForEach(presets.listLayouts(), id: \.preset.name) { row in
-                            HStack {
-                                Text(row.preset.name)
-                                Spacer()
-                                if row.isDefault {
-                                    Text("Default").font(.caption).foregroundStyle(.secondary)
-                                } else if !row.custom {
-                                    Text("built in").font(.caption).foregroundStyle(.secondary)
+            Form {
+                Section {
+                    Picker("New projects start with", selection: Binding(get: { presets.defaultLayout.name }, set: { name in
+                        change { try $0.setDefaultLayout(name) }
+                    })) {
+                        ForEach(presets.listLayouts(), id: \.preset.name) { Text($0.preset.name).tag($0.preset.name) }
+                    }
+                }
+                Section {
+                    ForEach(presets.listLayouts(), id: \.preset.name) { row in
+                        HStack(spacing: 10) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 6) {
+                                    Text(row.preset.name)
+                                    if row.isDefault {
+                                        Text("Default").font(.caption).foregroundStyle(.secondary)
+                                            .padding(.horizontal, 6).padding(.vertical, 1)
+                                            .background(Color.secondary.opacity(0.15), in: Capsule())
+                                    }
                                 }
+                                Text(LayoutsPane.summary(row.preset.layout.project, units: units))
+                                    .font(.caption).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
-                            .tag(row.preset.name)
-                            .accessibilityElement(children: .combine)
+                            Spacer()
+                            if row.custom {
+                                Button { newName = row.preset.name; renaming = row.preset.name } label: {
+                                    Image(systemName: "pencil").frame(width: 24, height: 24).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.borderless)
+                                .help("Rename")
+                                .accessibilityLabel("Rename \(row.preset.name)")
+                                Button { delete(row.preset.name, isDefault: row.isDefault) } label: {
+                                    Image(systemName: "trash").frame(width: 24, height: 24).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.borderless)
+                                .help("Delete")
+                                .accessibilityLabel("Delete \(row.preset.name)")
+                            } else {
+                                Text("Built in").font(.caption).foregroundStyle(.secondary)
+                            }
                         }
+                        .padding(.vertical, 2)
                     }
-                    .frame(width: 190, height: 300)
-                    HStack(spacing: 0) {
-                        Button { delete() } label: { Image(systemName: "minus").frame(width: 24, height: 22) }
-                            .disabled(selected?.custom != true)
-                            .help("Delete the selected layout")
-                            .accessibilityLabel("Delete the selected layout")
-                        Spacer()
-                    }
-                    .buttonStyle(.borderless)
-                    .padding(.top, 4)
+                } header: {
+                    Text("Layouts")
+                } footer: {
+                    Text("To add one, set up a project the way you like it, then use Save Layout as Preset… in the Layout menu. Apply Layout, in the same menu, puts a layout on a project.")
+                        .font(.callout).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                if let row = selected {
-                    detail(row, units: units)
-                } else {
-                    Text("Choose a layout").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+                if let error {
+                    Label(error, systemImage: "exclamationmark.triangle").font(.callout)
+                        .onAppear { AccessibilityNotification.Announcement(error).post() }
                 }
             }
-            .padding(20)
+            .formStyle(.grouped)
         }
-        .frame(height: 380)
-        .onAppear { reload() }
-        .onReceive(NotificationCenter.default.publisher(for: .settingsChanged)) { _ in reload() }
-        .onChange(of: selection) { renaming = selection ?? "" }
-    }
-
-    private var selected: (preset: LayoutPreset, custom: Bool, isDefault: Bool)? {
-        presets.listLayouts().first { Presets.same($0.preset.name, selection ?? "") }
-    }
-
-    @ViewBuilder
-    private func detail(_ row: (preset: LayoutPreset, custom: Bool, isDefault: Bool), units: Units) -> some View {
-        let project = row.preset.layout.project
-        VStack(alignment: .leading, spacing: 12) {
-            if row.custom {
-                TextField("Name", text: $renaming)
-                    .onSubmit { rename(row.preset.name) }
-                    .accessibilityLabel("Layout name")
-            } else {
-                Text(row.preset.name).font(.headline)
-            }
-            Text(LayoutsPane.summary(project, units: units)).font(.callout).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            if !row.custom {
-                Text("Built in.").font(.callout).foregroundStyle(.secondary)
-            }
-            HStack {
-                Button("Use for New Projects") { change { try $0.setDefaultLayout(row.preset.name) } }
-                    .disabled(row.isDefault)
-                if row.isDefault {
-                    Text("New projects start with this layout.").font(.callout).foregroundStyle(.secondary)
-                }
-            }
-            Text("To add a layout, set up a project the way you like it and choose Layout ▸ Save Layout as Preset…. Layout ▸ Apply Layout puts one on a project.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            if let error {
-                Label(error, systemImage: "exclamationmark.triangle").font(.callout)
-                    .onAppear { AccessibilityNotification.Announcement(error).post() }
-            }
-            Spacer()
+        .onAppear { presets = PresetsStore.loadSeeded() }
+        .onReceive(NotificationCenter.default.publisher(for: .settingsChanged)) { _ in presets = PresetsStore.loadSeeded() }
+        .alert("Rename Layout", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Name", text: $newName)
+            Button("Rename") { rename() }
+            Button("Cancel", role: .cancel) { renaming = nil }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// "A4 portrait · 85 × 55 mm, fills the sheet · bleed 3 mm · Page edges".
+    /// "A4 portrait · 85 × 55 mm, fills the sheet · bleed 3 mm · marks: Page edges".
     static func summary(_ p: Project, units: Units) -> String {
         let sheet = (p.sheet.size.preset ?? units.format(p.sheet.size.w, p.sheet.size.h)) + " " + p.sheet.orientation.rawValue
         return [sheet, SizePhrase.describe(p, units: units), "bleed " + units.format(p.grid.bleed), "marks: " + MarksPreset.of(p.marks).label]
             .joined(separator: " · ")
-    }
-
-    private func reload() {
-        presets = PresetsStore.loadSeeded()
-        if selected == nil { selection = presets.defaultLayout.name }
     }
 
     private func change(_ edit: (inout Presets) throws -> Void) {
@@ -276,43 +262,21 @@ struct LayoutsPane: View {
         }
     }
 
-    private func delete() {
-        guard let row = selected, row.custom else { return }
+    private func delete(_ name: String, isDefault: Bool) {
         let alert = NSAlert()
-        alert.messageText = "Delete the layout “\(row.preset.name)”?"
-        alert.informativeText = row.isDefault ? "New projects will start with Standard." : "Projects made with it keep their settings."
+        alert.messageText = "Delete the layout “\(name)”?"
+        alert.informativeText = isDefault ? "New projects will start with Standard." : "Projects made with it keep their settings."
         alert.addButton(withTitle: "Delete")
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        change { try $0.deleteLayout(row.preset.name) }
-        selection = presets.defaultLayout.name
+        change { try $0.deleteLayout(name) }
     }
 
-    private func rename(_ old: String) {
-        let new = renaming.trimmingCharacters(in: .whitespaces)
-        guard !new.isEmpty, new != old else { renaming = old; return }
+    private func rename() {
+        guard let old = renaming else { return }
+        renaming = nil
+        let new = newName.trimmingCharacters(in: .whitespaces)
+        guard !new.isEmpty, new != old else { return }
         change { try $0.renameLayout(old, to: new) }
-        if error == nil { selection = new } else { renaming = old }
-    }
-}
-
-// MARK: - Bar icons as images (Settings tabs)
-
-extension BarIcon {
-    /// The icon as a template image, for places that take only an image.
-    @MainActor static func image(_ item: BarItem, size: CGFloat = 14) -> NSImage {
-        let renderer = ImageRenderer(content: BarIcon(item: item).frame(width: size, height: size).foregroundStyle(.black))
-        renderer.scale = 2
-        let image = renderer.nsImage ?? NSImage(size: NSSize(width: size, height: size))
-        image.isTemplate = true
-        return image
-    }
-
-    /// A system symbol drawn as small as the bar icons, for the same row of tabs.
-    @MainActor static func symbol(_ name: String, pointSize: CGFloat = 13) -> NSImage {
-        let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: pointSize, weight: .regular)) ?? NSImage()
-        image.isTemplate = true
-        return image
     }
 }

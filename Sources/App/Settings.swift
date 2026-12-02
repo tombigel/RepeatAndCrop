@@ -49,18 +49,55 @@ enum AppDefaults {
     }
 }
 
+/// Settings: a sidebar of panes, as in Claude's settings and System Settings.
 struct SettingsView: View {
     static let tabKey = "settingsTab"
-    enum Tab: String { case general, layouts, sizes }
+    enum Tab: String, CaseIterable, Identifiable {
+        case general, layouts, sizes, sync
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .general: return "General"
+            case .layouts: return "Layouts"
+            case .sizes: return "Sizes"
+            case .sync: return "Sync"
+            }
+        }
+    }
     @AppStorage(tabKey) private var tab = Tab.general.rawValue
 
+    private var selected: Tab { Tab(rawValue: tab) ?? .general }
+
     var body: some View {
-        TabView(selection: Binding(get: { Tab(rawValue: tab)?.rawValue ?? Tab.general.rawValue }, set: { tab = $0 })) {
-            GeneralSettings().tabItem { Label { Text("General") } icon: { Image(nsImage: BarIcon.symbol("gearshape")) } }.tag(Tab.general.rawValue)
-            LayoutsPane().tabItem { Label { Text("Layouts") } icon: { Image(nsImage: BarIcon.image(.size)) } }.tag(Tab.layouts.rawValue)
-            SizesPane().tabItem { Label { Text("Sizes") } icon: { Image(nsImage: BarIcon.image(.sheet)) } }.tag(Tab.sizes.rawValue)
+        NavigationSplitView {
+            List(Tab.allCases, selection: Binding(get: { selected }, set: { tab = ($0 ?? .general).rawValue })) { t in
+                Label { Text(t.title) } icon: { icon(t) }
+                    .tag(t)
+            }
+            .navigationSplitViewColumnWidth(min: 200, ideal: 210, max: 240)
+            .toolbar(removing: .sidebarToggle)
+        } detail: {
+            Group {
+                switch selected {
+                case .general: GeneralSettings()
+                case .layouts: LayoutsPane()
+                case .sizes: SizesPane()
+                case .sync: Form { SettingsFileSection() }.formStyle(.grouped)
+                }
+            }
+            .navigationTitle(selected.title)
         }
-        .frame(width: 560)
+        .frame(width: 740, height: 560)
+    }
+
+    /// System symbols, so they tint and dim together with the window.
+    @ViewBuilder private func icon(_ t: Tab) -> some View {
+        switch t {
+        case .general: Image(systemName: "gearshape")
+        case .layouts: Image(systemName: "square.grid.2x2")
+        case .sizes: Image(systemName: "ruler")
+        case .sync: Image(systemName: "icloud")
+        }
     }
 }
 
@@ -102,10 +139,8 @@ private struct GeneralSettings: View {
                     .font(.callout).foregroundStyle(.secondary)
                 NumberField(title: "Warn below", value: $lowDPI, suffix: "dpi", range: 50...1200, step: 10, digits: 0)
             }
-            SettingsFileSection()
         }
         .formStyle(.grouped)
-        .frame(height: 560)
     }
 }
 
@@ -121,14 +156,16 @@ private struct SizesPane: View {
 
     var body: some View {
         UnitsReader { units in
-            VStack(alignment: .leading, spacing: 10) {
-                Picker("Kind", selection: $kind) {
-                    Text("Sheet sizes").tag(PresetKind.sheet)
-                    Text("Artwork sizes").tag(PresetKind.artwork)
+            Form {
+                Section {
+                    Picker("Kind", selection: $kind) {
+                        Text("Sheet sizes").tag(PresetKind.sheet)
+                        Text("Artwork sizes").tag(PresetKind.artwork)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                List {
+                Section {
                     ForEach(rows(), id: \.name) { r in
                         HStack {
                             Button { toggle { try $0.setFavourite(kind, r.name, !r.favourite) } } label: {
@@ -159,21 +196,26 @@ private struct SizesPane: View {
                             }
                         }
                     }
+                } footer: {
+                    Text("Starred sizes come first in menus. Hidden sizes still work when a project names them.")
+                        .font(.callout).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(height: 230)
-                HStack {
-                    TextField("Name", text: $name).frame(width: 150)
+                Section(kind == .sheet ? "Add a sheet size" : "Add an artwork size") {
+                    TextField("Name", text: $name)
                     LengthField(title: "Width", mm: $w, range: 1...5000)
                     LengthField(title: "Height", mm: $h, range: 1...5000)
-                    Button("Add") { add() }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    HStack {
+                        if let error {
+                            Label(error, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.primary)
+                                .onAppear { AccessibilityNotification.Announcement(error).post() }
+                        }
+                        Spacer()
+                        Button("Add") { add() }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
                 }
-                if let error {
-                    Label(error, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.primary)
-                        .onAppear { AccessibilityNotification.Announcement(error).post() }
-                }
-                Text("Hidden sizes still work when a project names them. Export and Import are in General.").font(.caption).foregroundStyle(.secondary)
             }
-            .padding(20)
+            .formStyle(.grouped)
         }
         .onAppear { presets = PresetsStore.loadSeeded() }
     }

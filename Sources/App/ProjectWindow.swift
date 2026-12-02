@@ -11,6 +11,8 @@ struct ProjectWindow: View {
     /// REPEATCROP_OPEN_POPOVER=size (etc.) opens that popover at launch, so a screenshot
     /// can check it without UI scripting.
     @State private var openBar: BarItem? = ProcessInfo.processInfo.environment["REPEATCROP_OPEN_POPOVER"].flatMap(BarItem.init(rawValue:))
+    /// REPEATCROP_OPEN_SETTINGS=1 opens Settings at launch (for screenshots).
+    @Environment(\.openSettings) private var openSettings
     @State private var showList = false
     @State private var docStatus = DocumentStatus()
     @State private var announcedSummary: String?
@@ -153,6 +155,7 @@ struct ProjectWindow: View {
             .background(WindowReader { docStatus.attach($0) })
             .focusedSceneValue(\.workspace, workspace)
             .focusedSceneValue(\.windowActions, actions(editing: editing, group: group))
+            .onAppear { if ProcessInfo.processInfo.environment["REPEATCROP_OPEN_SETTINGS"] != nil { openSettings() } }
             .alert("Save Layout as Preset", isPresented: $savingLayout) {
                 TextField("Name", text: $layoutName)
                 Button("Save") { saveLayout() }
