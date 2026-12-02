@@ -27,7 +27,7 @@ brew trust tombigel/tap
 brew install --cask repeat-and-crop
 ```
 
-This installs the app and the `repeatcrop` command line (also `rnc`). Requires macOS 13 or later.
+This installs the app and the `repeatcrop` command line (also `rnc`). Requires macOS 14 or later.
 
 ## How it's built
 

@@ -77,7 +77,7 @@ git push -q origin main "v$VERSION"
 BODY="$NOTES
 
 ### Install
-\`brew install --cask repeat-and-crop\` (or \`brew upgrade --cask repeat-and-crop\`), or download **RepeatAndCrop-$VERSION.zip** below, unzip, and move **RepeatAndCrop.app** to Applications. Signed with a Developer ID and notarized by Apple. Requires macOS 13 or later.
+\`brew install --cask repeat-and-crop\` (or \`brew upgrade --cask repeat-and-crop\`), or download **RepeatAndCrop-$VERSION.zip** below, unzip, and move **RepeatAndCrop.app** to Applications. Signed with a Developer ID and notarized by Apple. Requires macOS 14 or later.
 
 SHA-256: \`$SHA\` (\`RepeatAndCrop-$VERSION-homebrew.zip\` is the same file, for Homebrew installs.)"
 gh release create "v$VERSION" "$ZIP" "$BREW_ZIP" --repo "$REPO" --title "Repeat & Crop $VERSION" --notes "$BODY"
