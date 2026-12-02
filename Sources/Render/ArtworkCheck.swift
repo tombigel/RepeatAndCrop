@@ -65,12 +65,15 @@ enum ArtworkCheck {
         /// One drawing at preview size, in milliseconds.
         var drawMS: Double = 0
         var failure: Failure?
+        /// The helper's highest memory footprint in MB, as it reports it.
+        var peakMB: Double?
     }
 
     private struct Header: Codable {
         var info: ArtworkInfo?
         var drawMS: Double
         var failure: Failure?
+        var peakMB: Double?
     }
 
     // MARK: Helper side
@@ -91,7 +94,8 @@ enum ArtworkCheck {
             if data.count > ArtworkLimits.maxFileBytes { break }
         }
         let outcome = check(data, page: page)
-        let header = Header(info: outcome.info, drawMS: outcome.drawMS, failure: outcome.failure)
+        // Its own peak footprint: a check faster than the parent's sampling still counts.
+        let header = Header(info: outcome.info, drawMS: outcome.drawMS, failure: outcome.failure, peakMB: peakFootprintMB(getpid()))
         guard let frame = encode(header: header, proxy: outcome.proxy, pdf: outcome.pdf) else { return 1 }
         do { try FileHandle.standardOutput.write(contentsOf: frame) } catch { return 1 }
         return 0
@@ -269,10 +273,10 @@ enum ArtworkCheck {
             i += n
         }
         guard i == data.endIndex, let header = try? JSONDecoder().decode(Header.self, from: parts[0]) else { return nil }
-        if let f = header.failure { return Outcome(drawMS: header.drawMS, failure: f) }
+        if let f = header.failure { return Outcome(drawMS: header.drawMS, failure: f, peakMB: header.peakMB) }
         guard let info = header.info else { return nil }
         return Outcome(info: info, proxy: parts[1].isEmpty ? nil : parts[1], pdf: parts[2].isEmpty ? nil : parts[2],
-                       drawMS: header.drawMS, failure: nil)
+                       drawMS: header.drawMS, failure: nil, peakMB: header.peakMB)
     }
 
     // MARK: App side
@@ -363,7 +367,17 @@ enum ArtworkCheck {
             return Outcome(failure: process.terminationStatus == SIGXCPU ? .tooSlow : .crashed)
         }
         guard process.terminationStatus == 0, let outcome = decode(reply.data) else { return Outcome(failure: .crashed) }
+        if let peak = outcome.peakMB, peak > memoryLimitMB { return Outcome(failure: .tooLarge) }
         return outcome
+    }
+
+    /// The most memory the process has had so far, in MB.
+    private static func peakFootprintMB(_ pid: pid_t) -> Double? {
+        var info = rusage_info_v4()
+        let r = withUnsafeMutablePointer(to: &info) { p in
+            p.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V4, $0) }
+        }
+        return r == 0 ? Double(info.ri_lifetime_max_phys_footprint) / 1_048_576 : nil
     }
 
     /// The process's memory footprint in MB (what Activity Monitor shows as Memory).
