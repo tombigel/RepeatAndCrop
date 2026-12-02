@@ -33,6 +33,8 @@ BUILD_ONLY=1 ./build.sh          # build into build/
 
 ## Next
 
+0. Security reviews (3 rounds, Dec 2026) closed every parser and limit bypass found; what remains is render cost that limits alone can't bound (CoreSVG/CGPDF on crafted but in-limit SVG/PDF: nested form XObjects, huge content streams, many masked or translucent elements, 5,000 copies of a heavy SVG). Proposed: render artwork in a helper process (the binary itself, a hidden `--render-artwork` mode) with a time and memory budget, render each SVG once to a one-page PDF and place it, scan PDFs with CGPDFScanner for complexity before accepting them, and keep Workspace.compute off the main thread. Needs the user's go-ahead (design change).
+
 1. UX review with the user (features done: everything in the UX direction tab).
 2. App polish: the temporary unit-switch key, dark-mode and VoiceOver passes on every screen.
 3. A `render` fixture in the spec (PDF structure), then a check against it here.

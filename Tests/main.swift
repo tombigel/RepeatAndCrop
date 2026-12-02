@@ -745,7 +745,7 @@ do {
     check(Inspector.inspect(data: pngHeader(25_000, 20_000), id: "b") == nil, "a 500 MP image is refused")
     // CSS references to anything but the document or data: are neutralised.
     let css = SVG.cleanCSS("fill: url(http://x/a.svg#p); @import url('http://x/s.css'); stroke: url(#ok); background: url(data:image/png;base64,AA)")
-    check(!css.contains("http") && css.contains("url(#ok)") && css.contains("data:image/png"), "CSS url() and @import cleaned: \(css)")
+    check(!css.contains("http") && css.contains("url(#ok)") && !css.contains("data:"), "CSS url() other than #id and @import cleaned: \(css)")
 }
 
 // A huge comment doesn't stall the SVG parser (Foundation's is very slow on one > 10 MB).

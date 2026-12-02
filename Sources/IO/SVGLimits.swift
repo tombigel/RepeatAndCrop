@@ -42,6 +42,8 @@ enum SVGLimits {
         enum Selector { case type(String), cls(String), id(String), any }
         var selectors: [Selector]
         var targets: [XMLElement]
+        /// Targets given by marker-mid (drawn at every vertex).
+        var perVertex: [XMLElement] = []
 
         func matches(_ e: XMLElement) -> Bool {
             selectors.contains { s in
@@ -68,17 +70,19 @@ enum SVGLimits {
             for block in css.split(separator: "}") {
                 let parts = block.split(separator: "{", maxSplits: 1)
                 guard parts.count == 2 else { continue }
-                var targets: [XMLElement] = []
+                var targets: [XMLElement] = [], perVertex: [XMLElement] = []
                 for decl in parts[1].split(separator: ";") {
                     let kv = decl.split(separator: ":", maxSplits: 1)
-                    guard kv.count == 2, urlProperties.contains(kv[0].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) else { continue }
+                    let prop = kv.first?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+                    guard kv.count == 2, urlProperties.contains(prop) else { continue }
                     let value = String(kv[1])
                     let range = NSRange(value.startIndex..., in: value)
                     for m in urlRef.matches(in: value, range: range) {
-                        if let r = Range(m.range(at: 1), in: value), let t = byID[String(value[r])] { targets.append(t) }
+                        guard let r = Range(m.range(at: 1), in: value), let t = byID[String(value[r])] else { continue }
+                        if prop == "marker-mid" { perVertex.append(t) } else { targets.append(t) }
                     }
                 }
-                guard !targets.isEmpty else { continue }
+                guard !targets.isEmpty || !perVertex.isEmpty else { continue }
                 let selectors: [StyleRule.Selector] = parts[0].split(separator: ",").map { raw in
                     let sel = raw.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard simpleSelector.firstMatch(in: sel, range: NSRange(sel.startIndex..., in: sel)) != nil else { return .any }
@@ -87,7 +91,7 @@ enum SVGLimits {
                     if sel.hasPrefix("#") { return .id(String(sel.dropFirst())) }
                     return .type(sel)
                 }
-                rules.append(StyleRule(selectors: selectors, targets: targets))
+                rules.append(StyleRule(selectors: selectors, targets: targets, perVertex: perVertex))
             }
         }
         return rules
@@ -99,28 +103,42 @@ enum SVGLimits {
     /// Elements named by url(#id) in the counted properties (attributes or style).
     private static func urlTargets(_ e: XMLElement, _ byID: [String: XMLElement]) -> [XMLElement] {
         var found: [XMLElement] = []
-        func scan(_ value: String) {
+        func scan(_ value: String, property: String) {
             let range = NSRange(value.startIndex..., in: value)
             for m in urlRef.matches(in: value, range: range) {
-                if let r = Range(m.range(at: 1), in: value), let t = byID[String(value[r])] { found.append(t) }
+                guard let r = Range(m.range(at: 1), in: value), let t = byID[String(value[r])] else { continue }
+                // marker-mid draws its marker at every vertex.
+                let times = property == "marker-mid" ? vertices(e) : 1
+                found.append(contentsOf: repeatElement(t, count: min(times, maxInstances + 1)))
             }
         }
         for attr in e.attributes ?? [] {
             let name = (attr.localName ?? attr.name ?? "").lowercased()
             guard let value = attr.stringValue, value.contains("url(") else { continue }
             if urlProperties.contains(name) {
-                scan(value)
+                scan(value, property: name)
             } else if name == "style" {
                 // Only declarations of the counted properties.
                 for decl in value.split(separator: ";") {
                     let parts = decl.split(separator: ":", maxSplits: 1)
-                    if parts.count == 2, urlProperties.contains(parts[0].trimmingCharacters(in: .whitespaces).lowercased()) {
-                        scan(String(parts[1]))
-                    }
+                    let prop = parts.first?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
+                    if parts.count == 2, urlProperties.contains(prop) { scan(String(parts[1]), property: prop) }
                 }
             }
         }
         return found
+    }
+
+    /// Vertices of a path, polyline or polygon: half the numbers in d or points (≥ 1).
+    static func vertices(_ e: XMLElement) -> Int {
+        guard let text = e.attribute(forName: "d")?.stringValue ?? e.attribute(forName: "points")?.stringValue else { return 1 }
+        var numbers = 0, inNumber = false
+        for c in text.utf8 {
+            let isPart = (c >= 0x30 && c <= 0x39) || c == 0x2E
+            if isPart && !inNumber { numbers += 1 }
+            inNumber = isPart
+        }
+        return max(1, numbers / 2)
     }
 
     /// Instance count of the root (each element 1; a `use` adds its target's count),
@@ -135,7 +153,10 @@ enum SVGLimits {
             var d = (e.children ?? []).compactMap { $0 as? XMLElement }
             if let t = useTarget(e, byID) { d.append(t) }
             d += urlTargets(e, byID)
-            for r in rules where r.matches(e) { d += r.targets }
+            for r in rules where r.matches(e) {
+                d += r.targets
+                for t in r.perVertex { d.append(contentsOf: repeatElement(t, count: min(vertices(e), maxInstances + 1))) }
+            }
             return d
         }
         while let (e, expanded) = stack.popLast() {

@@ -144,6 +144,23 @@ enum SVG {
     }
 
     /// `svg_text` and `svg_content_removed` (step 8), in document order of first finding.
+    /// SMIL animation elements (lower-cased local names); removed (§9 step 6).
+    static let animationElements: Set<String> = ["animate", "set", "animatetransform", "animatemotion", "animatecolor", "discard"]
+
+    /// CSS that §9 step 6 removes: url() with anything but #id, animation properties,
+    /// @keyframes — in a style attribute, a presentation attribute, or a style element.
+    static func hasCSSRemovals(_ e: XMLElement) -> Bool {
+        var texts = (e.attributes ?? []).compactMap { $0.stringValue }
+        if (e.localName ?? "").lowercased() == "style" { texts.append(e.stringValue ?? "") }
+        for t in texts {
+            let l = t.lowercased()
+            if l.contains("@keyframes") || l.range(of: #"(^|[;{\s])animation(-[a-z-]+)?\s*:"#, options: .regularExpression) != nil { return true }
+            if let re = try? NSRegularExpression(pattern: #"url\(\s*['"]?\s*(?!#)"#, options: .caseInsensitive),
+               re.firstMatch(in: l, range: NSRange(l.startIndex..., in: l)) != nil { return true }
+        }
+        return false
+    }
+
     /// A `filter` attribute or style declaration.
     static func hasFilterProperty(_ e: XMLElement) -> Bool {
         if e.attribute(forName: "filter") != nil { return true }
@@ -172,6 +189,8 @@ enum SVG {
         func visit(_ e: XMLElement) {
             if isSVG(e, "text") { text = true }
             if isSVG(e, "script") || isSVG(e, "foreignObject") || isSVG(e, "filter") { removed = true }
+            if animationElements.contains((e.localName ?? "").lowercased()) { removed = true }
+            if hasCSSRemovals(e) { removed = true }
             if hasFilterProperty(e) { removed = true }
             if (e.localName ?? "") == "image", [hrefs(e).plain, hrefs(e).xlink].compactMap({ $0 }).contains(where: isUnsupportedDataImage) { removed = true }
             for attr in e.attributes ?? [] where namespaceOf(attr) == nil && (attr.prefix?.isEmpty ?? true) {
@@ -316,7 +335,7 @@ enum SVG {
             let value = (attr.stringValue ?? "").trimmingCharacters(in: trimSet).lowercased()
             if name.hasPrefix("on") || (name == "href" && !value.hasPrefix("#") && !value.hasPrefix("data:")) {
                 element.removeAttribute(forName: attr.name ?? "")
-            } else if value.contains("url(") || value.contains("@import"), let raw = attr.stringValue {
+            } else if value.contains("url(") || value.contains("@import") || value.contains("animation"), let raw = attr.stringValue {
                 // style="…", fill="url(…)": only same-document and data: references stay.
                 attr.stringValue = cleanCSS(raw)
             }
@@ -333,14 +352,14 @@ enum SVG {
             guard let e = child as? XMLElement else {
                 // Text inside <style>: the same CSS cleaning.
                 if (element.localName ?? "").lowercased() == "style", let text = child.stringValue,
-                   text.lowercased().contains("url(") || text.lowercased().contains("@import") {
+                   text.lowercased().contains("url(") || text.lowercased().contains("@import") || text.lowercased().contains("animation") || text.lowercased().contains("@keyframes") {
                     child.stringValue = cleanCSS(text)
                 }
                 continue
             }
             let local = (e.localName ?? "").lowercased()
             let dataImage = local == "image" && [hrefs(e).plain, hrefs(e).xlink].compactMap { $0 }.contains(where: isUnsupportedDataImage)
-            if local == "script" || local == "foreignobject" || local == "filter" || dataImage {
+            if local == "script" || local == "foreignobject" || local == "filter" || dataImage || animationElements.contains(local) {
                 e.detach()
             } else {
                 sanitize(e)
@@ -352,10 +371,17 @@ enum SVG {
     /// `url(#none)`, and `@import` rules are dropped. The renderers fetch nothing anyway.
     static func cleanCSS(_ css: String) -> String {
         var out = css
-        if let re = try? NSRegularExpression(pattern: #"url\(\s*(['"]?)\s*(?!#|data:)[^)]*\)"#, options: .caseInsensitive) {
+        if let re = try? NSRegularExpression(pattern: #"url\(\s*(['"]?)\s*(?!#)[^)]*\)?"#, options: .caseInsensitive) {
             out = re.stringByReplacingMatches(in: out, range: NSRange(out.startIndex..., in: out), withTemplate: "url(#none)")
         }
         if let re = try? NSRegularExpression(pattern: #"@import[^;]*;?"#, options: .caseInsensitive) {
+            out = re.stringByReplacingMatches(in: out, range: NSRange(out.startIndex..., in: out), withTemplate: "")
+        }
+        // Animation: @keyframes blocks and animation… declarations.
+        if let re = try? NSRegularExpression(pattern: #"@keyframes[^{]*\{(?:[^{}]*\{[^}]*\})*[^}]*\}"#, options: .caseInsensitive) {
+            out = re.stringByReplacingMatches(in: out, range: NSRange(out.startIndex..., in: out), withTemplate: "")
+        }
+        if let re = try? NSRegularExpression(pattern: #"animation(-[a-z-]+)?\s*:[^;}]*;?"#, options: .caseInsensitive) {
             out = re.stringByReplacingMatches(in: out, range: NSRange(out.startIndex..., in: out), withTemplate: "")
         }
         return out
