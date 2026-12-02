@@ -168,3 +168,37 @@ extension Project {
         return g.name ?? units.format(g.grid.w, g.grid.h)
     }
 }
+
+// MARK: - Switches shared by the Layout menu and the popovers
+
+extension Project {
+    var isLandscape: Bool {
+        get { sheet.orientation == .landscape }
+        set { sheet.orientation = newValue ? .landscape : .portrait }
+    }
+    /// Fit for every artwork at once (each can differ in the inspector; this reads the first).
+    var fitAll: Fit {
+        get { artwork.first?.fit ?? .cover }
+        set { for i in artwork.indices { artwork[i].fit = newValue } }
+    }
+    var bleedInside: Bool {
+        get { grid.bleedModel == .inside }
+        set { grid.bleedModel = newValue ? .inside : .around }
+    }
+    var keepBleedProportions: Bool {
+        get { grid.bleedProportional ?? false }
+        set { grid.bleedProportional = newValue ? true : nil }
+    }
+    var hasBackground: Bool {
+        get { sheet.background != nil }
+        set { sheet.background = newValue ? (sheet.background ?? "#FFFFFF") : nil }
+    }
+    var automaticMarkColour: Bool {
+        get { marks.color == "auto" }
+        set { marks.color = newValue ? "auto" : "#000000" }
+    }
+    var marksPreset: MarksPreset {
+        get { MarksPreset.of(marks) }
+        set { newValue.apply(to: &marks) }
+    }
+}

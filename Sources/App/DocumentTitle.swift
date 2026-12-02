@@ -16,6 +16,7 @@ final class DocumentStatus {
     private(set) var canRedo = false
     @ObservationIgnored weak var window: NSWindow?
     @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var closeObserver: NSObjectProtocol?
 
     var document: NSDocument? { window.flatMap { NSDocumentController.shared.document(for: $0) } }
 
@@ -28,6 +29,13 @@ final class DocumentStatus {
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
+        }
+        // Stop with the window (otherwise one timer per closed window keeps firing).
+        closeObserver = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.timer?.invalidate(); self?.timer = nil
+                if let o = self?.closeObserver { NotificationCenter.default.removeObserver(o) }
+            }
         }
         refresh()
     }

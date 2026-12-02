@@ -100,6 +100,7 @@ struct SheetMenu: View {
             presets = PresetsStore.loadSeeded()
             if workspace.openCustomSize { customOpen = true; workspace.openCustomSize = false }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .settingsChanged)) { _ in presets = PresetsStore.loadSeeded() }
     }
 
     /// "210 × 297": the unit is the one chosen in Settings, so the menu leaves it out

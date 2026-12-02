@@ -146,17 +146,6 @@ enum Exporter {
         if let window { panel.beginSheetModal(for: window, completionHandler: finish) } else { finish(panel.runModal()) }
     }
 
-    static func write(project: Project, workspace: Workspace, format: ExportFormat, dpi: Int, to url: URL) throws {
-        let (layout, marks) = workspace.compute(project)
-        try OutputFormat.write(format.output, dpi: dpi, project: project, layout: layout, marks: marks,
-                               sources: workspace.sources(project), samples: workspace.sampleSources(project), to: url)
-    }
-}
-
-struct ExportError: LocalizedError {
-    let message: String
-    init(_ message: String) { self.message = message }
-    var errorDescription: String? { message }
 }
 
 /// Updates the panel's file type when the format changes.

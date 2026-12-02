@@ -219,6 +219,8 @@ private struct SizesPane: View {
             .formStyle(.grouped)
         }
         .onAppear { presets = PresetsStore.loadSeeded() }
+        // Sync or Import while this is open.
+        .onReceive(NotificationCenter.default.publisher(for: .settingsChanged)) { _ in presets = PresetsStore.loadSeeded() }
     }
 
     private struct Row { var name: String; var w: Double; var h: Double; var custom: Bool; var favourite: Bool; var hidden: Bool }
@@ -260,11 +262,3 @@ private struct SizesPane: View {
     }
 }
 
-/// The presets file for Export.
-struct PresetsDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.json] }
-    var data: Data
-    init(data: Data) { self.data = data }
-    init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
-}

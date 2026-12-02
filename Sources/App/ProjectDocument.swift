@@ -50,15 +50,6 @@ struct ProjectDocument: FileDocument {
     }
 }
 
-/// A rendered PDF for Export.
-struct PDFFile: FileDocument {
-    static var readableContentTypes: [UTType] { [.pdf] }
-    var data: Data
-    init(data: Data) { self.data = data }
-    init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
-}
-
 extension Project.Artwork {
     /// MIME type for embedding, from the bytes (spec §4 `source.type`).
     static func mimeType(of data: Data) -> String? {

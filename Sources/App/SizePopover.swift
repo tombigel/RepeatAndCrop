@@ -114,11 +114,7 @@ struct SizePopover: View {
     }
 
     /// Fit for every artwork at once (each can differ in the inspector).
-    private var fit: Binding<Project.Fit> {
-        Binding(get: { project.artwork.first?.fit ?? .cover }, set: { f in
-            for i in project.artwork.indices { project.artwork[i].fit = f }
-        })
-    }
+    private var fit: Binding<Project.Fit> { $project.fitAll }
 }
 
 /// "Or type it": the fixed phrases, with suggestions.

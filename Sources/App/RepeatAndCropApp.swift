@@ -179,35 +179,27 @@ struct ProjectCommands: Commands {
                     workspace?.openCustomSize = true
                     actions?.open(.sheet)
                 })
-                Toggle("Landscape", isOn: Binding(get: { p.wrappedValue.sheet.orientation == .landscape },
-                                                  set: { p.wrappedValue.sheet.orientation = $0 ? .landscape : .portrait }))
+                Toggle("Landscape", isOn: p.isLandscape)
                     .keyboardShortcut("l", modifiers: [.command, .shift])
                 Picker("Copies", selection: p.copies.mode) {
                     Text("Auto").tag(Project.CopiesMode.auto)
                     Text("Fill the Sheet").tag(Project.CopiesMode.fill)
                     Text("Exact Number").tag(Project.CopiesMode.exact)
                 }
-                Picker("Crop Marks", selection: Binding(get: { MarksPreset.of(p.wrappedValue.marks) },
-                                                        set: { $0.apply(to: &p.wrappedValue.marks) })) {
+                Picker("Crop Marks", selection: p.marksPreset) {
                     ForEach(MarksPreset.allCases.filter { $0 != .custom }) { Text($0.menuLabel).tag($0) }
                 }
                 Divider()
-                Picker("Fit", selection: Binding(get: { p.wrappedValue.artwork.first?.fit ?? .cover }, set: { f in
-                    for i in p.wrappedValue.artwork.indices { p.wrappedValue.artwork[i].fit = f }
-                })) {
+                Picker("Fit", selection: p.fitAll) {
                     Text("Cover (Fill, Crop Edges)").tag(Project.Fit.cover)
                     Text("Contain (Whole Artwork)").tag(Project.Fit.contain)
                 }
                 Toggle("Turn 90° When More Fit", isOn: p.grid.rotate)
-                Toggle("Size Includes Bleed", isOn: Binding(get: { p.wrappedValue.grid.bleedModel == .inside },
-                                                            set: { p.wrappedValue.grid.bleedModel = $0 ? .inside : .around }))
-                Toggle("Keep Bleed Proportions", isOn: Binding(get: { p.wrappedValue.grid.bleedProportional ?? false },
-                                                               set: { p.wrappedValue.grid.bleedProportional = $0 ? true : nil }))
+                Toggle("Size Includes Bleed", isOn: p.bleedInside)
+                Toggle("Keep Bleed Proportions", isOn: p.keepBleedProportions)
                 Toggle("Centre on the Sheet", isOn: p.spacing.center)
-                Toggle("Background Colour", isOn: Binding(get: { p.wrappedValue.sheet.background != nil },
-                                                          set: { p.wrappedValue.sheet.background = $0 ? (p.wrappedValue.sheet.background ?? "#FFFFFF") : nil }))
-                Toggle("Automatic Mark Colour", isOn: Binding(get: { p.wrappedValue.marks.color == "auto" },
-                                                              set: { p.wrappedValue.marks.color = $0 ? "auto" : "#000000" }))
+                Toggle("Background Colour", isOn: p.hasBackground)
+                Toggle("Automatic Mark Colour", isOn: p.automaticMarkColour)
                 Toggle("White Outline on Marks", isOn: p.marks.outline)
                 Divider()
                 Menu("Move Selected Item") {
@@ -257,6 +249,11 @@ struct ProjectCommands: Commands {
                 Button("Replace File…") { if let id = w.selection { actions?.replace(id) } }
                     .disabled(w.selection == nil)
                 Button("Remove from Project") {
+                    // ⌘⌫ while typing (the artwork's name): delete text, not the artwork.
+                    if let text = NSApp.keyWindow?.firstResponder as? NSTextView, text.isEditable {
+                        text.deleteToBeginningOfLine(nil)
+                        return
+                    }
                     if let id = w.selection, let i = arts.firstIndex(where: { $0.id == id }) {
                         let name = arts[i].name
                         w.selection = nil
@@ -312,13 +309,21 @@ enum TabRequest {
     }
 
     static func openInNewTab() {
-        arm()
-        NSDocumentController.shared.openDocument(nil)
+        let window = NSApp.keyWindow ?? NSApp.mainWindow
+        // Armed only once files are chosen, so a cancelled panel leaves nothing armed.
+        NSDocumentController.shared.beginOpenPanel { urls in
+            guard let urls, !urls.isEmpty else { return }
+            target = window
+            until = Date().addingTimeInterval(10)
+            for url in urls {
+                NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, _ in }
+            }
+        }
     }
 
     private static func arm() {
         target = NSApp.keyWindow ?? NSApp.mainWindow
-        until = Date().addingTimeInterval(120)
+        until = Date().addingTimeInterval(10)
     }
 
     /// Called by every project window when it appears.
@@ -331,18 +336,6 @@ enum TabRequest {
 }
 
 /// Hands the hosting window to `TabRequest` once it exists.
-struct TabAdopter: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSView { Watcher() }
-    func updateNSView(_ view: NSView, context: Context) {}
-
-    final class Watcher: NSView {
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            guard let window else { return }
-            DispatchQueue.main.async { TabRequest.adopt(window) }
-        }
-    }
-}
 
 /// Layout ▸ Sheet Size: favourites, then every size by group, then the user's own.
 struct SheetSizeMenu: View {

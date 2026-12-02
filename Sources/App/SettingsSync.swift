@@ -89,12 +89,18 @@ enum SettingsFile {
     static func exportData() -> Data { current().encoded() }
 
     /// Reads a file with the same checks as any input: regular file, 1 MB, valid.
-    static func read(_ url: URL) throws -> PresetsFile {
+    static func read(_ url: URL) throws -> PresetsFile { try readWithBytes(url).file }
+
+    /// The file and the exact bytes it was decoded from (read once: what is hashed is what
+    /// was checked). Regular files under 1 MB only.
+    static func readWithBytes(_ url: URL) throws -> (file: PresetsFile, data: Data) {
         let values = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
         guard values.isRegularFile == true, (values.fileSize ?? 0) <= PresetsFile.maxBytes else {
             throw ProjectError(message: "It isn't a settings file under 1 MB.")
         }
-        return try PresetsFile.decode(Data(contentsOf: url))
+        let data = try Data(contentsOf: url)
+        guard data.count <= PresetsFile.maxBytes else { throw ProjectError(message: "It isn't a settings file under 1 MB.") }
+        return (try PresetsFile.decode(data), data)
     }
 
     /// Takes `file` as this Mac's settings: presets and layouts replaced, preferences set.
@@ -133,22 +139,19 @@ enum SettingsFile {
 enum Sync {
     enum Source { case iCloud, thisMac }
 
-    /// For tests: folders to use instead of iCloud Drive and Application Support.
-    nonisolated(unsafe) static var folderOverride: URL?
-    nonisolated(unsafe) static var backupsOverride: URL?
 
     static var iCloudDrive: URL {
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs", isDirectory: true)
     }
-    static var folder: URL { folderOverride ?? iCloudDrive.appendingPathComponent(SettingsFile.appName, isDirectory: true) }
+    static var folder: URL { iCloudDrive.appendingPathComponent(SettingsFile.appName, isDirectory: true) }
     static var file: URL { folder.appendingPathComponent("\(SettingsFile.appName) Settings.json") }
 
     /// iCloud Drive is turned on for this Mac's user.
-    static var isAvailable: Bool { folderOverride != nil || FileManager.default.fileExists(atPath: iCloudDrive.path) }
+    static var isAvailable: Bool { FileManager.default.fileExists(atPath: iCloudDrive.path) }
 
     static var backupsFolder: URL {
-        backupsOverride ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("RepeatAndCrop/Backups", isDirectory: true)
     }
     static let backupsKept = 10
@@ -336,8 +339,7 @@ enum Sync {
     /// The file and its bytes, nil if there's none, or an error if it can't be read safely.
     private static func readFile() throws -> (file: PresetsFile, data: Data)? {
         guard FileManager.default.fileExists(atPath: file.path) else { return nil }
-        let parsed = try SettingsFile.read(file)
-        return (parsed, try Data(contentsOf: file))
+        return try SettingsFile.readWithBytes(file)
     }
 
     /// iCloud Drive has a newer version that isn't on this Mac yet: ask for it.

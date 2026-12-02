@@ -4,20 +4,16 @@
 import SwiftUI
 
 enum Shortcuts {
-    /// "k KEYS|Action" rows and "**Heading**" lines (see `HelpBlock`).
-    static let rows: [String] = [
-            "**Files**",
-            "k ⇧⌘A|Add Artwork", "k ⌘E|Export", "k ⌘P|Print",
-            "**Settings**",
-            "k ⌘1|Sheet", "k ⌘2|Size and Copies", "k ⌘3|Bleed and Spacing", "k ⌘4|Crop Marks", "k ⇧⌘L|Landscape",
-            "**View**",
-            "k ⌘+ / ⌘−|Zoom In / Zoom Out (or pinch)", "k ⌘0|Zoom to Fit", "k ⌥⌘L|Artwork List", "k ⌥⌘M|Messages",
-            "k ⌃⌘U|Switch Units (mm, in, px)", "k ⌥⌘→ / ⌥⌘←|Next / Previous Sheet",
-            "**Artwork**",
-            "k ⌥⌘] / ⌥⌘[|Next / Previous Artwork", "k ⌥⌘D|Deselect", "k ⌘⌫|Remove the Selected Artwork",
-            "k ⌃⌘ arrows|Move the Selected Item", "k Arrow keys|Move the focused item on the sheet (⇧ for 10 mm)",
-            "**Help**",
-            "k ⌘?|Repeat & Crop Help (the docs, in your browser)", "k ⌘/|Keyboard Shortcuts",
+    typealias Row = (keys: String, action: String)
+    static let groups: [(title: String, rows: [Row])] = [
+        ("Files", [("⌘N", "New Project"), ("⌘T", "New Tab"), ("⌘O", "Open"), ("⌥⌘O", "Open in New Tab"), ("⌘S", "Save"),
+                   ("⇧⌘A", "Add Artwork"), ("⌘E", "Export"), ("⌘P", "Print")]),
+        ("Settings", [("⌘1", "Sheet"), ("⌘2", "Size and Copies"), ("⌘3", "Bleed and Spacing"), ("⌘4", "Crop Marks"), ("⇧⌘L", "Landscape")]),
+        ("View", [("⌘+ / ⌘−", "Zoom In / Zoom Out (or pinch)"), ("⌘0", "Zoom to Fit"), ("⌥⌘L", "Artwork List"), ("⌥⌘M", "Messages"),
+                  ("⌃⌘U", "Switch Units (mm, in, px)"), ("⌥⌘→ / ⌥⌘←", "Next / Previous Sheet")]),
+        ("Artwork", [("⌥⌘] / ⌥⌘[", "Next / Previous Artwork"), ("⌥⌘D", "Deselect"), ("⌘⌫", "Remove the Selected Artwork"),
+                     ("⌃⌘ arrows", "Move the Selected Item"), ("Arrow keys", "Move the focused item on the sheet (⇧ for 10 mm)")]),
+        ("Help", [("⌘?", "Repeat & Crop Help (the docs, in your browser)"), ("⌘/", "Keyboard Shortcuts")]),
     ]
 }
 
@@ -28,24 +24,19 @@ struct ShortcutsView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    ForEach(Array(HelpBlock.blocks(Shortcuts.rows).enumerated()), id: \.offset) { _, block in
-                        switch block {
-                        case .paragraph(let p):
-                            Text((try? AttributedString(markdown: p)) ?? AttributedString(p)).padding(.top, 6)
-                                .accessibilityAddTraits(.isHeader)
-                        case .keys(let rows):
-                            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 5) {
-                                ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
-                                    GridRow {
-                                        Text(r.keys).foregroundStyle(.secondary).monospacedDigit()
-                                            .frame(width: 104, alignment: .leading)
-                                        Text(r.action)
-                                    }
-                                    .accessibilityElement(children: .combine)
+                    ForEach(Shortcuts.groups, id: \.title) { group in
+                        Text(group.title).font(.headline).padding(.top, 6).accessibilityAddTraits(.isHeader)
+                        Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 5) {
+                            ForEach(group.rows, id: \.keys) { r in
+                                GridRow {
+                                    Text(r.keys).foregroundStyle(.secondary).monospacedDigit()
+                                        .frame(width: 104, alignment: .leading)
+                                    Text(r.action)
                                 }
+                                .accessibilityElement(children: .combine)
                             }
-                            .padding(.leading, 4)
                         }
+                        .padding(.leading, 4)
                     }
                     Text("Everything in the bottom bar is also in the Layout menu. To Tab to every button, turn on System Settings ▸ Keyboard ▸ Keyboard navigation.")
                         .font(.callout).foregroundStyle(.secondary)
@@ -59,25 +50,6 @@ struct ShortcutsView: View {
             Divider()
             HelpFooter().padding(.horizontal, 24).padding(.vertical, 12).background(.bar)
         }
-    }
-}
-
-/// Paragraphs grouped for drawing: consecutive "k " rows become one shortcut table.
-enum HelpBlock {
-    case paragraph(String)
-    case keys([(keys: String, action: String)])
-
-    static func blocks(_ paragraphs: [String]) -> [HelpBlock] {
-        var out: [HelpBlock] = []
-        for p in paragraphs {
-            if p.hasPrefix("k "), let bar = p.firstIndex(of: "|") {
-                let row = (keys: String(p[p.index(p.startIndex, offsetBy: 2)..<bar]), action: String(p[p.index(after: bar)...]))
-                if case .keys(var rows)? = out.last { rows.append(row); out[out.count - 1] = .keys(rows) } else { out.append(.keys([row])) }
-            } else {
-                out.append(.paragraph(p))
-            }
-        }
-        return out
     }
 }
 

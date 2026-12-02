@@ -94,7 +94,7 @@ struct ProjectWindow: View {
     }
 
     private func inspectorPane(layout: Layout, messages: [Message], editing: Binding<Project>) -> some View {
-        InspectorView(project: editing, layout: layout, messages: messages, workspace: workspace,
+        InspectorView(project: editing, layout: layout, workspace: workspace,
                       replace: { id in replacing = id; importing = true },
                       link: { id in linking = id; importing = true })
             .inspectorColumnWidth(min: 250, ideal: 290, max: 380)
@@ -152,8 +152,7 @@ struct ProjectWindow: View {
 
     private func windowed<V: View>(_ view: V, editing: Binding<Project>, group: Int?) -> some View {
         view
-            .background(TabAdopter())
-            .background(WindowReader { docStatus.attach($0) })
+            .background(WindowReader { docStatus.attach($0); TabRequest.adopt($0) })
             .focusedSceneValue(\.workspace, workspace)
             .focusedSceneValue(\.windowActions, actions(editing: editing, group: group))
             // Launched to open a file, AppKit may still make the empty project new

@@ -295,12 +295,6 @@ final class Workspace {
         return (layout, MarksEngine.marks(project, layout: layout))
     }
 
-    /// The print-ready PDF.
-    func render(_ project: Project) -> PDFRenderer.Result {
-        let (layout, marks) = compute(project)
-        return PDFRenderer.render(project, layout: layout, marks: marks, sources: sources(project), samples: sampleSources(project))
-    }
-
     /// Renders the preview off the main thread.
     /// Pixels per mm for the preview pictures: the sheet's size on screen (zoom and
     /// Retina) in steps of 1.5×, so zooming re-draws only now and then, and at most about

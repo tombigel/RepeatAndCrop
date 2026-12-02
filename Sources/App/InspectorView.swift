@@ -6,7 +6,6 @@ import SwiftUI
 struct InspectorView: View {
     @Binding var project: Project
     let layout: Layout
-    let messages: [Message]
     @Bindable var workspace: Workspace
     var replace: (String) -> Void
     var link: (String) -> Void

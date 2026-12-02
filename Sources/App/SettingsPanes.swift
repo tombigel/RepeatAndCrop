@@ -124,7 +124,6 @@ struct SettingsFileSection: View {
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false
         panel.prompt = "Import"
-        if FileManager.default.fileExists(atPath: Sync.backupsFolder.path) { panel.directoryURL = nil }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let name = url.lastPathComponent.unicodeScalars.filter { $0.properties.generalCategory != .control }.map(String.init).joined()
         let file: PresetsFile

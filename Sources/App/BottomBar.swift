@@ -15,14 +15,6 @@ enum BarItem: String, Identifiable, CaseIterable {
         }
     }
 
-    var symbol: String {
-        switch self {
-        case .sheet: return "doc"
-        case .size: return "square.grid.2x2"
-        case .spacing: return "arrow.left.and.right"
-        case .marks: return "crop"
-        }
-    }
 }
 
 struct BottomBar: View {
@@ -135,7 +127,7 @@ struct SpacingPopover: View {
     }
 
     private var proportional: Binding<Bool> {
-        Binding(get: { project.grid.bleedProportional ?? false }, set: { project.grid.bleedProportional = $0 ? true : nil })
+        $project.keepBleedProportions
     }
 
     /// "The final size will be 79 × 49 mm (85 × 55 mm with bleed)", plus the bleed per
@@ -160,11 +152,11 @@ struct SpacingPopover: View {
     }
 
     private var bleedInside: Binding<Bool> {
-        Binding(get: { project.grid.bleedModel == .inside }, set: { project.grid.bleedModel = $0 ? .inside : .around })
+        $project.bleedInside
     }
 
     private var hasBackground: Binding<Bool> {
-        Binding(get: { project.sheet.background != nil }, set: { project.sheet.background = $0 ? (project.sheet.background ?? "#FFFFFF") : nil })
+        $project.hasBackground
     }
 
     private var background: Binding<Color> {
@@ -259,7 +251,7 @@ struct MarksPopover: View {
     }
 
     private var autoColor: Binding<Bool> {
-        Binding(get: { project.marks.color == "auto" }, set: { project.marks.color = $0 ? "auto" : "#000000" })
+        $project.automaticMarkColour
     }
 
     private var color: Binding<Color> {

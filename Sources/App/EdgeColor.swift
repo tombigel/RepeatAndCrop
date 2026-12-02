@@ -50,7 +50,7 @@ enum EdgeColor {
     /// Near white: matching it changes nothing worth a notification.
     static func isWhite(_ hex: String) -> Bool { same(hex, "#FFFFFF") }
 
-    /// A small upright image of the artwork (about 192 px on its long side).
+    /// A small upright image of JPEG or PNG artwork (about 192 px on its long side).
     static func thumbnail(data: Data, page: Int) -> CGImage? {
         switch Inspector.kind(of: data) {
         case .image:
@@ -61,24 +61,10 @@ enum EdgeColor {
                                          kCGImageSourceCreateThumbnailWithTransform: true,
                                          kCGImageSourceThumbnailMaxPixelSize: size * 4]
             return CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary)
-        case .pdf:
-            guard let p = Inspector.pdfPage(data: data, page: page) else { return nil }
-            var box = p.getBoxRect(.cropBox)
-            if box.isEmpty { box = p.getBoxRect(.mediaBox) }
-            let side = CGFloat(size * 4)
-            guard !box.isEmpty, let ctx = CGContext(data: nil, width: Int(side), height: Int(side), bitsPerComponent: 8, bytesPerRow: Int(side) * 4,
-                                                    space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-            ctx.setFillColor(CGColor(gray: 1, alpha: 1))
-            ctx.fill(CGRect(x: 0, y: 0, width: side, height: side))
-            ctx.scaleBy(x: side / box.width, y: side / box.height)
-            ctx.translateBy(x: -box.minX, y: -box.minY)
-            ctx.drawPDFPage(p)
-            return ctx.makeImage()
-        case .svg:
-            guard let doc = SVG.parse(data), let image = NSImage(data: doc.prepared) else { return nil }
-            var rect = CGRect(x: 0, y: 0, width: size * 4, height: size * 4)
-            return image.cgImage(forProposedRect: &rect, context: nil, hints: nil)
+        case .pdf, .svg:
+            // Never drawn here: the app passes only the helper's JPEG/PNG preview copy or a
+            // raster original (Workspace.picture), so no PDF or SVG is drawn in the app.
+            return nil
         case nil:
             return nil
         }
