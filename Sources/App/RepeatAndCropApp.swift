@@ -6,12 +6,13 @@ import SwiftUI
 struct RepeatAndCropApp: App {
     init() {
         ArtworkCheck.markLaunch()
+        KeyboardFocus.shared.start()
         SyncWatcher.shared.start()
     }
 
     var body: some Scene {
         DocumentGroup(newDocument: ProjectDocument()) { file in
-            ProjectWindow(document: file.$document, fileURL: file.fileURL)
+            ProjectWindow(document: file.$document, fileURL: file.fileURL).keyboardFocusRings()
         }
         .defaultSize(width: 1200, height: 820)
         .commands {
@@ -20,11 +21,11 @@ struct RepeatAndCropApp: App {
         }
 
         Settings {
-            SettingsView()
+            SettingsView().keyboardFocusRings()
         }
 
         Window("Repeat & Crop Help", id: HelpView.windowID) {
-            HelpView()
+            HelpView().keyboardFocusRings()
         }
         .defaultSize(width: 760, height: 560)
     }

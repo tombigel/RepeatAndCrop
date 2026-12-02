@@ -264,7 +264,7 @@ struct ProjectWindow: View {
     @ToolbarContentBuilder
     private func toolbar(messages: [Message]) -> some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            DocumentTitleView(status: docStatus)
+            DocumentTitleView(status: docStatus).keyboardFocusRings()
         }
         .withoutGlass()
         ToolbarItem(placement: .navigation) {
@@ -285,12 +285,14 @@ struct ProjectWindow: View {
             .help("Artwork list (⌥⌘L)")
             .accessibilityLabel("Artwork list, \(document.project.artwork.count) artworks")
             .popover(isPresented: $showList, arrowEdge: .bottom) { artworkList.frame(width: 340).popoverSurface() }
+            .keyboardFocusRings()
         }
         .withoutGlass()
         ToolbarItem(placement: .navigation) {
             Button { replacing = nil; importing = true } label: { Label("Add Artwork", systemImage: "plus").labelStyle(.iconOnly) }
                 .buttonStyle(ToolbarTextButtonStyle())
                 .help("Add artwork (⇧⌘A)")
+                .keyboardFocusRings()
         }
         .withoutGlass()
         FlexibleToolbarSpace()
@@ -315,6 +317,7 @@ struct ProjectWindow: View {
                     .help("Export as PDF or images (⌘E)")
                     .disabled(document.project.artwork.isEmpty)
             }
+            .keyboardFocusRings()
         }
         .withoutGlass()
         ToolbarItem(placement: .primaryAction) {
@@ -337,6 +340,7 @@ struct ProjectWindow: View {
             }
             // On the group, so View ▸ Messages opens it with or without the bell.
             .popover(isPresented: $showMessages, arrowEdge: .bottom) { messageList(messages).frame(width: 340).popoverSurface() }
+            .keyboardFocusRings()
         }
         .withoutGlass()
     }
