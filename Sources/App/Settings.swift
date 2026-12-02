@@ -73,6 +73,7 @@ struct SettingsView: View {
             List(Tab.allCases, selection: Binding(get: { selected }, set: { tab = ($0 ?? .general).rawValue })) { t in
                 Label { Text(t.title) } icon: { icon(t) }
                     .tag(t)
+                    .listItemTint(.monochrome)   // plain icons, as in Help
             }
             .navigationSplitViewColumnWidth(min: 200, ideal: 210, max: 240)
             .toolbar(removing: .sidebarToggle)

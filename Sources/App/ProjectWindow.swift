@@ -11,8 +11,9 @@ struct ProjectWindow: View {
     /// REPEATCROP_OPEN_POPOVER=size (etc.) opens that popover at launch, so a screenshot
     /// can check it without UI scripting.
     @State private var openBar: BarItem? = ProcessInfo.processInfo.environment["REPEATCROP_OPEN_POPOVER"].flatMap(BarItem.init(rawValue:))
-    /// REPEATCROP_OPEN_SETTINGS=1 opens Settings at launch (for screenshots).
+    /// REPEATCROP_OPEN_SETTINGS=1 / REPEATCROP_OPEN_HELP=1 open Settings or Help at launch (for screenshots).
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.openWindow) private var openWindow
     @State private var showList = false
     @State private var docStatus = DocumentStatus()
     @State private var announcedSummary: String?
@@ -155,7 +156,11 @@ struct ProjectWindow: View {
             .background(WindowReader { docStatus.attach($0) })
             .focusedSceneValue(\.workspace, workspace)
             .focusedSceneValue(\.windowActions, actions(editing: editing, group: group))
-            .onAppear { if ProcessInfo.processInfo.environment["REPEATCROP_OPEN_SETTINGS"] != nil { openSettings() } }
+            .onAppear {
+                let env = ProcessInfo.processInfo.environment
+                if env["REPEATCROP_OPEN_SETTINGS"] != nil { openSettings() }
+                if env["REPEATCROP_OPEN_HELP"] != nil { openWindow(id: HelpView.windowID) }
+            }
             .alert("Save Layout as Preset", isPresented: $savingLayout) {
                 TextField("Name", text: $layoutName)
                 Button("Save") { saveLayout() }
@@ -299,44 +304,38 @@ struct ProjectWindow: View {
                     .buttonStyle(ToolbarTextButtonStyle())
                     .disabled(!docStatus.canRedo)
                     .help("Redo (⇧⌘Z)")
+                Rectangle().fill(Color.primary.opacity(0.2)).frame(width: 1, height: 18).padding(.horizontal, 8)
+                    .accessibilityHidden(true)
+                Button { printSheets() } label: { Label("Print", systemImage: "printer").labelStyle(.titleAndIcon) }
+                    .buttonStyle(ToolbarTextButtonStyle())
+                    .help("Print (⌘P)")
+                    .disabled(document.project.artwork.isEmpty)
+                Button { export() } label: { Label("Export", systemImage: "square.and.arrow.up").labelStyle(.titleAndIcon) }
+                    .buttonStyle(ToolbarTextButtonStyle())
+                    .help("Export as PDF or images (⌘E)")
+                    .disabled(document.project.artwork.isEmpty)
             }
         }
         .withoutGlass()
         ToolbarItem(placement: .primaryAction) {
-            Divider().frame(height: 18).padding(.horizontal, 4)
-        }
-        .withoutGlass()
-        ToolbarItem(placement: .primaryAction) {
-            Button { printSheets() } label: { Label("Print", systemImage: "printer").labelStyle(.titleAndIcon) }
-                .buttonStyle(ToolbarTextButtonStyle())
-                .help("Print (⌘P)")
-                .disabled(document.project.artwork.isEmpty)
-        }
-        .withoutGlass()
-        ToolbarItem(placement: .primaryAction) {
-            Button { export() } label: { Label("Export", systemImage: "square.and.arrow.up").labelStyle(.titleAndIcon) }
-                .buttonStyle(ToolbarTextButtonStyle())
-                .help("Export as PDF or images (⌘E)")
-                .disabled(document.project.artwork.isEmpty)
-        }
-        .withoutGlass()
-        ToolbarItem(placement: .primaryAction) {
-            SettingsLink { Label("Settings", systemImage: "gearshape").labelStyle(.iconOnly) }
-                .buttonStyle(ToolbarTextButtonStyle())
-                .help("Settings (⌘,)")
-        }
-        .withoutGlass()
-        ToolbarItem(placement: .primaryAction) {
-            Button { showMessages.toggle() } label: {
-                if messages.isEmpty {
-                    Label("Messages", systemImage: "bell").labelStyle(.iconOnly)
-                } else {
-                    Label("\(messages.count)", systemImage: "bell.badge").labelStyle(.titleAndIcon)
+            HStack(spacing: 0) {
+                SettingsLink { Label("Settings", systemImage: "gearshape").labelStyle(.iconOnly) }
+                    .buttonStyle(ToolbarTextButtonStyle())
+                    .help("Settings (⌘,)")
+                Button { openWindow(id: HelpView.windowID) } label: { Label("Help", systemImage: "questionmark.circle").labelStyle(.iconOnly) }
+                    .buttonStyle(ToolbarTextButtonStyle())
+                    .help("Repeat & Crop Help")
+                // Only when there are messages; otherwise View ▸ Messages (⌥⌘M).
+                if !messages.isEmpty {
+                    Button { showMessages.toggle() } label: {
+                        Label("\(messages.count)", systemImage: "bell.badge").labelStyle(.titleAndIcon)
+                    }
+                    .buttonStyle(ToolbarTextButtonStyle())
+                    .accessibilityLabel("Messages, \(messages.count)")
+                    .help("\(messages.count) messages")
                 }
             }
-            .buttonStyle(ToolbarTextButtonStyle())
-            .accessibilityLabel(messages.isEmpty ? "Messages, none" : "Messages, \(messages.count)")
-            .help(messages.isEmpty ? "No messages" : "\(messages.count) messages")
+            // On the group, so View ▸ Messages opens it with or without the bell.
             .popover(isPresented: $showMessages, arrowEdge: .bottom) { messageList(messages).frame(width: 340).popoverSurface() }
         }
         .withoutGlass()
