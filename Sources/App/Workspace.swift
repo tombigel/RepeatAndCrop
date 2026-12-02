@@ -414,6 +414,7 @@ final class Workspace {
                 warnings.append(.init(code: .lowDPI, artwork: art.id))
             }
         }
+        var seen = Set<String>()
         return warnings.map { w in
             let name = project.artwork.first { $0.id == w.artwork }?.name ?? "The artwork"
             let id = "\(w.code.rawValue):\(w.artwork ?? "")"
@@ -426,6 +427,10 @@ final class Workspace {
                                detail: "It may look soft; 300 dpi is ideal.", artwork: w.artwork)
             case .loadFailed:
                 switch project.artwork.first(where: { $0.id == w.artwork }).flatMap(failure) {
+                case .appUpdated?:
+                    // One message for all of them (the same id).
+                    return Message(id: "app-updated", title: "\(SettingsFile.appName) was updated while open",
+                                   detail: "Quit and reopen it to read new artwork. Your projects are safe.", artwork: nil)
                 case .tooComplex?, .tooSlow?, .tooLarge?:
                     return Message(id: id, title: "\(name) is too complex to draw",
                                    detail: "It was left out so the app stays responsive. Simplify or flatten it, or export it as a PNG.",
@@ -446,6 +451,7 @@ final class Workspace {
                 return Message(id: id, title: "\(name) had scripts or links", detail: "They were left out. Check that nothing is missing.", artwork: w.artwork)
             }
         }
+        .filter { seen.insert($0.id).inserted }
     }
 }
 

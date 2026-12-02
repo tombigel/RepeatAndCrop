@@ -4,7 +4,10 @@
 import SwiftUI
 
 struct RepeatAndCropApp: App {
-    init() { SyncWatcher.shared.start() }
+    init() {
+        ArtworkCheck.markLaunch()
+        SyncWatcher.shared.start()
+    }
 
     var body: some Scene {
         DocumentGroup(newDocument: ProjectDocument()) { file in

@@ -44,6 +44,9 @@ enum ArtworkCheck {
     // MARK: Result
 
     enum Failure: String, Codable {
+        /// The app's own file changed since it was opened (an update installed while
+        /// it ran), so its helper can't be trusted to start: reopen the app.
+        case appUpdated
         /// Not a JPEG, PNG, PDF or SVG within the §13 limits.
         case unreadable
         /// A PDF page with too many operators, forms nested too deep, or too many image pixels.
@@ -284,6 +287,26 @@ enum ArtworkCheck {
     /// The binary to run as the helper (this app's own; the tests set the CLI build).
     nonisolated(unsafe) static var executable: URL? = Bundle.main.executableURL
 
+    /// The app's file as it was at launch (see `markLaunch`); nil until then.
+    nonisolated(unsafe) static var launchIdentity: String?
+
+    /// Called once when the app starts.
+    static func markLaunch() { launchIdentity = fileIdentity(Bundle.main.executableURL) }
+
+    /// Which file is at `url` and which version of it: device, inode, size and change time.
+    static func fileIdentity(_ url: URL?) -> String? {
+        guard let url else { return nil }
+        var s = stat()
+        guard stat(url.path, &s) == 0 else { return nil }
+        return "\(s.st_dev):\(s.st_ino):\(s.st_size):\(s.st_mtimespec.tv_sec).\(s.st_mtimespec.tv_nsec)"
+    }
+
+    /// True when the helper would be a different program from the running app.
+    static var appWasReplaced: Bool {
+        guard let launch = launchIdentity, executable == Bundle.main.executableURL else { return false }
+        return fileIdentity(executable) != launch
+    }
+
     /// At most this many helpers run at once (about one per performance core, 2 to 8).
     private static let slots = DispatchSemaphore(value: max(2, min(8, ProcessInfo.processInfo.activeProcessorCount - 2)))
     private static let queue = DispatchQueue(label: "artwork-check", attributes: .concurrent)
@@ -321,6 +344,7 @@ enum ArtworkCheck {
     /// Runs the helper and waits for it (blocking), within the budget.
     static func runNow(_ data: Data, page: Int) -> Outcome {
         guard data.count <= ArtworkLimits.maxFileBytes, let exe = executable else { return Outcome(failure: .unreadable) }
+        if appWasReplaced { return Outcome(failure: .appUpdated) }
         signal(SIGPIPE, SIG_IGN)
         let process = Process()
         let args = [helperFlag, String(page)]

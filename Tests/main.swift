@@ -954,6 +954,19 @@ do {
     setenv("REPEATCROP_CHECK_SECONDS", "0.01", 1)
     check(ArtworkCheck.runNow(svg, page: 1).failure == .tooSlow, "helper: stopped when it takes longer than the time limit")
     unsetenv("REPEATCROP_CHECK_SECONDS")
+    // The app's file replaced while it runs (an update): no helper is started.
+    let stamp = scratch.appendingPathComponent("stamp")
+    try? Data("a".utf8).write(to: stamp)
+    let before = ArtworkCheck.fileIdentity(stamp)
+    try? FileManager.default.removeItem(at: stamp)
+    try? Data("bb".utf8).write(to: stamp)
+    check(before != nil && ArtworkCheck.fileIdentity(stamp) != before, "a replaced file has another identity")
+    let helper = ArtworkCheck.executable
+    ArtworkCheck.executable = Bundle.main.executableURL
+    ArtworkCheck.launchIdentity = "not this file"
+    check(ArtworkCheck.runNow(pngData(30, 30), page: 1).failure == .appUpdated, "helper: not started when the app's file changed since launch")
+    ArtworkCheck.launchIdentity = nil
+    ArtworkCheck.executable = helper
     setenv("REPEATCROP_CHECK_MB", "1", 1)
     check(ArtworkCheck.runNow(pngData(3000, 1000), page: 1).failure == .tooLarge, "helper: stopped when it needs more memory than the limit")
     unsetenv("REPEATCROP_CHECK_MB")
