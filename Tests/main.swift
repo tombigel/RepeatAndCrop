@@ -110,8 +110,70 @@ if let data = try? Data(contentsOf: root.appendingPathComponent("spec/presets/bu
    let file = try? JSONDecoder().decode(PresetsFile.self, from: data) {
     check(file.sheets == BuiltinPresets.sheets, "built-in sheet presets differ from spec/presets/builtin.json")
     check(file.artwork == BuiltinPresets.artwork, "built-in artwork presets differ from spec/presets/builtin.json")
+    check(file.layouts == BuiltinPresets.layouts, "built-in layouts differ from spec/presets/builtin.json")
 } else {
     check(false, "spec/presets/builtin.json is missing or unreadable")
+}
+
+// MARK: - Layout presets (spec fixtures/layout-presets.json, §11)
+
+do {
+    struct Cases: Decodable {
+        struct Apply: Decodable { let name: String; let project: Project; let layout: LayoutSettings; let expected: Project }
+        struct Default: Decodable { let name: String; let store: PresetsFile; let expected: String; let expectedLayout: LayoutSettings? }
+        struct Expected: Decodable { let layouts: [LayoutPreset]?; let defaultLayout: String? }
+        struct Merge: Decodable { let name: String; let store: PresetsFile; let file: PresetsFile; let replace: Bool; let expected: Expected }
+        let apply: [Apply]
+        let defaultLayout: [Default]
+        let merge: [Merge]
+    }
+    let url = root.appendingPathComponent("spec/fixtures/layout-presets.json")
+    if let data = try? Data(contentsOf: url) {
+        do {
+            let cases = try JSONDecoder().decode(Cases.self, from: data)
+            for c in cases.apply {
+                check(Presets.apply(c.layout, to: c.project) == c.expected, "layout presets apply: \(c.name)")
+            }
+            for c in cases.defaultLayout {
+                let d = Presets(user: c.store).defaultLayout
+                check(d.name == c.expected && (c.expectedLayout == nil || d.layout == c.expectedLayout), "layout presets default: \(c.name) (got \(d.name))")
+            }
+            for c in cases.merge {
+                var p = Presets(user: c.store)
+                do { try p.importFile(c.file, replace: c.replace) } catch { check(false, "layout presets merge: \(c.name): \(error)"); continue }
+                check(p.user.layouts == c.expected.layouts && p.user.defaultLayout == c.expected.defaultLayout,
+                      "layout presets merge: \(c.name) (got \(p.user.layouts?.map(\.name) ?? []), \(p.user.defaultLayout ?? "nil"))")
+            }
+            check(cases.apply.count + cases.defaultLayout.count + cases.merge.count == 9, "layout presets: all 9 cases ran")
+        } catch { check(false, "spec/fixtures/layout-presets.json doesn't decode: \(error)") }
+    } else { check(false, "spec/fixtures/layout-presets.json is missing") }
+
+    // The file's checks: bad layouts, too many, deep JSON, other apps' preferences kept.
+    var bad = PresetsFile()
+    var l = LayoutSettings(LayoutCommand.defaultProject(art: []))
+    l.grid.perSheet = 0
+    bad.layouts = [.init(name: "Bad", layout: l)]
+    check((try? PresetsFile.decode(bad.encoded())) == nil, "a layout with perSheet 0 is refused")
+    bad.layouts = [.init(name: "Bell\u{7}", layout: LayoutSettings(LayoutCommand.defaultProject(art: [])))]
+    check((try? PresetsFile.decode(bad.encoded())) == nil, "a layout name with control characters is refused")
+    bad.layouts = Array(repeating: .init(name: "x", layout: LayoutSettings(LayoutCommand.defaultProject(art: []))), count: 201)
+    check((try? PresetsFile.decode(bad.encoded())) == nil, "more than 200 layouts are refused")
+    let deep = Data(("{\"apiVersion\":\"1.0\",\"sheets\":[],\"artwork\":[],\"app\":{\"web\":" + String(repeating: "[", count: 5000) + String(repeating: "]", count: 5000) + "}}").utf8)
+    check((try? PresetsFile.decode(deep)) == nil, "deeply nested app preferences are refused")
+    var withApp = Presets(user: PresetsFile())
+    withApp.user.app = ["web": .object(["units": .string("in")])]
+    withApp.setMacPreferences(["units": .string("mm")])
+    let round = try? PresetsFile.decode(withApp.user.encoded())
+    check(round?.app?["web"] == .object(["units": .string("in")]) && Presets(user: round ?? PresetsFile()).macPreferences["units"] == .string("mm"),
+          "other apps' preferences are kept; ours are read")
+    var p = Presets(user: PresetsFile())
+    check((try? p.deleteLayout("Standard")) == nil, "the built-in layout can't be deleted")
+    try? p.saveLayout(.init(name: "Cards", layout: LayoutSettings(LayoutCommand.defaultProject(art: []))))
+    try? p.setDefaultLayout("cards")
+    try? p.renameLayout("Cards", to: "Card sheets")
+    check(p.defaultLayout.name == "Card sheets", "renaming the default layout keeps it the default")
+    try? p.deleteLayout("card SHEETS")
+    check(p.user.defaultLayout == nil && p.defaultLayout.name == "Standard", "deleting the default layout falls back to Standard")
 }
 
 // MARK: - CLI, run as a separate process
@@ -473,6 +535,25 @@ if FileManager.default.isExecutableFile(atPath: cliPath) {
     check(cli(["presets", "import", exported.path]).code == 0, "presets import")
     let after = String(decoding: cli(["presets", "list", "sheets"]).out, as: UTF8.self)
     check(after.contains("My stock") && !after.contains("A5\t"), "presets import merges presets and hidden names")
+
+    // Layout presets (§10, §11).
+    check(String(decoding: cli(["presets", "list", "layouts"]).out, as: UTF8.self) == "Standard\tdefault\n", "presets list layouts: Standard is the default")
+    check(cli(["presets", "add", "layout", "Cards", "--sheet", "A3", "--landscape", "--size", "85x55", "--bleed", "3", "--marks", "outer,inner", "--copies", "fill"]).code == 0, "presets add layout from options")
+    check(cli(["presets", "add", "layout", "Bad", "--fit", "contain"]).code == 2, "presets add layout refuses non-layout options")
+    check(cli(["presets", "add", "layout", "Bad", card.path]).code == 2, "presets add layout refuses artwork")
+    check(cli(["presets", "default", "layout", "cards"]).code == 0, "presets default layout")
+    check(String(decoding: cli(["presets", "list", "layouts"]).out, as: UTF8.self) == "Standard\nCards\tdefault\n", "presets list layouts shows the new default")
+    let rl = cli([card.path, "--layout", "cards", "--margin", "7", "--save-project", scratch.appendingPathComponent("from-layout.json").path, "--layout-json"])
+    if rl.code == 0, let saved = try? Project.decode(Data(contentsOf: scratch.appendingPathComponent("from-layout.json"))) {
+        check(saved.sheet.size.preset == "A3" && saved.sheet.orientation == .landscape && saved.grid.bleed == 3 && saved.marks.inner.enabled
+              && saved.copies.mode == .fill && saved.sheet.margin == 7, "--layout applies the layout, then options")
+    } else { check(false, "--layout failed: \(rl.err)") }
+    let plain = cli([card.path, "--save-project", scratch.appendingPathComponent("plain.json").path, "--layout-json"])
+    if plain.code == 0, let saved = try? Project.decode(Data(contentsOf: scratch.appendingPathComponent("plain.json"))) {
+        check(saved.sheet.size.preset == "A4" && saved.grid.bleed == 0, "without --layout the CLI ignores the default layout")
+    } else { check(false, "plain run failed: \(plain.err)") }
+    check(cli([card.path, "--layout", "nope", "--layout-json"]).code == 2, "--layout with an unknown name is an error")
+    check(cli(["presets", "delete", "layout", "Standard"]).code == 2 && cli(["presets", "delete", "layout", "cards"]).code == 0, "presets delete layout")
 } else {
     check(false, "CLI binary not found at '\(cliPath)'; run ./Tests/run.sh")
 }

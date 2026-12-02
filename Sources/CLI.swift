@@ -17,6 +17,7 @@ enum CLI {
       --marks outer,inner|none   --mark-style item|edge   --mark-offset 2
       --mark-length 5   --cross-size 6   --mark-weight 0.25   --mark-color '#000'|auto
       --mark-outline          --background '#RRGGBB'|none
+      --layout NAME          start from a layout preset
       --format pdf|pdf-small|png|jpeg|tiff   --dpi 300
                              output format (images: one per sheet, numbered)
       --layout-json          print the Layout as JSON instead of writing a PDF
@@ -26,12 +27,16 @@ enum CLI {
       --validate FILE        check a project file and exit
       --version | --help
 
-    repeatcrop presets list [sheets|artwork]
+    repeatcrop presets list [sheets|artwork|layouts]
     repeatcrop presets add sheet "My card stock" 230x330
     repeatcrop presets add artwork "Round sticker 60" 60x60 [--bleed 2] [--bleed-around]
     repeatcrop presets delete sheet|artwork NAME
     repeatcrop presets hide|show sheet|artwork NAME
     repeatcrop presets favourite|unfavourite sheet|artwork NAME
+    repeatcrop presets list layouts
+    repeatcrop presets add layout NAME [layout options | --project FILE]
+    repeatcrop presets delete layout NAME
+    repeatcrop presets default layout NAME
     repeatcrop presets export [FILE]
     repeatcrop presets import FILE [--replace]
 
@@ -142,6 +147,7 @@ enum CLIValue {
 enum LayoutCommand {
     struct Options {
         var projectPath: String?
+        var layoutName: String?
         var art: [String] = []
         var sheet: String?
         var landscape = false
@@ -175,7 +181,9 @@ enum LayoutCommand {
         var dpi = 300
     }
 
-    static func parse(_ args: [String]) throws -> Options {
+    /// `forPreset`: options for `presets add layout`: no artwork or output, and only
+    /// options that set layout fields.
+    static func parse(_ args: [String], forPreset: Bool = false) throws -> Options {
         var o = Options()
         var i = 0
         func value(_ option: String) throws -> String {
@@ -187,6 +195,7 @@ enum LayoutCommand {
             let a = args[i]
             switch a {
             case "--project": o.projectPath = try value(a)
+            case "--layout": o.layoutName = try value(a)
             case "--sheet": o.sheet = try value(a)
             case "--landscape": o.landscape = true
             case "--margin": o.margin = try CLIValue.length(try value(a), a)
@@ -245,6 +254,17 @@ enum LayoutCommand {
             }
             i += 1
         }
+        if forPreset {
+            if !o.art.isEmpty { throw CLI.Failure("unexpected '\(o.art[0])'") }
+            if o.fit != nil || o.layoutJSON || o.marksJSON || o.savePath != nil || o.strict || o.output != nil
+                || o.format != .pdf || o.dpi != 300 {
+                throw CLI.Failure("a layout holds the sheet, spacing, size, copies and marks only")
+            }
+            if o.perSheet != nil && o.max == nil { throw CLI.Failure("--per-sheet in a layout needs --max") }
+            if o.size != nil && o.perSheet != nil { throw CLI.Failure("--size and --per-sheet can't be used together") }
+            if o.bleedAround && o.bleed == nil { throw CLI.Failure("--bleed-around needs --bleed") }
+            return o
+        }
         if o.projectPath != nil && !o.art.isEmpty { throw CLI.Failure("give artwork files or --project, not both") }
         if o.projectPath == nil && o.art.isEmpty { throw CLI.Failure("no artwork given; run repeatcrop --help") }
         if o.size != nil && o.perSheet != nil { throw CLI.Failure("--size and --per-sheet can't be used together") }
@@ -291,62 +311,13 @@ enum LayoutCommand {
             for (i, path) in o.art.enumerated() { explicit["a\(i + 1)"] = URL(fileURLWithPath: path) }
         }
 
-        // Options.
-        if let s = o.sheet {
-            if let size = CLIValue.size(s) {
-                project.sheet.size = .init(w: size.w, h: size.h, preset: nil)
-            } else if let p = presets.sheet(named: s) {
-                project.sheet.size = .init(w: p.w, h: p.h, preset: p.name)
-            } else { throw CLI.Failure("--sheet: no size or sheet preset '\(s)'") }
+        // A layout preset first (§10 Layouts), then the options.
+        if let name = o.layoutName {
+            guard let l = presets.layout(named: name) else { throw CLI.Failure("--layout: no layout named '\(name)'") }
+            project = Presets.apply(l.layout, to: project)
         }
-        if o.landscape { project.sheet.orientation = .landscape }
-        if let m = o.margin { project.sheet.margin = m }
-        if let (x, y) = o.gap { (project.spacing.gapX, project.spacing.gapY) = (x, y) }
-        if o.noCenter { project.spacing.center = false }
-        if let s = o.size {
-            project.grid.sizing = .fixed
-            if let size = CLIValue.size(s) {
-                (project.grid.w, project.grid.h, project.grid.preset) = (size.w, size.h, nil)
-            } else if let p = presets.artwork(named: s) {
-                (project.grid.w, project.grid.h, project.grid.preset) = (p.w, p.h, p.name)
-                if o.bleed == nil, let b = p.bleed {
-                    project.grid.bleed = b
-                    project.grid.bleedModel = p.bleedModel ?? .inside
-                }
-            } else { throw CLI.Failure("--size: no size or artwork preset '\(s)'") }
-        }
-        if let b = o.bleed {
-            project.grid.bleed = b
-            project.grid.bleedModel = o.bleedAround ? .around : .inside
-        }
-        if o.bleedProportional { project.grid.bleedProportional = true }
-        if o.noRotate { project.grid.rotate = false }
+        try applyOptions(o, to: &project, presets: presets)
         if let f = o.fit { for i in project.artwork.indices { project.artwork[i].fit = f } }
-        if let c = o.copies {
-            switch c {
-            case "auto": project.copies.mode = .auto
-            case "fill": project.copies.mode = .fill
-            default:
-                guard let n = Int(c), n >= 0, n <= LayoutEngine.maxItems else { throw CLI.Failure("--copies takes auto, fill or a number") }
-                project.copies = .init(mode: .exact, n: n)
-            }
-        }
-        if let m = o.marks {
-            let parts = Set(m.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) })
-            guard parts == ["none"] || (!parts.isEmpty && parts.isSubset(of: ["outer", "inner"])) else {
-                throw CLI.Failure("--marks takes outer, inner, outer,inner or none")
-            }
-            project.marks.outer.enabled = parts.contains("outer")
-            project.marks.inner.enabled = parts.contains("inner")
-        }
-        if let s = o.markStyle { project.marks.outer.style = s }
-        if let v = o.markOffset { project.marks.outer.offset = v }
-        if let v = o.markLength { project.marks.outer.length = v }
-        if let v = o.crossSize { project.marks.inner.size = v }
-        if let v = o.markWeight { project.marks.weight = v }
-        if let v = o.markColor { project.marks.color = v }
-        if let v = o.background { project.sheet.background = v }
-        if o.markOutline { project.marks.outline = true }
 
         // Inspect every artwork (§5).
         var infos: [ArtworkInfo] = []
@@ -428,6 +399,64 @@ enum LayoutCommand {
         return 0
     }
 
+    /// The options that set layout fields (sheet, spacing, size, copies, marks).
+    static func applyOptions(_ o: Options, to project: inout Project, presets: Presets) throws {
+        if let s = o.sheet {
+            if let size = CLIValue.size(s) {
+                project.sheet.size = .init(w: size.w, h: size.h, preset: nil)
+            } else if let p = presets.sheet(named: s) {
+                project.sheet.size = .init(w: p.w, h: p.h, preset: p.name)
+            } else { throw CLI.Failure("--sheet: no size or sheet preset '\(s)'") }
+        }
+        if o.landscape { project.sheet.orientation = .landscape }
+        if let m = o.margin { project.sheet.margin = m }
+        if let (x, y) = o.gap { (project.spacing.gapX, project.spacing.gapY) = (x, y) }
+        if o.noCenter { project.spacing.center = false }
+        if let s = o.size {
+            project.grid.sizing = .fixed
+            if let size = CLIValue.size(s) {
+                (project.grid.w, project.grid.h, project.grid.preset) = (size.w, size.h, nil)
+            } else if let p = presets.artwork(named: s) {
+                (project.grid.w, project.grid.h, project.grid.preset) = (p.w, p.h, p.name)
+                if o.bleed == nil, let b = p.bleed {
+                    project.grid.bleed = b
+                    project.grid.bleedModel = p.bleedModel ?? .inside
+                }
+            } else { throw CLI.Failure("--size: no size or artwork preset '\(s)'") }
+        }
+        if let b = o.bleed {
+            project.grid.bleed = b
+            project.grid.bleedModel = o.bleedAround ? .around : .inside
+        }
+        if o.bleedProportional { project.grid.bleedProportional = true }
+        if o.noRotate { project.grid.rotate = false }
+        if let c = o.copies {
+            switch c {
+            case "auto": project.copies.mode = .auto
+            case "fill": project.copies.mode = .fill
+            default:
+                guard let n = Int(c), n >= 0, n <= LayoutEngine.maxItems else { throw CLI.Failure("--copies takes auto, fill or a number") }
+                project.copies = .init(mode: .exact, n: n)
+            }
+        }
+        if let m = o.marks {
+            let parts = Set(m.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) })
+            guard parts == ["none"] || (!parts.isEmpty && parts.isSubset(of: ["outer", "inner"])) else {
+                throw CLI.Failure("--marks takes outer, inner, outer,inner or none")
+            }
+            project.marks.outer.enabled = parts.contains("outer")
+            project.marks.inner.enabled = parts.contains("inner")
+        }
+        if let s = o.markStyle { project.marks.outer.style = s }
+        if let v = o.markOffset { project.marks.outer.offset = v }
+        if let v = o.markLength { project.marks.outer.length = v }
+        if let v = o.crossSize { project.marks.inner.size = v }
+        if let v = o.markWeight { project.marks.weight = v }
+        if let v = o.markColor { project.marks.color = v }
+        if let v = o.background { project.sheet.background = v }
+        if o.markOutline { project.marks.outline = true }
+    }
+
     /// `--save-project`: artwork paths relative to the file's folder; an artwork outside it is an error.
     static func save(_ project: Project, to url: URL, projectFolder: URL?, explicit: [String: URL]) throws {
         var out = project
@@ -465,8 +494,40 @@ enum PresetsCommand {
         let command = args.first ?? ""
         let rest = Array(args.dropFirst())
         switch command {
+        case "list" where rest == ["layouts"] || rest == ["layout"]:
+            print(presets.listLayouts().map { $0.preset.name + ($0.isDefault ? "\tdefault" : "") }.joined(separator: "\n"))
+            return 0
+
+        case "add" where rest.first == "layout":
+            guard rest.count >= 2 else { throw CLI.Failure("presets add layout NAME [layout options | --project FILE]") }
+            let o = try LayoutCommand.parse(Array(rest.dropFirst(2)), forPreset: true)
+            var project = LayoutCommand.defaultProject(art: [])
+            if let path = o.projectPath {
+                project = try Project.loadWithEntries(from: URL(fileURLWithPath: path)).0
+            }
+            if let name = o.layoutName {
+                guard let l = presets.layout(named: name) else { throw CLI.Failure("--layout: no layout named '\(name)'") }
+                project = Presets.apply(l.layout, to: project)
+            }
+            try LayoutCommand.applyOptions(o, to: &project, presets: presets)
+            if let n = o.perSheet, let m = o.max {
+                guard let size = CLIValue.size(m) ?? presets.artwork(named: m).map({ ($0.w, $0.h) }) else {
+                    throw CLI.Failure("--max: no size or artwork preset '\(m)'")
+                }
+                (project.grid.sizing, project.grid.perSheet, project.grid.preset, project.grid.w, project.grid.h) = (.fitNMax, n, nil, size.0, size.1)
+            }
+            try presets.saveLayout(.init(name: rest[1], layout: LayoutSettings(project)))
+
+        case "delete" where rest.first == "layout":
+            guard rest.count == 2 else { throw CLI.Failure("presets delete layout NAME") }
+            try presets.deleteLayout(rest[1])
+
+        case "default":
+            guard rest.count == 2, rest[0] == "layout" else { throw CLI.Failure("presets default layout NAME") }
+            try presets.setDefaultLayout(rest[1])
+
         case "list":
-            guard rest.count <= 1 else { throw CLI.Failure("presets list takes sheets or artwork") }
+            guard rest.count <= 1 else { throw CLI.Failure("presets list takes sheets, artwork or layouts") }
             let which = try rest.first.map { try kind($0) }
             var lines: [String] = []
             if which != .artwork {
@@ -535,7 +596,7 @@ enum PresetsCommand {
             try presets.importFile(try PresetsFile.decode(data), replace: replace)
 
         default:
-            throw CLI.Failure("presets takes list, add, delete, hide, show, favourite, unfavourite, export or import")
+            throw CLI.Failure("presets takes list, add, delete, default, hide, show, favourite, unfavourite, export or import")
         }
         try PresetsStore.save(presets)
         return 0

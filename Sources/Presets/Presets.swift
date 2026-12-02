@@ -20,6 +20,86 @@ struct ArtworkPreset: Codable, Equatable {
     var bleedModel: Project.BleedModel?
 }
 
+/// A layout preset's settings (§11): the project's layout fields, without artwork.
+struct LayoutSettings: Codable, Equatable {
+    var sheet: Project.Sheet
+    var spacing: Project.Spacing
+    var grid: Project.Grid
+    var copies: Project.Copies
+    var marks: Project.Marks
+
+    init(sheet: Project.Sheet, spacing: Project.Spacing, grid: Project.Grid, copies: Project.Copies, marks: Project.Marks) {
+        (self.sheet, self.spacing, self.grid, self.copies, self.marks) = (sheet, spacing, grid, copies, marks)
+    }
+
+    /// The project's own fields (§11 Save).
+    init(_ p: Project) { self.init(sheet: p.sheet, spacing: p.spacing, grid: p.grid, copies: p.copies, marks: p.marks) }
+
+    /// An empty project with these settings: for checking them, and for editing them
+    /// with the same controls as a project.
+    var project: Project {
+        var p = LayoutCommand.defaultProject(art: [])
+        (p.sheet, p.spacing, p.grid, p.copies, p.marks) = (sheet, spacing, grid, copies, marks)
+        return p
+    }
+}
+
+struct LayoutPreset: Codable, Equatable {
+    var name: String
+    var layout: LayoutSettings
+}
+
+/// Any JSON value, kept as it is: the presets file's `app` preferences of other apps.
+enum JSONValue: Codable, Equatable {
+    case null, bool(Bool), number(Double), string(String), array([JSONValue]), object([String: JSONValue])
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { self = .null }
+        else if let b = try? c.decode(Bool.self) { self = .bool(b) }
+        else if let n = try? c.decode(Double.self) { self = .number(n) }
+        else if let s = try? c.decode(String.self) { self = .string(s) }
+        else if let a = try? c.decode([JSONValue].self) { self = .array(a) }
+        else { self = .object(try c.decode([String: JSONValue].self)) }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        switch self {
+        case .null: try c.encodeNil()
+        case .bool(let b): try c.encode(b)
+        case .number(let n): try c.encode(n)
+        case .string(let s): try c.encode(s)
+        case .array(let a): try c.encode(a)
+        case .object(let o): try c.encode(o)
+        }
+    }
+
+    var object: [String: JSONValue]? { if case .object(let o) = self { return o }; return nil }
+    var string: String? { if case .string(let s) = self { return s }; return nil }
+    var number: Double? { if case .number(let n) = self { return n }; return nil }
+    var bool: Bool? { if case .bool(let b) = self { return b }; return nil }
+
+    /// Deepest nesting of arrays and objects in JSON bytes (outside strings), so deep
+    /// input is refused before a recursive decode.
+    static func depth(_ data: Data) -> Int {
+        var depth = 0, deepest = 0, inString = false, escaped = false
+        for b in data {
+            if inString {
+                if escaped { escaped = false } else if b == 0x5C { escaped = true } else if b == 0x22 { inString = false }
+                continue
+            }
+            switch b {
+            case 0x22: inString = true
+            case 0x5B, 0x7B: depth += 1; deepest = max(deepest, depth)
+            case 0x5D, 0x7D: depth -= 1
+            default: break
+            }
+        }
+        return deepest
+    }
+}
+
 /// The presets file format (spec/schemas/presets.schema.json).
 struct PresetsFile: Codable, Equatable {
     struct Hidden: Codable, Equatable {
@@ -32,11 +112,18 @@ struct PresetsFile: Codable, Equatable {
     var hidden: Hidden?
     /// Favourite preset names, in the order they were marked (§11).
     var favourites: Hidden?
+    /// Layout presets and the one new projects start from (§11).
+    var layouts: [LayoutPreset]?
+    var defaultLayout: String?
+    /// Each app's own preferences (§11); this app reads only `mac` and keeps the rest.
+    var app: [String: JSONValue]?
 
     static let maxBytes = 1024 * 1024
+    static let maxLayouts = 200
 
     static func decode(_ data: Data) throws -> PresetsFile {
         guard data.count <= maxBytes else { throw ProjectError(message: "presets file is larger than 1 MB") }
+        guard JSONValue.depth(data) <= 32 else { throw ProjectError(message: "not a valid presets file (nested too deeply)") }
         let file: PresetsFile
         do { file = try JSONDecoder().decode(PresetsFile.self, from: data) } catch {
             throw ProjectError(message: "not a valid presets file")
@@ -50,6 +137,11 @@ struct PresetsFile: Codable, Equatable {
             try Presets.checkSize(w, h)
         }
         if file.artwork.contains(where: { ($0.bleed ?? 0) < 0 }) { throw ProjectError(message: "preset bleed must be 0 or more") }
+        let layouts = file.layouts ?? []
+        guard layouts.count <= maxLayouts else { throw ProjectError(message: "at most \(maxLayouts) layouts") }
+        for l in layouts { try Presets.check(layout: l) }
+        if let d = file.defaultLayout { try Presets.checkName(d) }
+        if let app = file.app, app.count > 16 { throw ProjectError(message: "not a valid presets file (too many app entries)") }
         return file
     }
 
@@ -88,6 +180,8 @@ enum BuiltinPresets {
         .init(name: "12×18″", w: 304.8, h: 457.2, group: .large),
         .init(name: "13×19″", w: 330.2, h: 482.6, group: .large),
     ]
+    /// Standard holds the CLI's defaults (§10).
+    static let layouts: [LayoutPreset] = [.init(name: "Standard", layout: LayoutSettings(LayoutCommand.defaultProject(art: [])))]
     static let artwork: [ArtworkPreset] = [
         .init(name: "Business card", w: 85, h: 55),
         .init(name: "Business card US", w: 88.9, h: 50.8),
@@ -110,6 +204,95 @@ struct Presets {
 
     static func checkName(_ name: String) throws {
         guard (1...80).contains(name.count) else { throw ProjectError(message: "a preset name must be 1 to 80 characters") }
+        guard !name.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) else {
+            throw ProjectError(message: "a preset name can't have control characters")
+        }
+    }
+
+    /// A layout preset follows every rule of a project's fields (§11 item 1).
+    static func check(layout l: LayoutPreset) throws {
+        try checkName(l.name)
+        let problems = l.layout.project.validationErrors()
+        if !problems.isEmpty { throw ProjectError(message: "layout '\(l.name)': " + problems.joined(separator: "; ")) }
+    }
+
+    // MARK: Layouts (§11)
+
+    static let standardName = "Standard"
+
+    func layout(named name: String) -> LayoutPreset? {
+        user.layouts?.first { Presets.same($0.name, name) } ?? BuiltinPresets.layouts.first { Presets.same($0.name, name) }
+    }
+
+    /// The layout new projects start from: the default, or Standard.
+    var defaultLayout: LayoutPreset {
+        user.defaultLayout.flatMap { layout(named: $0) } ?? BuiltinPresets.layouts[0]
+    }
+
+    /// Built-ins first (unless a user layout has the name), then the user's.
+    func listLayouts() -> [(preset: LayoutPreset, custom: Bool, isDefault: Bool)] {
+        let user = self.user.layouts ?? []
+        let builtins = BuiltinPresets.layouts.filter { b in !user.contains { Presets.same($0.name, b.name) } }
+        let d = defaultLayout.name
+        return builtins.map { ($0, false, Presets.same($0.name, d)) } + user.map { ($0, true, Presets.same($0.name, d)) }
+    }
+
+    /// Saves (or replaces, in its place) a user layout.
+    mutating func saveLayout(_ l: LayoutPreset) throws {
+        try Presets.check(layout: l)
+        var list = user.layouts ?? []
+        if let i = list.firstIndex(where: { Presets.same($0.name, l.name) }) { list[i] = l } else {
+            guard list.count < PresetsFile.maxLayouts else { throw ProjectError(message: "at most \(PresetsFile.maxLayouts) layouts") }
+            list.append(l)
+        }
+        user.layouts = list
+    }
+
+    mutating func deleteLayout(_ name: String) throws {
+        guard let i = user.layouts?.firstIndex(where: { Presets.same($0.name, name) }) else {
+            let builtin = BuiltinPresets.layouts.contains { Presets.same($0.name, name) }
+            throw ProjectError(message: builtin ? "'\(name)' is built in and can't be deleted" : "no layout named '\(name)'")
+        }
+        user.layouts?.remove(at: i)
+        if let d = user.defaultLayout, Presets.same(d, name) { user.defaultLayout = nil }
+    }
+
+    /// Renames a user layout, keeping its place and whether it is the default.
+    mutating func renameLayout(_ name: String, to new: String) throws {
+        try Presets.checkName(new)
+        guard let i = user.layouts?.firstIndex(where: { Presets.same($0.name, name) }) else { throw ProjectError(message: "no layout named '\(name)'") }
+        if !Presets.same(name, new), user.layouts?.contains(where: { Presets.same($0.name, new) }) == true {
+            throw ProjectError(message: "there is already a layout named '\(new)'")
+        }
+        user.layouts?[i].name = new
+        if let d = user.defaultLayout, Presets.same(d, name) { user.defaultLayout = new }
+    }
+
+    mutating func setDefaultLayout(_ name: String) throws {
+        guard let l = layout(named: name) else { throw ProjectError(message: "no layout named '\(name)'") }
+        user.defaultLayout = l.name
+    }
+
+    /// §11 Apply: the five fields replaced, `manual` cleared; artwork and page groups kept.
+    static func apply(_ l: LayoutSettings, to project: Project) -> Project {
+        var p = project
+        (p.sheet, p.spacing, p.grid, p.copies, p.marks) = (l.sheet, l.spacing, l.grid, l.copies, l.marks)
+        p.manual = nil
+        return p
+    }
+
+    /// §11 New project: the default layout applied to an empty project.
+    func newProject() -> Project {
+        Presets.apply(defaultLayout.layout, to: LayoutCommand.defaultProject(art: []))
+    }
+
+    /// This app's own preferences in the file (§11), if any.
+    var macPreferences: [String: JSONValue] { user.app?["mac"]?.object ?? [:] }
+
+    mutating func setMacPreferences(_ prefs: [String: JSONValue]) {
+        var app = user.app ?? [:]
+        app["mac"] = prefs.isEmpty ? nil : .object(prefs)
+        user.app = app.isEmpty ? nil : app
     }
 
     static func checkSize(_ w: Double, _ h: Double) throws {
@@ -212,6 +395,13 @@ struct Presets {
 
     mutating func importFile(_ file: PresetsFile, replace: Bool) throws {
         if replace { user = file; return }
+        for l in file.layouts ?? [] { try saveLayout(l) }
+        if user.defaultLayout == nil, let d = file.defaultLayout, layout(named: d) != nil { user.defaultLayout = d }
+        if let app = file.app {
+            var mine = user.app ?? [:]
+            for (k, v) in app where mine[k] == nil { mine[k] = v }
+            user.app = mine
+        }
         for s in file.sheets { try add(sheet: s) }
         for a in file.artwork { try add(artwork: a) }
         for n in file.hidden?.sheets ?? [] where !isHidden(.sheet, n) { try setHidden(.sheet, n, true) }

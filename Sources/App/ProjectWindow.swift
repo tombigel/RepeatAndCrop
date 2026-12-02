@@ -278,6 +278,12 @@ struct ProjectWindow: View {
         }
         .withoutGlass()
         ToolbarItem(placement: .primaryAction) {
+            SettingsLink { Label("Settings", systemImage: "gearshape").labelStyle(.iconOnly) }
+                .buttonStyle(ToolbarTextButtonStyle())
+                .help("Settings (⌘,)")
+        }
+        .withoutGlass()
+        ToolbarItem(placement: .primaryAction) {
             Button { showMessages.toggle() } label: {
                 if messages.isEmpty {
                     Label("Messages", systemImage: "bell").labelStyle(.iconOnly)

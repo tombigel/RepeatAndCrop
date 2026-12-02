@@ -15,6 +15,7 @@ struct SheetView: View {
 
     @State private var pinchBase: Double?
     @State private var handLast: CGSize?
+    @State private var scrollMonitor: Any?
 
     var body: some View {
         let geometry = SheetGeometry(project)
@@ -82,6 +83,20 @@ struct SheetView: View {
                         .accessibilityHidden(true)
                 }
             }
+            // The hand layer sits over the scroll view, so two-finger scrolling would stop
+            // there: pass those events on to the scroll view.
+            .onChange(of: workspace.tool, initial: true) { _, tool in
+                if let m = scrollMonitor { NSEvent.removeMonitor(m); scrollMonitor = nil }
+                guard tool == .hand else { return }
+                let ws = workspace
+                scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak ws] event in
+                    guard let sv = ws?.scrollView, let window = sv.window, event.window === window,
+                          sv.bounds.contains(sv.convert(event.locationInWindow, from: nil)) else { return event }
+                    sv.scrollWheel(with: event)
+                    return nil
+                }
+            }
+            .onDisappear { if let m = scrollMonitor { NSEvent.removeMonitor(m); scrollMonitor = nil } }
             // Floats over the sheet like the bottom bar (above the hand layer).
             .overlay(alignment: .top) {
                 if project.manual != nil { pinnedBanner.padding(.top, 14) }
