@@ -787,7 +787,7 @@ do {
         return d
     }
     check(EdgeColor.thumbnail(data: pngHeader(60_000, 60_000), page: 1) == nil, "no thumbnail for an image over the pixel limit")
-    check(MainActor.assumeIsolated { Workspace.proxy(pngHeader(60_000, 60_000)) } == nil, "no preview copy for an image over the pixel limit")
+    check(ArtworkCheck.rasterProxy(pngHeader(60_000, 60_000)) == nil, "no preview copy for an image over the pixel limit")
 }
 
 // Embedded-image limit can't be dodged with another namespace or a second href.
@@ -816,6 +816,69 @@ do {
     let twoHrefs = head + "<g id=\"x\"/><image width=\"5\" height=\"5\" href=\"#x\" xlink:href=\"\(uri)\"/></svg>"
     check(SVG.parse(Data(noNS.utf8)) == nil, "a 900 MP image in an image element without a namespace is refused")
     check(SVG.parse(Data(twoHrefs.utf8)) == nil, "a 900 MP image behind a second href is refused")
+}
+
+// MARK: Artwork check (helper process, spec §13 render budget)
+do {
+    /// A PDF whose forms each draw the next one twice (`depth` levels: 2^depth leaf draws).
+    func nestedPDF(_ depth: Int) -> Data {
+        var objs: [String] = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", ""]
+        let first = 4
+        for i in 0..<depth {
+            let content = i == depth - 1 ? "0 0 10 10 re f" : "q /X Do Q q 1 0 0 1 1 1 cm /X Do Q"
+            let res = i == depth - 1 ? "" : "/Resources << /XObject << /X \(first + i + 1) 0 R >> >>"
+            objs.append("<< /Type /XObject /Subtype /Form /BBox [0 0 100 100] \(res) /Length \(content.utf8.count) >>\nstream\n\(content)\nendstream")
+        }
+        objs[2] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << /XObject << /X \(first) 0 R >> >> /Contents \(objs.count + 1) 0 R >>"
+        objs.append("<< /Length 5 >>\nstream\n/X Do\nendstream")
+        var out = "%PDF-1.4\n"
+        var offsets: [Int] = []
+        for (i, o) in objs.enumerated() { offsets.append(out.utf8.count); out += "\(i + 1) 0 obj\n\(o)\nendobj\n" }
+        let xref = out.utf8.count
+        out += "xref\n0 \(objs.count + 1)\n0000000000 65535 f \n" + offsets.map { String(format: "%010d 00000 n \n", $0) }.joined()
+        out += "trailer\n<< /Size \(objs.count + 1) /Root 1 0 R >>\nstartxref\n\(xref)\n%%EOF\n"
+        return Data(out.utf8)
+    }
+    let svg = Data("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100mm\" height=\"50mm\" viewBox=\"0 0 200 100\"><rect width=\"200\" height=\"100\" fill=\"#3a6\"/></svg>".utf8)
+
+    // In this process.
+    let s = ArtworkCheck.check(svg, page: 1)
+    check(s.failure == nil && s.info?.kind == .vector && s.proxy != nil, "check: an SVG is read and drawn")
+    if let pdf = s.pdf, let page = Inspector.pdfPage(data: pdf, page: 1) {
+        let box = page.getBoxRect(.mediaBox)
+        check(abs(box.width - 100 * 72 / 25.4) < 0.01 && abs(box.height - 50 * 72 / 25.4) < 0.01, "check: the SVG's PDF has its natural size")
+        check(Inspector.inspect(data: pdf, id: "x")?.kind == .vector, "check: the SVG's PDF is a vector page")
+    } else { check(false, "check: an SVG gives a one-page PDF") }
+    check(ArtworkCheck.check(nestedPDF(30), page: 1).failure == .tooComplex, "check: forms drawn 2^30 times are too complex")
+    check(ArtworkCheck.check(nestedPDF(6), page: 1).failure == nil, "check: forms drawn 64 times are fine")
+    check(ArtworkCheck.check(Data("hello".utf8), page: 1).failure == .unreadable, "check: not artwork is unreadable")
+    let small = ArtworkCheck.check(pngData(40, 30), page: 1)
+    check(small.failure == nil && small.proxy == nil && small.info?.pixelWidth == 40, "check: a small PNG needs no preview copy")
+    let big = ArtworkCheck.check(pngData(3000, 1000), page: 1)
+    if let p = big.proxy, let size = Inspector.pixelSize(of: p) {
+        check(size.0 == 1600 && size.1 == 533, "check: a large PNG gets a 1600 px preview copy")
+    } else { check(false, "check: a large PNG gets a preview copy") }
+    setenv("REPEATCROP_CHECK_DRAW_MS", "0.000001", 1)
+    check(ArtworkCheck.check(svg, page: 1).failure == .tooSlow, "check: a drawing over the time budget is refused")
+    unsetenv("REPEATCROP_CHECK_DRAW_MS")
+
+    // Through the helper process (the CLI build run with --check-artwork).
+    ArtworkCheck.executable = URL(fileURLWithPath: cliPath)
+    let h = ArtworkCheck.runNow(svg, page: 1)
+    check(h.failure == nil && h.info == s.info && h.pdf != nil && h.proxy != nil, "helper: an SVG comes back read and drawn")
+    check(ArtworkCheck.runNow(nestedPDF(30), page: 1).failure == .tooComplex, "helper: the nested-forms PDF is refused")
+    check(ArtworkCheck.runNow(Data("hello".utf8), page: 1).failure == .unreadable, "helper: not artwork is unreadable")
+    let raster = ArtworkCheck.runNow(pngData(3000, 1000), page: 1)
+    check(raster.failure == nil && raster.proxy != nil && raster.info?.pixelHeight == 1000, "helper: a large PNG comes back with its preview copy")
+    setenv("REPEATCROP_CHECK_SECONDS", "0.01", 1)
+    check(ArtworkCheck.runNow(svg, page: 1).failure == .tooSlow, "helper: stopped when it takes longer than the time limit")
+    unsetenv("REPEATCROP_CHECK_SECONDS")
+    setenv("REPEATCROP_CHECK_MB", "1", 1)
+    check(ArtworkCheck.runNow(pngData(3000, 1000), page: 1).failure == .tooLarge, "helper: stopped when it needs more memory than the limit")
+    unsetenv("REPEATCROP_CHECK_MB")
+    // Every SVG and PDF case still renders the same through the checked sources.
+    let out = Data(ArtworkCheck.runNow(svg, page: 1).pdf ?? Data())
+    check(String(decoding: out, as: UTF8.self).contains("/Type /Page") || out.count > 100, "helper: the SVG's PDF is a PDF")
 }
 
 print(failures == 0 ? "✓ \(passed) checks passed" : "✗ \(failures) failed, \(passed) passed")

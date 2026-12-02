@@ -99,7 +99,7 @@ private struct ArtworkInspector: View {
     }
 
     private func fileDescription(_ art: Project.Artwork) -> String {
-        guard let info = workspace.info(art) else { return "Can't be read" }
+        guard let info = workspace.info(art) else { return workspace.isChecking(art) ? "Reading…" : "Can't be read" }
         switch info.kind {
         case .vector: return "Vector · \(units.format(info.pageWidth ?? 0, info.pageHeight ?? 0))"
         case .raster: return "\(Int(info.pixelWidth ?? 0)) × \(Int(info.pixelHeight ?? 0)) px"

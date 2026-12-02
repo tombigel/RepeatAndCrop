@@ -122,9 +122,10 @@ struct SheetView: View {
             }
             .accessibilityHidden(true)
             // A sheet not drawn yet (just jumped to): a small spinner until its picture arrives.
-            if workspace.previewSheets[index] == nil, index < layout.sheets.count, !layout.sheets[index].items.isEmpty {
+            if (workspace.previewSheets[index] == nil && index < layout.sheets.count && !layout.sheets[index].items.isEmpty)
+                || workspace.isChecking(project) {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityLabel("Drawing sheet")
+                    .accessibilityLabel(workspace.isChecking(project) ? "Reading artwork" : "Drawing sheet")
             }
             if index < layout.sheets.count {
                 items(layout.sheets[index].items, sheet: index, scale: scale, geometry: geometry)

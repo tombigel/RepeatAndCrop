@@ -105,7 +105,7 @@ enum Exporter {
             guard response == .OK, let url = panel.url else { return }
             d.set(options.format.rawValue, forKey: formatKey)
             d.set(options.dpi, forKey: dpiKey)
-            let (layout, marks) = workspace.compute(project)
+            let layout = workspace.compute(project).0
             // Images of several sheets go to numbered names the save panel didn't ask
             // about: confirm before replacing any that exist.
             if options.format.isImage && layout.sheets.count > 1 {
@@ -123,12 +123,15 @@ enum Exporter {
                     guard alert.runModal() == .alertFirstButtonReturn else { return }
                 }
             }
-            let sources = workspace.sources(project)
-            let ready = workspace.readyPrintPDF(for: project)
             let format = options.format.output, dpi = options.dpi
+            // Every artwork checked first (ArtworkCheck), so nothing is left out for being new.
+            workspace.whenChecked(project) {
+            let (layout, marks) = workspace.compute(project)
+            let sources = workspace.sources(project), samples = workspace.sampleSources(project)
+            let ready = workspace.readyPrintPDF(for: project)
             workspace.runBusy("Exporting…", work: { progress, cancelled in
                 try OutputFormat.write(format, dpi: dpi, project: project, layout: layout, marks: marks, sources: sources,
-                                       to: url, printPDF: ready, progress: progress, isCancelled: cancelled)
+                                       samples: samples, to: url, printPDF: ready, progress: progress, isCancelled: cancelled)
             }, done: { result in
                 switch result {
                 case .failure(let e)?: failed(e.localizedDescription)
@@ -138,6 +141,7 @@ enum Exporter {
                 case nil: break
                 }
             })
+            }
         }
         if let window { panel.beginSheetModal(for: window, completionHandler: finish) } else { finish(panel.runModal()) }
     }
@@ -145,7 +149,7 @@ enum Exporter {
     static func write(project: Project, workspace: Workspace, format: ExportFormat, dpi: Int, to url: URL) throws {
         let (layout, marks) = workspace.compute(project)
         try OutputFormat.write(format.output, dpi: dpi, project: project, layout: layout, marks: marks,
-                               sources: workspace.sources(project), to: url)
+                               sources: workspace.sources(project), samples: workspace.sampleSources(project), to: url)
     }
 }
 

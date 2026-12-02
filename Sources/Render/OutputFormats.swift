@@ -50,12 +50,12 @@ enum OutputFormat: String, CaseIterable {
     /// Returns the files written.
     @discardableResult
     static func write(_ format: OutputFormat, dpi: Int, project: Project, layout: Layout, marks: MarksOutput,
-                      sources: [String: Data], to url: URL, printPDF: Data? = nil,
+                      sources: [String: Data], samples: [String: Data]? = nil, to url: URL, printPDF: Data? = nil,
                       progress: ((Double) -> Void)? = nil, isCancelled: () -> Bool = { false }) throws -> [URL] {
         /// The print PDF: the one given (already built), or rendered now.
         func pdf(_ sources: [String: Data], share: Double) throws -> Data {
             if let printPDF { return printPDF }
-            let r = PDFRenderer.render(project, layout: layout, marks: marks, sources: sources,
+            let r = PDFRenderer.render(project, layout: layout, marks: marks, sources: sources, samples: samples,
                                        progress: { progress?($0 * share) }, isCancelled: isCancelled)
             if isCancelled() { throw CancellationError() }
             guard !r.pdf.isEmpty else { throw Failure(message: "the sheets couldn't be drawn") }
@@ -67,7 +67,7 @@ enum OutputFormat: String, CaseIterable {
             return [url]
         case .pdfSmall:
             let small = smaller(sources, layout: layout, dpi: dpi)
-            let r = PDFRenderer.render(project, layout: layout, marks: marks, sources: small,
+            let r = PDFRenderer.render(project, layout: layout, marks: marks, sources: small, samples: samples,
                                        progress: progress, isCancelled: isCancelled)
             if isCancelled() { throw CancellationError() }
             try r.pdf.write(to: url, options: .atomic)

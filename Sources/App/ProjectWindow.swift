@@ -20,6 +20,8 @@ struct ProjectWindow: View {
     @State private var linking: String?
     /// Problems with files the user tried to add (not layout warnings).
     @State private var fileErrors: [Message] = []
+    /// New first artwork whose shape the item takes once its check finishes.
+    @State private var adoptShapeOf: String?
     private let fileURL: URL?
 
     static let artworkTypes: [UTType] = [.jpeg, .png, .pdf, .svg, .gif, .webP, .bmp]
@@ -133,6 +135,14 @@ struct ProjectWindow: View {
             .onChange(of: layout.sheets.count, initial: true) { _, n in workspace.sheetCount = max(1, n) }
             // Edge colours are worked out in the background; check the background again then.
             .onChange(of: workspace.edgesVersion) { matchBackground() }
+            // Artwork checks finish in the background: size groups and the first artwork's shape then.
+            .onChange(of: workspace.checksVersion) {
+                if let id = adoptShapeOf, let art = document.project.artwork.first(where: { $0.id == id }), !workspace.isChecking(art) {
+                    adoptShapeOf = nil
+                    if let info = workspace.info(art) { document.project.adoptShape(of: info) }
+                }
+                document.project.syncPerArtworkGroups(infos: infos)
+            }
             .onChange(of: layout.sheets.map(\.group)) { _, groups in
                 // A group just added: show its first sheet.
                 if let wanted = workspace.wantedGroup, let i = groups.firstIndex(of: wanted) {
@@ -140,7 +150,8 @@ struct ProjectWindow: View {
                     workspace.wantedGroup = nil
                 }
             }
-            .task(id: PreviewKey(project: document.project, density: workspace.previewDensity(for: document.project), sheet: workspace.sheetIndex)) {
+            .task(id: PreviewKey(project: document.project, density: workspace.previewDensity(for: document.project),
+                                 sheet: workspace.sheetIndex, checks: workspace.checksVersion)) {
                 try? await Task.sleep(for: .milliseconds(60))
                 guard !Task.isCancelled else { return }
                 let p = document.project
@@ -157,7 +168,7 @@ struct ProjectWindow: View {
                 AccessibilityNotification.Announcement(summary).post()
             }
             // Once the job has been still for 2 s, build the print PDF in the background.
-            .task(id: document.project) {
+            .task(id: PrintKey(project: document.project, checks: workspace.checksVersion)) {
                 try? await Task.sleep(for: .seconds(2))
                 guard !Task.isCancelled else { return }
                 await workspace.prebuildPrintPDF(document.project)
@@ -415,8 +426,9 @@ struct ProjectWindow: View {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             let name = url.lastPathComponent
-            guard let data = Inspector.read(url: url), let type = Project.Artwork.mimeType(of: data),
-                  Inspector.inspect(data: data, id: "check") != nil else {
+            // Only the kind is sniffed here; the file is read and drawn in the artwork check
+            // (a helper process), which reports artwork it refuses.
+            guard let data = Inspector.read(url: url), let type = Project.Artwork.mimeType(of: data) else {
                 fileErrors.append(Message(id: "file:\(UUID().uuidString)", title: "\(name) can't be used",
                                           detail: "Use a JPEG, PNG, PDF or SVG file under 200 MB.", artwork: nil))
                 continue
@@ -427,12 +439,10 @@ struct ProjectWindow: View {
                 document.project.artwork[i].name = String(name.prefix(256))
                 replacing = nil
             } else {
-                // The first artwork sets the item's shape.
-                if document.project.artwork.isEmpty, let info = Inspector.inspect(data: data, id: "first") {
-                    document.project.adoptShape(of: info)
-                }
                 let used = Set(document.project.artwork.map(\.id))
                 let id = (1...).lazy.map { "a\($0)" }.first { !used.contains($0) }!
+                // The first artwork sets the item's shape (once its check has read it).
+                if document.project.artwork.isEmpty { adoptShapeOf = id }
                 document.project.artwork.append(.init(id: id, name: String(name.prefix(256)), source: source, fit: .cover, override: nil))
                 if document.project.manual != nil {
                     fileErrors.append(Message(id: "pinned:\(id)", title: "\(name) isn't on a sheet yet",
@@ -481,15 +491,18 @@ struct ProjectWindow: View {
     private func printSheets() {
         let project = document.project
         if let ready = workspace.readyPrintPDF(for: project) { showPrintPanel(ready); return }
-        let (layout, marks) = workspace.compute(project)
-        let sources = workspace.sources(project)
-        workspace.runBusy("Preparing for print…", work: { progress, cancelled in
-            let r = PDFRenderer.render(project, layout: layout, marks: marks, sources: sources, progress: progress, isCancelled: cancelled)
-            if cancelled() { throw CancellationError() }
-            return r.pdf
-        }, done: { result in
-            if case .success(let pdf)? = result { showPrintPanel(pdf) }
-        })
+        workspace.whenChecked(project) {
+            let (layout, marks) = workspace.compute(project)
+            let sources = workspace.sources(project), samples = workspace.sampleSources(project)
+            workspace.runBusy("Preparing for print…", work: { progress, cancelled in
+                let r = PDFRenderer.render(project, layout: layout, marks: marks, sources: sources, samples: samples,
+                                           progress: progress, isCancelled: cancelled)
+                if cancelled() { throw CancellationError() }
+                return r.pdf
+            }, done: { result in
+                if case .success(let pdf)? = result { showPrintPanel(pdf) }
+            })
+        }
     }
 
     private func showPrintPanel(_ data: Data) {
@@ -565,4 +578,12 @@ struct PreviewKey: Equatable {
     var project: Project
     var density: Double
     var sheet: Int
+    /// Artwork checks finished (new artwork becomes drawable).
+    var checks: Int
+}
+
+/// What the print PDF built ahead depends on.
+struct PrintKey: Equatable {
+    var project: Project
+    var checks: Int
 }

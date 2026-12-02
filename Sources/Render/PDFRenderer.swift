@@ -132,7 +132,7 @@ enum PDFRenderer {
     /// `drawMarks: false` leaves the marks out of the PDF (the app's preview draws them
     /// on screen at a visible width) and returns their colours instead.
     static func render(_ project: Project, layout: Layout, marks: MarksOutput, sources: [String: Data],
-                       drawMarks: Bool = true, progress: ((Double) -> Void)? = nil,
+                       drawMarks: Bool = true, samples: [String: Data]? = nil, progress: ((Double) -> Void)? = nil,
                        isCancelled: () -> Bool = { false }) -> Result {
         let sheet = SheetGeometry(project)
         let k = pointsPerMM
@@ -156,6 +156,14 @@ enum PDFRenderer {
         }
         let fits = Dictionary(project.artwork.map { ($0.id, $0.fit) }, uniquingKeysWith: { a, _ in a })
         var markColors: [[CGColor]?] = []
+        // `auto` colours are sampled from `samples` when given (the app's preview copies:
+        // the same picture, far cheaper to draw again).
+        var sampled = drawables
+        if let samples {
+            for (id, data) in samples where drawables[id] != nil {
+                if let d = drawable(data: data, page: 1) { sampled[id] = d }
+            }
+        }
 
         for (index, page) in layout.sheets.enumerated() {
             ctx.beginPDFPage([kCGPDFContextMediaBox: media] as CFDictionary)
@@ -170,7 +178,7 @@ enum PDFRenderer {
                 let segments = marks.sheets[index]
                 var colors: [CGColor]? = nil
                 if project.marks.color == "auto" {
-                    colors = autoColors(segments, page: page, project: project, sheet: sheet, drawables: drawables, fits: fits)
+                    colors = autoColors(segments, page: page, project: project, sheet: sheet, drawables: sampled, fits: fits)
                 }
                 if drawMarks { strokeMarks(segments, project.marks, colors: colors, in: ctx) } else { markColors.append(colors) }
             }

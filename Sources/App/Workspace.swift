@@ -101,7 +101,6 @@ final class Workspace {
     var dismissed: Set<String> = []
 
     @ObservationIgnored private var dataCache: [String: (key: String, data: Data?)] = [:]
-    @ObservationIgnored private var infoCache: [String: (key: String, info: ArtworkInfo?)] = [:]
     @ObservationIgnored private var edgeCache: [String: (key: String, color: String?)] = [:]
     @ObservationIgnored private var thumbCache: [String: (key: String, image: CGImage?)] = [:]
 
@@ -111,9 +110,9 @@ final class Workspace {
         _ = thumbsVersion // views redraw when a thumbnail arrives
         let k = Self.key(art)
         if let hit = thumbCache[art.id], hit.key == k { return hit.image }
-        guard !pending.contains("t" + art.id + k), let data = data(art) else { return nil }
+        guard !pending.contains("t" + art.id + k), let (data, page) = picture(art) else { return nil }
         pending.insert("t" + art.id + k)
-        let id = art.id, page = art.source.page ?? 1
+        let id = art.id
         Task.detached(priority: .utility) {
             let image = EdgeColor.thumbnail(data: data, page: page)
             await MainActor.run {
@@ -150,12 +149,80 @@ final class Workspace {
         return d
     }
 
+    /// The inspect result, from the artwork check: nil while the check runs, and when the
+    /// artwork can't be used.
     func info(_ art: Project.Artwork) -> ArtworkInfo? {
-        let k = Self.key(art)
-        if let hit = infoCache[art.id], hit.key == k { return hit.info }
-        let i = data(art).flatMap { Inspector.inspect(data: $0, id: art.id, page: art.source.page ?? 1) }
-        infoCache[art.id] = (k, i)
+        guard var i = check(art)?.info else { return nil }
+        i.id = art.id
         return i
+    }
+
+    // MARK: Artwork checks
+
+    /// Bumped when an artwork check finishes.
+    private(set) var checksVersion = 0
+    @ObservationIgnored private var checkCache: [String: (key: String, outcome: ArtworkCheck.Outcome)] = [:]
+
+    /// The artwork's check (ArtworkCheck: read and test-drawn in a helper process, within
+    /// a time and memory budget). Nil while it runs; started on first use.
+    func check(_ art: Project.Artwork) -> ArtworkCheck.Outcome? {
+        _ = checksVersion
+        let k = Self.key(art)
+        if let hit = checkCache[art.id], hit.key == k { return hit.outcome }
+        guard let data = data(art) else { return ArtworkCheck.Outcome(failure: .unreadable) }
+        guard !pending.contains("c" + art.id + k) else { return nil }
+        pending.insert("c" + art.id + k)
+        let id = art.id, page = art.source.page ?? 1
+        Task {
+            let outcome = await ArtworkCheck.run(data, page: page)
+            self.checkCache[id] = (k, outcome)
+            self.pending.remove("c" + id + k)
+            self.checksVersion += 1
+        }
+        return nil
+    }
+
+    /// True while the artwork's check runs.
+    func isChecking(_ art: Project.Artwork) -> Bool {
+        let k = Self.key(art)
+        return pending.contains("c" + art.id + k) && checkCache[art.id]?.key != k
+    }
+
+    /// True while any of the project's artwork is being checked.
+    func isChecking(_ project: Project) -> Bool {
+        _ = checksVersion
+        // Every check is asked for (and so started), not just the first one still running.
+        return project.artwork.map(check).contains { $0 == nil }
+    }
+
+    /// Why the artwork can't be used, when its check refused it.
+    func failure(_ art: Project.Artwork) -> ArtworkCheck.Failure? { check(art)?.failure }
+
+    /// A picture of the artwork that is cheap and safe to draw here: the checked preview
+    /// copy, or a small JPEG/PNG as it is (with the page to use).
+    func picture(_ art: Project.Artwork) -> (Data, Int)? {
+        guard let c = check(art), c.failure == nil else { return nil }
+        if let proxy = c.proxy { return (proxy, 1) }
+        guard c.info?.kind == .raster, let d = data(art) else { return nil }
+        return (d, 1)
+    }
+
+    /// Runs `then` once every artwork in `project` is checked (with a progress bar meanwhile).
+    func whenChecked(_ project: Project, then: @escaping () -> Void) {
+        guard isChecking(project) else { then(); return }
+        busy = Busy(title: "Reading artwork…", progress: 0)
+        AccessibilityNotification.Announcement("Reading artwork").post()
+        let flag = CancelFlag()
+        busyFlag = flag
+        Task { [weak self] in
+            while let self, self.busyFlag === flag, self.isChecking(project) {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            guard let self, self.busyFlag === flag else { return }
+            self.busy = nil
+            self.busyFlag = nil
+            then()
+        }
     }
 
     /// The artwork's solid edge colour, worked out in the background. `ready` is false
@@ -163,10 +230,11 @@ final class Workspace {
     func edgeColor(_ art: Project.Artwork) -> (ready: Bool, color: String?) {
         let k = Self.key(art)
         if let hit = edgeCache[art.id], hit.key == k { return (true, hit.color) }
-        guard let data = data(art) else { return (true, nil) }
+        guard check(art) != nil else { return (false, nil) } // asked again when the check finishes
+        guard let (data, page) = picture(art) else { return (true, nil) }
         if !pending.contains("e" + art.id + k) {
             pending.insert("e" + art.id + k)
-            let id = art.id, page = art.source.page ?? 1
+            let id = art.id
             Task.detached(priority: .utility) {
                 let c = EdgeColor.of(data: data, page: page)
                 await MainActor.run {
@@ -191,9 +259,33 @@ final class Workspace {
 
     func infos(_ project: Project) -> [ArtworkInfo] { project.artwork.compactMap(info) }
 
+    /// What Print and Export draw: the originals, with each SVG replaced by the PDF its
+    /// check drew (so the SVG renderer never runs in the app). Artwork not checked yet, or
+    /// refused, is left out.
     func sources(_ project: Project) -> [String: Data] {
         var out: [String: Data] = [:]
-        for art in project.artwork { if let d = data(art) { out[art.id] = d } }
+        for art in project.artwork {
+            guard let c = check(art), c.failure == nil else { continue }
+            if let pdf = c.pdf { out[art.id] = pdf } else if let d = data(art) { out[art.id] = d }
+        }
+        return out
+    }
+
+    /// What the preview draws: the checked preview copies, except vector artwork quick to
+    /// draw, which is placed as vectors (sharp at any zoom).
+    func previewSources(_ project: Project) -> [String: Data] {
+        var out = sources(project)
+        for art in project.artwork where out[art.id] != nil {
+            guard let c = check(art), let proxy = c.proxy else { continue }
+            if c.info?.kind == .raster || c.drawMS > ArtworkCheck.vectorPreviewMS { out[art.id] = proxy }
+        }
+        return out
+    }
+
+    /// Cheap pictures for sampling `auto` mark colours: every preview copy.
+    func sampleSources(_ project: Project) -> [String: Data] {
+        var out: [String: Data] = [:]
+        for art in project.artwork { if let c = check(art), c.failure == nil, let proxy = c.proxy { out[art.id] = proxy } }
         return out
     }
 
@@ -206,7 +298,7 @@ final class Workspace {
     /// The print-ready PDF.
     func render(_ project: Project) -> PDFRenderer.Result {
         let (layout, marks) = compute(project)
-        return PDFRenderer.render(project, layout: layout, marks: marks, sources: sources(project))
+        return PDFRenderer.render(project, layout: layout, marks: marks, sources: sources(project), samples: sampleSources(project))
     }
 
     /// Renders the preview off the main thread.
@@ -224,29 +316,17 @@ final class Workspace {
 
     func refreshPreview(_ project: Project, density: Double) async {
         let (layout, marks) = compute(project)
-        let sources = sources(project)
-        // Screen-sized copies of large raster artwork, made once per artwork (cached by
-        // its key): the preview doesn't re-encode full-size photos on every change.
-        // Print and Export use the originals.
-        let keys = Dictionary(project.artwork.map { ($0.id, Self.key($0)) }, uniquingKeysWith: { a, _ in a })
-        let cached = proxyCache
+        // Screen-sized copies made by the artwork checks: the preview doesn't decode
+        // full-size photos or heavy drawings on every change. Print and Export use the originals.
+        let preview = previewSources(project)
         // Only the sheet shown and its neighbours are drawn (memory doesn't grow with the
         // number of sheets); moving to another sheet draws it then.
         let shown = min(sheetIndex, max(0, layout.sheets.count - 1))
         let wanted: Set<Int> = [shown - 1, shown, shown + 1]
-        let (result, made) = await Task.detached(priority: .userInitiated) { () -> (PDFRenderer.Bitmaps, [String: (key: String, data: Data)]) in
-            var made: [String: (key: String, data: Data)] = [:]
-            var preview = sources
-            for (id, data) in sources {
-                guard let key = keys[id] else { continue }
-                if let hit = cached[id], hit.key == key { preview[id] = hit.data; continue }
-                if let proxy = Self.proxy(data) { made[id] = (key, proxy); preview[id] = proxy }
-            }
-            let bitmaps = PDFRenderer.renderBitmaps(project, layout: layout, marks: marks, sources: preview,
-                                                    pixelsPerMM: density, only: wanted, isCancelled: { Task.isCancelled })
-            return (bitmaps, made)
+        let result = await Task.detached(priority: .userInitiated) {
+            PDFRenderer.renderBitmaps(project, layout: layout, marks: marks, sources: preview,
+                                      pixelsPerMM: density, only: wanted, isCancelled: { Task.isCancelled })
         }.value
-        for (id, entry) in made { proxyCache[id] = entry }
         guard !Task.isCancelled else { return }
         previewSheets = result.sheets
         previewMarks = PreviewMarks(segments: marks.sheets, colors: result.markColors, style: project.marks)
@@ -274,11 +354,11 @@ final class Workspace {
 
     /// Builds the print PDF quietly (lower priority); called after the job is still.
     func prebuildPrintPDF(_ project: Project) async {
-        guard readyPrintPDF(for: project) == nil, !project.artwork.isEmpty else { return }
+        guard readyPrintPDF(for: project) == nil, !project.artwork.isEmpty, !isChecking(project) else { return }
         let (layout, marks) = compute(project)
-        let sources = sources(project)
+        let sources = sources(project), samples = sampleSources(project)
         let pdf = await Task.detached(priority: .utility) {
-            PDFRenderer.render(project, layout: layout, marks: marks, sources: sources, isCancelled: { Task.isCancelled }).pdf
+            PDFRenderer.render(project, layout: layout, marks: marks, sources: sources, samples: samples, isCancelled: { Task.isCancelled }).pdf
         }.value
         guard !Task.isCancelled, !pdf.isEmpty else { return }
         printPDF = pdf
@@ -321,55 +401,15 @@ final class Workspace {
 
     @ObservationIgnored private var busyFlag: CancelFlag?
 
-    @ObservationIgnored private var proxyCache: [String: (key: String, data: Data)] = [:]
-
-    /// Long side of the preview copies: sharp on a Retina screen up to about 3× zoom on
-    /// a full sheet of small items.
-    nonisolated static let proxyLongSide = 1600
-
-    /// A smaller copy of a JPEG or PNG longer than `proxyLongSide`, upright (EXIF applied),
-    /// as JPEG (PNG when it has transparency); nil for anything else.
-    /// True when any pixel is not fully opaque (many PNGs carry an alpha channel they don't use).
-    nonisolated static func hasTransparency(_ image: CGImage) -> Bool {
-        let w = image.width, h = image.height
-        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
-                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-              let raw = ctx.data else { return true }
-        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
-        let px = raw.assumingMemoryBound(to: UInt8.self)
-        var i = 3
-        while i < w * h * 4 { if px[i] < 255 { return true }; i += 4 }
-        return false
-    }
-
-    nonisolated static func proxy(_ data: Data) -> Data? {
-        guard let src = CGImageSourceCreateWithData(data as CFData, nil),
-              let type = CGImageSourceGetType(src) as String?,
-              type == "public.jpeg" || type == "public.png",
-              let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
-              let w = props[kCGImagePropertyPixelWidth] as? Int, let h = props[kCGImagePropertyPixelHeight] as? Int,
-              max(w, h) > proxyLongSide, w <= ArtworkLimits.maxPixels, h <= ArtworkLimits.maxPixels,
-              Double(w) * Double(h) <= ArtworkLimits.maxArea else { return nil }
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: proxyLongSide,
-        ]
-        guard let image = CGImageSourceCreateThumbnailAtIndex(src, 0, options as CFDictionary) else { return nil }
-        let alpha = ![.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo) && hasTransparency(image)
-        let out = NSMutableData()
-        guard let dest = CGImageDestinationCreateWithData(out, (alpha ? "public.png" : "public.jpeg") as CFString, 1, nil) else { return nil }
-        CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
-        return CGImageDestinationFinalize(dest) ? out as Data : nil
-    }
-
     /// Human messages for the layout's warnings (spec §5 codes).
     func messages(_ project: Project, layout: Layout) -> [Message] {
         // low_dpi uses the threshold from Settings instead of the spec's 200.
+        // Artwork still being checked: no messages yet.
+        let checking = Set(project.artwork.filter(isChecking).map(\.id))
         let skipped = Set(layout.warnings.filter { $0.code != .lowDPI && $0.code != .svgText && $0.code != .svgContentRemoved }.compactMap(\.artwork))
-        var warnings = layout.warnings.filter { $0.code != .lowDPI }
+        var warnings = layout.warnings.filter { $0.code != .lowDPI && !checking.contains($0.artwork ?? "") }
         let threshold = AppDefaults.lowDPI
-        for art in project.artwork where !skipped.contains(art.id) {
+        for art in project.artwork where !skipped.contains(art.id) && !checking.contains(art.id) {
             if let dpi = Resolver.resolve(art, in: project, info: info(art))?.dpi, dpi < threshold {
                 warnings.append(.init(code: .lowDPI, artwork: art.id))
             }
@@ -385,7 +425,17 @@ final class Workspace {
                 return Message(id: id, title: "\(what) prints at \(dpi.map { "\(Int($0.rounded()))" } ?? "under 200") dpi",
                                detail: "It may look soft; 300 dpi is ideal.", artwork: w.artwork)
             case .loadFailed:
-                return Message(id: id, title: "\(name) can't be read", detail: "Replace it with a JPEG, PNG, PDF or SVG file.", artwork: w.artwork)
+                switch project.artwork.first(where: { $0.id == w.artwork }).flatMap(failure) {
+                case .tooComplex?, .tooSlow?, .tooLarge?:
+                    return Message(id: id, title: "\(name) is too complex to draw",
+                                   detail: "It was left out so the app stays responsive. Simplify or flatten it, or export it as a PNG.",
+                                   artwork: w.artwork)
+                case .crashed?:
+                    return Message(id: id, title: "\(name) couldn't be drawn",
+                                   detail: "Reading it failed. Replace it with a JPEG, PNG, PDF or SVG file.", artwork: w.artwork)
+                default:
+                    return Message(id: id, title: "\(name) can't be read", detail: "Replace it with a JPEG, PNG, PDF or SVG file.", artwork: w.artwork)
+                }
             case .bleedExceedsSize:
                 return Message(id: id, title: "\(name): the bleed is too large", detail: "Nothing is left to cut. Lower the bleed.", artwork: w.artwork)
             case .largerThanPrintable:
