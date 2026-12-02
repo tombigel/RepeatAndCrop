@@ -391,6 +391,9 @@ struct ToolButtons: View {
         return Button { workspace.tool = t } label: {
             Image(systemName: on ? filled : symbol)
                 .font(.system(size: 15))
+                // The system's open-hand pointer has its thumb on the right; the symbol
+                // has it on the left. Mirror it so the button and the pointer match.
+                .scaleEffect(x: t == .hand ? -1 : 1, y: 1)
                 .frame(width: 36, height: 36)
                 .contentShape(Rectangle())
         }
