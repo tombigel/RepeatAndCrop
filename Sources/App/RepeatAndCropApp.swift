@@ -8,6 +8,7 @@ struct RepeatAndCropApp: App {
         // Start with a new empty project, not the Open dialog, when nothing is opened.
         UserDefaults.standard.register(defaults: ["NSShowAppCentricOpenPanelInsteadOfUntitledFile": false])
         ArtworkCheck.markLaunch()
+        AppLaunch.mark()
         KeyboardFocus.shared.start()
         SyncWatcher.shared.start()
     }
@@ -387,4 +388,12 @@ struct SheetSizeMenu: View {
             Button("Custom Size…") { customSize() }
         }
     }
+}
+
+/// When the app started, for clean-up that only makes sense at launch.
+enum AppLaunch {
+    nonisolated(unsafe) private static var date = Date()
+    static func mark() { date = Date() }
+    /// The first few seconds after launch.
+    static var isRecent: Bool { Date().timeIntervalSince(date) < 5 }
 }

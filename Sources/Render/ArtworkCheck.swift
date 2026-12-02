@@ -22,11 +22,12 @@ enum ArtworkCheck {
     /// Long side of preview copies, in pixels.
     static let proxyLongSide = 1600
     /// Longest the helper may take, in seconds (wall clock).
-    static var timeLimit: Double { env("REPEATCROP_CHECK_SECONDS") ?? 20 }
+    /// (The REPEATCROP_CHECK_* variables are for tests and can only lower a budget.)
+    static var timeLimit: Double { min(env("REPEATCROP_CHECK_SECONDS") ?? 20, 20) }
     /// Largest memory footprint the helper may reach, in MB.
-    static var memoryLimitMB: Double { env("REPEATCROP_CHECK_MB") ?? 3000 }
+    static var memoryLimitMB: Double { min(env("REPEATCROP_CHECK_MB") ?? 3000, 3000) }
     /// Longest one drawing of the artwork at preview size may take, in milliseconds.
-    static var drawLimitMS: Double { env("REPEATCROP_CHECK_DRAW_MS") ?? 3000 }
+    static var drawLimitMS: Double { min(env("REPEATCROP_CHECK_DRAW_MS") ?? 3000, 3000) }
     /// PDF: most drawing operators one page may run, counting a form drawn twice twice.
     static let maxPDFOperators = 10_000_000
     /// PDF: deepest nesting of forms.
@@ -308,18 +309,20 @@ enum ArtworkCheck {
     }
 
     /// At most this many helpers run at once (about one per performance core, 2 to 8).
-    private static let slots = DispatchSemaphore(value: max(2, min(8, ProcessInfo.processInfo.activeProcessorCount - 2)))
-    private static let queue = DispatchQueue(label: "artwork-check", attributes: .concurrent)
+    /// Waiting for a slot holds no thread: with a blocking semaphore on the shared thread
+    /// pool, ~80 artworks at once used up the pool and the running checks' pipes never
+    /// got a thread (a deadlock).
+    private static let slots = CheckSlots(max(2, min(8, ProcessInfo.processInfo.activeProcessorCount - 2)))
 
     /// Checks the artwork in the helper, off the calling thread.
     static func run(_ data: Data, page: Int) async -> Outcome {
-        await withCheckedContinuation { done in
-            queue.async {
-                slots.wait()
-                defer { slots.signal() }
-                done.resume(returning: runNow(data, page: page))
-            }
+        await slots.acquire()
+        let outcome = await withCheckedContinuation { done in
+            // A thread of its own: runNow blocks while it watches the helper.
+            Thread { done.resume(returning: runNow(data, page: page)) }.start()
         }
+        await slots.release()
+        return outcome
     }
 
     /// The sandbox profile: nothing over the network, no files written, no other programs.
@@ -362,20 +365,25 @@ enum ArtworkCheck {
         do { try process.run() } catch { return Outcome(failure: .crashed) }
         let pid = process.processIdentifier
 
+        // Pipe I/O on threads of their own (never the shared pool, which callers may fill).
         let group = DispatchGroup()
-        DispatchQueue.global().async(group: group) {
+        group.enter()
+        Thread {
             try? input.fileHandleForWriting.write(contentsOf: data)
             try? input.fileHandleForWriting.close()
-        }
+            group.leave()
+        }.start()
         let reply = Collector()
         // Most the reply can hold: the preview copy and the SVG's PDF.
         let replyLimit = 64 * 1024 * 1024 + ArtworkLimits.maxSVGBytes * 8
-        DispatchQueue.global().async(group: group) {
+        group.enter()
+        Thread {
             let h = output.fileHandleForReading
             while let chunk = try? h.read(upToCount: 1 << 20), !chunk.isEmpty {
                 if !reply.append(chunk, limit: replyLimit) { kill(pid, SIGKILL); break }
             }
-        }
+            group.leave()
+        }.start()
 
         let start = Date()
         var stopped: Failure?
@@ -396,21 +404,33 @@ enum ArtworkCheck {
     }
 
     /// The most memory the process has had so far, in MB.
-    private static func peakFootprintMB(_ pid: pid_t) -> Double? {
+    private static func peakFootprintMB(_ pid: pid_t) -> Double? { rusage(pid).map { Double($0.ri_lifetime_max_phys_footprint) / 1_048_576 } }
+
+    private static func rusage(_ pid: pid_t) -> rusage_info_v4? {
         var info = rusage_info_v4()
         let r = withUnsafeMutablePointer(to: &info) { p in
             p.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V4, $0) }
         }
-        return r == 0 ? Double(info.ri_lifetime_max_phys_footprint) / 1_048_576 : nil
+        return r == 0 ? info : nil
     }
 
     /// The process's memory footprint in MB (what Activity Monitor shows as Memory).
-    private static func footprintMB(_ pid: pid_t) -> Double? {
-        var info = rusage_info_v4()
-        let r = withUnsafeMutablePointer(to: &info) { p in
-            p.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V4, $0) }
-        }
-        return r == 0 ? Double(info.ri_phys_footprint) / 1_048_576 : nil
+    private static func footprintMB(_ pid: pid_t) -> Double? { rusage(pid).map { Double($0.ri_phys_footprint) / 1_048_576 } }
+}
+
+/// A counting limit that callers wait on without holding a thread.
+private actor CheckSlots {
+    private var free: Int
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    init(_ count: Int) { free = count }
+
+    func acquire() async {
+        if free > 0 { free -= 1; return }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    func release() {
+        if waiting.isEmpty { free += 1 } else { waiting.removeFirst().resume() }
     }
 }
 

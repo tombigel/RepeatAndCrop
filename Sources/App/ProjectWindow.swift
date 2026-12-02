@@ -158,8 +158,10 @@ struct ProjectWindow: View {
             .focusedSceneValue(\.windowActions, actions(editing: editing, group: group))
             // Launched to open a file, AppKit may still make the empty project new
             // launches start with: close it once a real document is open and this one is
-            // untouched (no file, no artwork, no edits).
+            // untouched (no file, no artwork, no edits). Only at launch: File ▸ New and
+            // New Tab later make windows like this on purpose.
             .task {
+                guard AppLaunch.isRecent else { return }
                 try? await Task.sleep(for: .milliseconds(800))
                 guard fileURL == nil, document.project.artwork.isEmpty, let window = docStatus.window,
                       window.isDocumentEdited == false,
@@ -533,7 +535,8 @@ struct ProjectWindow: View {
                                       detail: "Linked files must be in the project's folder or a folder inside it.", artwork: id))
             return
         }
-        guard let data = Inspector.read(url: url), Inspector.inspect(data: data, id: "check") != nil else {
+        // Only sniffed here: the artwork check reads it in the helper (never in the app).
+        guard let data = Inspector.read(url: url), Project.Artwork.mimeType(of: data) != nil else {
             fileErrors.append(Message(id: "link:\(UUID().uuidString)", title: "\(url.lastPathComponent) can't be used",
                                       detail: "Use a JPEG, PNG, PDF or SVG file under 200 MB.", artwork: id))
             return
@@ -544,7 +547,7 @@ struct ProjectWindow: View {
     private func export() {
         Exporter.run(project: document.project, workspace: workspace,
                      name: (fileURL?.deletingPathExtension().lastPathComponent ?? "Sheets") + ".pdf",
-                     window: NSApp.keyWindow) { reason in
+                     window: docStatus.window ?? NSApp.keyWindow) { reason in
             fileErrors.append(Message(id: "export:\(UUID().uuidString)", title: "The export didn't finish", detail: reason))
         }
     }
@@ -569,7 +572,8 @@ struct ProjectWindow: View {
     }
 
     private func showPrintPanel(_ data: Data) {
-        guard let pdf = PDFDocument(data: data), let window = NSApp.keyWindow else { return }
+        // This project's window, even if another app is in front by now.
+        guard let pdf = PDFDocument(data: data), let window = docStatus.window ?? NSApp.keyWindow else { return }
         let geometry = SheetGeometry(document.project)
         let k = PDFRenderer.pointsPerMM
         let info = (NSPrintInfo.shared.copy() as? NSPrintInfo) ?? NSPrintInfo()
