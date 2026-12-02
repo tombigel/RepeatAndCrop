@@ -317,7 +317,9 @@ footer nav { display: flex; gap: 18px; flex-wrap: wrap; }
 .files { position: absolute; left: var(--fx, 6%); top: var(--fy, 38%); width: calc(12 * var(--u)); height: calc(8 * var(--u)); transition: left 1s ease-in-out, top 1s ease-in-out, opacity .3s; }
 .files img { position: absolute; width: calc(9 * var(--u)); height: calc(6 * var(--u)); border-radius: calc(0.4 * var(--u)); box-shadow: 0 calc(0.4 * var(--u)) calc(1 * var(--u)) rgb(0 0 0 / 0.25); }
 .files img:nth-child(2) { left: calc(1.2 * var(--u)); top: calc(1 * var(--u)); } .files img:nth-child(3) { left: calc(2.4 * var(--u)); top: calc(2 * var(--u)); }
-.stage.s-dropped .files { opacity: 0; }
+.files { opacity: 0; transition-property: left, top, opacity; transition-duration: 1s, 1s, .4s; }
+.stage.s-files .files { opacity: 1; }
+.stage.s-files.s-dropped .files { opacity: 0; }
 .cursor { position: absolute; width: calc(2.2 * var(--u)); left: var(--cx, 14%); top: var(--cy, 46%); transition: left .8s ease-in-out, top .8s ease-in-out, transform .12s; z-index: 5; }
 .stage.s-click .cursor { transform: scale(0.85); }
 .toast { position: absolute; left: 50%; top: 11%; transform: translate(-50%, -calc(1 * var(--u))); padding: calc(1 * var(--u)) calc(2 * var(--u)); border-radius: calc(1 * var(--u)); font-weight: 600;
@@ -327,4 +329,5 @@ footer nav { display: flex; gap: 18px; flex-wrap: wrap; }
   .stage { --u: 1.9cqi; aspect-ratio: 4 / 5; }
   .sheet { height: 70%; top: 6%; }
 }
+.stage.s-instant * { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .stage * { transition: none !important; } }

@@ -54,7 +54,7 @@ if (tocLinks.length) {
 }
 
 // Home page demo: drop three designs, add bleed, add crop marks (page edges, then around
-// each item), export. One loop is about 11 s; a Pause button stops it, and Reduce Motion shows the finished sheet.
+// each item), export. One loop is about 13.6 s; a Pause button stops it, and Reduce Motion shows the finished sheet.
 const stage = document.querySelector('.stage');
 if (stage) {
   const toggle = document.querySelector('.demo-toggle');
@@ -74,9 +74,12 @@ if (stage) {
   const popup = (title, value) => { pop.querySelector('b').textContent = title; pop.querySelector('span').textContent = value; };
 
   function reset() {
-    stage.className = 'stage';
+    // Jump back to the start without animating the way back.
+    stage.className = 'stage s-instant';
     delete stage.dataset.press;
     at('14%', '46%'); files('6%', '38%');
+    void stage.offsetWidth;
+    stage.classList.remove('s-instant');
   }
   function still() {
     stage.className = 'stage s-dropped s-bleed s-marks s-item';
@@ -90,7 +93,9 @@ if (stage) {
   async function play(id) {
     const step = async (ms) => { await sleep(ms); return id === run; };
     reset();
-    if (!await step(500)) return;
+    if (!await step(200)) return;
+    set('s-files', true);                                  // the files fade in
+    if (!await step(600)) return;
     to('.sheet'); files('38%', '34%');                 // drag the files onto the sheet
     if (!await step(1100)) return;
     set('s-dropped', true);
@@ -117,7 +122,7 @@ if (stage) {
     if (!await step(850)) return;
     if (!await click(id)) return;
     set('s-export', true);
-    if (!await step(1250)) return;
+    if (!await step(3250)) return;                         // hold the finished sheet
     if (!paused) play(++run);
   }
   function setPaused(p) {

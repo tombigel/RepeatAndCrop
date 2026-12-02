@@ -14,7 +14,7 @@ import { join, resolve } from 'node:path';
 const URL_ = process.env.URL || 'http://127.0.0.1:4188/';
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const OUT = resolve(process.argv[2] || 'docs/assets');
-const SECONDS = 11.3;         // one loop of the demo
+const SECONDS = 13.6;         // one loop of the demo
 const FPS = 20;
 const WIDTH = 760;            // GIF width in pixels
 const PORT = 9333;
