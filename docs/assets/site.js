@@ -53,8 +53,8 @@ if (tocLinks.length) {
   setActive();
 }
 
-// Home page demo: drop three designs, add bleed, add crop marks, export. One loop is
-// 9.2 s; a Pause button stops it, and Reduce Motion shows the finished sheet.
+// Home page demo: drop three designs, add bleed, add crop marks (page edges, then around
+// each item), export. One loop is about 11 s; a Pause button stops it, and Reduce Motion shows the finished sheet.
 const stage = document.querySelector('.stage');
 if (stage) {
   const toggle = document.querySelector('.demo-toggle');
@@ -79,7 +79,7 @@ if (stage) {
     at('14%', '46%'); files('6%', '38%');
   }
   function still() {
-    stage.className = 'stage s-dropped s-bleed s-marks';
+    stage.className = 'stage s-dropped s-bleed s-marks s-item';
     delete stage.dataset.press;
     at('86%', '60%');
   }
@@ -103,9 +103,16 @@ if (stage) {
     to('.b-marks');                                    // to Crop marks
     if (!await step(700)) return;
     if (!await click(id)) return;
-    stage.dataset.press = 'marks'; popup('Crop marks', 'Page edges'); set('s-marks', true);
-    if (!await step(1300)) return;
-    set('s-pop', false); delete stage.dataset.press;
+    set('s-pop', false); stage.dataset.press = 'marks'; set('s-list', true); set('s-marks', true);   // page edges first
+    if (!await step(1100)) return;
+    to('.l-item');                                         // then around each item
+    if (!await step(600)) return;
+    set('s-hover', true);
+    if (!await step(250)) return;
+    if (!await click(id)) return;
+    set('s-item', true);
+    if (!await step(900)) return;
+    set('s-list', false); set('s-hover', false); delete stage.dataset.press;
     to('.w-export');                                     // to Export
     if (!await step(850)) return;
     if (!await click(id)) return;

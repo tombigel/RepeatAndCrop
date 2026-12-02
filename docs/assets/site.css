@@ -290,7 +290,20 @@ footer nav { display: flex; gap: 18px; flex-wrap: wrap; }
 .stage.s-bleed .c::after { border-color: rgb(255 255 255 / 0.9); box-shadow: 0 0 0 calc(0.12 * var(--u)) rgb(0 0 0 / 0.35); }
 .marks { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .marks path { fill: none; stroke: #111; stroke-width: 0.5; stroke-dasharray: 9; stroke-dashoffset: 9; transition: stroke-dashoffset .9s ease; }
-.stage.s-marks .marks path { stroke-dashoffset: 0; }
+.stage.s-marks .marks:not(.marks-item) path { stroke-dashoffset: 0; }
+.marks-item path { stroke-dasharray: 3; stroke-dashoffset: 3; transition-duration: .6s; }
+.stage.s-item .marks:not(.marks-item) path { stroke-dashoffset: 9; transition-duration: .3s; }
+.stage.s-item .marks-item path { stroke-dashoffset: 0; }
+/* Crop marks: the popover's list of styles */
+.list { position: absolute; left: 50%; bottom: 12%; transform: translate(-50%, calc(0.8 * var(--u))); padding: calc(0.6 * var(--u)); border-radius: calc(1.2 * var(--u));
+  background: var(--d-pop); border: 1px solid var(--d-line); box-shadow: 0 calc(0.8 * var(--u)) calc(2.4 * var(--u)) rgb(0 0 0 / 0.2);
+  display: flex; flex-direction: column; min-width: calc(24 * var(--u)); opacity: 0; transition: opacity .2s, transform .2s; }
+.list span { display: flex; align-items: center; gap: calc(0.8 * var(--u)); padding: calc(0.6 * var(--u)) calc(1 * var(--u)); border-radius: calc(0.7 * var(--u)); transition: background .15s, color .15s; }
+.list i { font-style: normal; width: calc(1.4 * var(--u)); visibility: hidden; color: var(--accent); }
+.stage.s-list .list { opacity: 1; transform: translate(-50%, 0); }
+.stage:not(.s-item) .l-page i, .stage.s-item .l-item i { visibility: visible; }
+.stage.s-hover .l-item { background: var(--accent); color: #fff; }
+.stage.s-hover .l-item i { color: #fff; }
 .bar { position: absolute; left: 50%; bottom: 3.2%; transform: translateX(-50%); display: flex; gap: calc(0.6 * var(--u)); padding: calc(0.6 * var(--u));
   border-radius: calc(1.6 * var(--u)); background: var(--d-bar); box-shadow: 0 calc(0.4 * var(--u)) calc(1.4 * var(--u)) rgb(0 0 0 / 0.15); border: 1px solid var(--d-line); }
 .bar span { width: calc(3.6 * var(--u)); height: calc(3.6 * var(--u)); display: grid; place-items: center; border-radius: calc(1 * var(--u)); color: var(--d-text); transition: background .2s, color .2s; }
