@@ -264,7 +264,7 @@ struct ProjectWindow: View {
     @ToolbarContentBuilder
     private func toolbar(messages: [Message]) -> some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            DocumentTitleView(status: docStatus).keyboardFocusRings()
+            DocumentTitleView(status: docStatus).focusEffectDisabled()   // the style draws a subtler ring
         }
         .withoutGlass()
         ToolbarItem(placement: .navigation) {
@@ -285,14 +285,14 @@ struct ProjectWindow: View {
             .help("Artwork list (⌥⌘L)")
             .accessibilityLabel("Artwork list, \(document.project.artwork.count) artworks")
             .popover(isPresented: $showList, arrowEdge: .bottom) { artworkList.frame(width: 340).popoverSurface() }
-            .keyboardFocusRings()
+            .focusEffectDisabled()   // the style draws a subtler ring
         }
         .withoutGlass()
         ToolbarItem(placement: .navigation) {
             Button { replacing = nil; importing = true } label: { Label("Add Artwork", systemImage: "plus").labelStyle(.iconOnly) }
                 .buttonStyle(ToolbarTextButtonStyle())
                 .help("Add artwork (⇧⌘A)")
-                .keyboardFocusRings()
+                .focusEffectDisabled()   // the style draws a subtler ring
         }
         .withoutGlass()
         FlexibleToolbarSpace()
@@ -317,7 +317,7 @@ struct ProjectWindow: View {
                     .help("Export as PDF or images (⌘E)")
                     .disabled(document.project.artwork.isEmpty)
             }
-            .keyboardFocusRings()
+            .focusEffectDisabled()   // the style draws a subtler ring
         }
         .withoutGlass()
         ToolbarItem(placement: .primaryAction) {
@@ -340,7 +340,7 @@ struct ProjectWindow: View {
             }
             // On the group, so View ▸ Messages opens it with or without the bell.
             .popover(isPresented: $showMessages, arrowEdge: .bottom) { messageList(messages).frame(width: 340).popoverSurface() }
-            .keyboardFocusRings()
+            .focusEffectDisabled()   // the style draws a subtler ring
         }
         .withoutGlass()
     }
@@ -609,6 +609,7 @@ struct ToolbarTextButtonStyle: ButtonStyle {
                             in: RoundedRectangle(cornerRadius: 7))
                 .contentShape(RoundedRectangle(cornerRadius: 7))
                 .opacity(enabled ? 1 : 0.4)
+                .overlay(SubtleFocusRing(cornerRadius: 7))
                 .onHover { hovering = $0 }
         }
     }

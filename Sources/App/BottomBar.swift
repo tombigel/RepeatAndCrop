@@ -66,7 +66,8 @@ struct BottomBar: View {
                 .frame(width: 36, height: 36)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RingedPlainButtonStyle(cornerRadius: 10))
+        .focusEffectDisabled()
         .foregroundStyle(open == item ? Color.accentColor : Color.primary)
         .background(open == item ? Color.accentColor.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 10))
         .help("\(label): \(value)")
@@ -393,7 +394,8 @@ struct ToolButtons: View {
                 .frame(width: 36, height: 36)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RingedPlainButtonStyle(cornerRadius: 10))
+        .focusEffectDisabled()
         .foregroundStyle(on ? Color.accentColor : Color.primary)
         .background(on ? Color.accentColor.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 10))
         .help(label)

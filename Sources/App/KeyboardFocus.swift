@@ -44,3 +44,31 @@ private struct KeyboardFocusRings: ViewModifier {
         content.focusEffectDisabled(!focus.visible)
     }
 }
+
+/// A thin accent outline just outside a control's own rounded shape, shown while it has
+/// keyboard focus and rings are on (after Tab). Used inside button styles, where
+/// `isFocused` is the button's own focus.
+struct SubtleFocusRing: View {
+    var cornerRadius: CGFloat
+    @Environment(\.isFocused) private var focused
+    @State private var keyboard = KeyboardFocus.shared
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: cornerRadius + 2, style: .continuous)
+            .strokeBorder(Color.accentColor.opacity(0.9), lineWidth: 1.5)
+            .padding(-2)
+            .opacity(focused && keyboard.visible ? 1 : 0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Like `.plain`, with the subtle ring instead of the system's thick one.
+struct RingedPlainButtonStyle: ButtonStyle {
+    var cornerRadius: CGFloat = 10
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .overlay(SubtleFocusRing(cornerRadius: cornerRadius))
+    }
+}
