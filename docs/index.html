@@ -46,15 +46,44 @@ brew install --cask repeat-and-crop</pre></div>
 
   <section class="demo-section wrap" aria-labelledby="demo-title">
     <h2 id="demo-title" class="skip">The app</h2>
-    <div class="demo-frame shot-frame">
-      <picture>
-        <source srcset="assets/app-dark.png" media="(prefers-color-scheme: dark)">
-        <img class="shot" src="assets/app-light.png" width="1800" height="1251"
-             alt="The Repeat &amp; Crop window: an A4 sheet with eight business cards in three designs, crop marks at every cut, and the settings bar at the bottom.">
-      </picture>
-    </div>
-    <div class="demo-caption">
-      <span>Three card designs, 85 × 55 mm with 3 mm bleed, eight to an A4 sheet, crop marks at every cut.</span>
+    <div class="demo-frame">
+      <div class="stage" role="img" aria-label="Animation: three card designs are dropped on an empty sheet and eight cards fill it; bleed is added, crop marks appear at every cut, and the sheet is exported as a PDF.">
+        <div class="win" aria-hidden="true">
+          <div class="w-top">
+            <span class="w-lights"><i></i><i></i><i></i></span>
+            <b>Business cards</b>
+            <span class="w-tools"><span>Print</span><span class="w-export">Export</span></span>
+          </div>
+          <div class="w-canvas">
+            <div class="sheet">
+              <span class="drop">Drop artwork here</span>
+          <span class="c" style="--x:8.571%;--y:10.943%;--i:0"><img src="assets/cards/fern.svg" alt=""></span>
+          <span class="c" style="--x:50.952%;--y:10.943%;--i:1"><img src="assets/cards/sun.svg" alt=""></span>
+          <span class="c" style="--x:8.571%;--y:30.808%;--i:2"><img src="assets/cards/wave.svg" alt=""></span>
+          <span class="c" style="--x:50.952%;--y:30.808%;--i:3"><img src="assets/cards/fern.svg" alt=""></span>
+          <span class="c" style="--x:8.571%;--y:50.673%;--i:4"><img src="assets/cards/sun.svg" alt=""></span>
+          <span class="c" style="--x:50.952%;--y:50.673%;--i:5"><img src="assets/cards/wave.svg" alt=""></span>
+          <span class="c" style="--x:8.571%;--y:70.539%;--i:6"><img src="assets/cards/fern.svg" alt=""></span>
+          <span class="c" style="--x:50.952%;--y:70.539%;--i:7"><img src="assets/cards/sun.svg" alt=""></span>
+              <svg class="marks" viewBox="0 0 210 297" preserveAspectRatio="none"><path d="M18 20V28 M18 269.5V277.5 M103 20V28 M103 269.5V277.5 M107 20V28 M107 269.5V277.5 M192 20V28 M192 269.5V277.5 M8 32.5H14 M196 32.5H202 M8 87.5H14 M196 87.5H202 M8 91.5H14 M196 91.5H202 M8 146.5H14 M196 146.5H202 M8 150.5H14 M196 150.5H202 M8 205.5H14 M196 205.5H202 M8 209.5H14 M196 209.5H202 M8 264.5H14 M196 264.5H202"/></svg>
+            </div>
+            <div class="pop"><b></b><span></span></div>
+            <div class="bar">
+              <span class="b-sheet"><svg viewBox="0 0 18 18"><path d="M4 1.75h7l3 3v11.5H4z M11 1.75v3h3"/></svg></span>
+              <span class="b-size"><svg viewBox="0 0 18 18"><rect x="2.5" y="3.5" width="5.5" height="4" rx="1"/><rect x="10" y="3.5" width="5.5" height="4" rx="1"/><rect x="2.5" y="10.5" width="5.5" height="4" rx="1"/><rect x="10" y="10.5" width="5.5" height="4" rx="1"/></svg></span>
+              <span class="b-bleed"><svg viewBox="0 0 18 18"><rect x="5" y="5" width="8" height="8" rx="1"/><rect x="2" y="2" width="14" height="14" rx="2" stroke-dasharray="2 2"/></svg></span>
+              <span class="b-marks"><svg viewBox="0 0 18 18"><path d="M5 1.5v4M1.5 5h4M13 1.5v4M16.5 5h-4M5 16.5v-4M1.5 13h4M13 16.5v-4M16.5 13h-4"/></svg></span>
+            </div>
+          </div>
+        </div>
+        <div class="files" aria-hidden="true"><img src="assets/cards/fern.svg" alt=""><img src="assets/cards/sun.svg" alt=""><img src="assets/cards/wave.svg" alt=""></div>
+        <svg class="cursor" viewBox="0 0 24 34" aria-hidden="true"><path d="M2 2v26l7-6.5 4.6 10.3 4.4-2-4.5-10H22z" fill="#000" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
+        <div class="toast" aria-hidden="true">Exported “Business cards.pdf”</div>
+      </div>
+      <div class="demo-caption">
+        <span>Three designs, 85 × 55 mm with 3 mm bleed, eight to an A4 sheet, crop marks at every cut.</span>
+        <button type="button" class="copy demo-toggle"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="4" y="3" width="3" height="10" rx="1"/><rect x="9" y="3" width="3" height="10" rx="1"/></svg><span>Pause</span></button>
+      </div>
     </div>
   </section>
 

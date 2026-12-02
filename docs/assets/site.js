@@ -52,3 +52,73 @@ if (tocLinks.length) {
   addEventListener('scroll', setActive, { passive: true });
   setActive();
 }
+
+// Home page demo: drop three designs, add bleed, add crop marks, export. One loop is
+// 9.2 s; a Pause button stops it, and Reduce Motion shows the finished sheet.
+const stage = document.querySelector('.stage');
+if (stage) {
+  const toggle = document.querySelector('.demo-toggle');
+  const pop = stage.querySelector('.pop');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let run = 0;
+  let paused = false;
+  const at = (x, y) => { stage.style.setProperty('--cx', x); stage.style.setProperty('--cy', y); };
+  // Points the cursor's tip at an element of the drawn window, whatever the stage's shape.
+  const to = (sel) => {
+    const s = stage.getBoundingClientRect(), r = stage.querySelector(sel).getBoundingClientRect();
+    at(`${((r.left + r.width * 0.55 - s.left) / s.width) * 100}%`, `${((r.top + r.height * 0.55 - s.top) / s.height) * 100}%`);
+  };
+  const files = (x, y) => { stage.style.setProperty('--fx', x); stage.style.setProperty('--fy', y); };
+  const set = (cls, on) => stage.classList.toggle(cls, on);
+  const popup = (title, value) => { pop.querySelector('b').textContent = title; pop.querySelector('span').textContent = value; };
+
+  function reset() {
+    stage.className = 'stage';
+    delete stage.dataset.press;
+    at('14%', '46%'); files('6%', '38%');
+  }
+  function still() {
+    stage.className = 'stage s-dropped s-bleed s-marks';
+    delete stage.dataset.press;
+    at('86%', '60%');
+  }
+  async function click(id) {
+    set('s-click', true); await sleep(150); if (id !== run) return false;
+    set('s-click', false); return true;
+  }
+  async function play(id) {
+    const step = async (ms) => { await sleep(ms); return id === run; };
+    reset();
+    if (!await step(500)) return;
+    to('.sheet'); files('38%', '34%');                 // drag the files onto the sheet
+    if (!await step(1100)) return;
+    set('s-dropped', true);
+    if (!await step(1300)) return;
+    to('.b-bleed');                                    // to Bleed and spacing
+    if (!await step(850)) return;
+    if (!await click(id)) return;
+    stage.dataset.press = 'bleed'; popup('Bleed', '3 mm'); set('s-pop', true); set('s-bleed', true);
+    if (!await step(1300)) return;
+    to('.b-marks');                                    // to Crop marks
+    if (!await step(700)) return;
+    if (!await click(id)) return;
+    stage.dataset.press = 'marks'; popup('Crop marks', 'Page edges'); set('s-marks', true);
+    if (!await step(1300)) return;
+    set('s-pop', false); delete stage.dataset.press;
+    to('.w-export');                                     // to Export
+    if (!await step(850)) return;
+    if (!await click(id)) return;
+    set('s-export', true);
+    if (!await step(1250)) return;
+    if (!paused) play(++run);
+  }
+  function setPaused(p) {
+    paused = p;
+    toggle.querySelector('span').textContent = p ? 'Play' : 'Pause';
+    run++;
+    if (p) still(); else play(run);
+  }
+  toggle?.addEventListener('click', () => setPaused(!paused));
+  if (reduce.matches) { paused = true; toggle.querySelector('span').textContent = 'Play'; still(); } else play(run);
+}

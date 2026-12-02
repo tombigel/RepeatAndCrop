@@ -2,11 +2,18 @@
 
 **Fill a sheet with your artwork, add bleed and crop marks, export a print-ready PDF. Three clicks.**
 
+[Website and docs](https://tombigel.github.io/RepeatAndCrop/)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/demo-dark.gif">
+  <img src="docs/assets/demo-light.gif" width="760" alt="Three card designs are dropped on an empty A4 sheet and eight cards fill it; bleed is added, crop marks appear at every cut, and the sheet is exported as a PDF.">
+</picture>
+
 Repeat & Crop is a small, professional Mac tool for printing cards, stickers, labels and anything else you cut from a sheet. Drop in your artwork, and it lays out as many copies as fit, adds bleed and crop marks, and writes a PDF at the exact sheet size, ready to print and cut on a guillotine.
 
-> **Status:** early development. The `repeatcrop` command line works end to end: layout, bleed, crop marks, presets and print-ready PDF output. The app UI is next.
+> **Status:** getting ready for the first release. The app and the `repeatcrop` command line both work end to end.
 
-## Planned features
+## Features
 
 - **Space-maximized layout:** fills the sheet, turning artwork 90° when more fit. Set a size, or say "8 per sheet" and it finds the largest size.
 - **Several designs on one sheet,** in one shared grid or each at its own size.
