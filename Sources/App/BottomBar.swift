@@ -316,15 +316,15 @@ struct BarIcon: View {
     }
 }
 
-/// Bottom right: the zoom as a percentage of real size, with a menu; when zoomed, the
-/// sheet pager too (the one under the sheet is out of view then).
+/// Bottom right: the sheet pager (with more than one sheet) and the zoom as a
+/// percentage of real size, with a menu.
 struct ZoomControl: View {
     @Bindable var workspace: Workspace
     let sheets: Int
 
     var body: some View {
         HStack(spacing: 2) {
-            if workspace.zoom > 1.001 && sheets > 1 {
+            if sheets > 1 {
                 let i = min(workspace.sheetIndex, sheets - 1)
                 Button { workspace.sheetIndex = i - 1 } label: { Image(systemName: "chevron.left").frame(width: 24, height: 28) }
                     .disabled(i == 0).accessibilityLabel("Previous sheet")

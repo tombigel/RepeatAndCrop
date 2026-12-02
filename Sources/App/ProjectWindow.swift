@@ -279,6 +279,12 @@ struct ProjectWindow: View {
             .popover(isPresented: $showList, arrowEdge: .bottom) { artworkList.frame(width: 340).popoverSurface() }
         }
         .withoutGlass()
+        ToolbarItem(placement: .navigation) {
+            Button { replacing = nil; importing = true } label: { Label("Add Artwork", systemImage: "plus").labelStyle(.iconOnly) }
+                .buttonStyle(ToolbarTextButtonStyle())
+                .help("Add artwork (⇧⌘A)")
+        }
+        .withoutGlass()
         FlexibleToolbarSpace()
         ToolbarItem(placement: .primaryAction) {
             HStack(spacing: 0) {
@@ -294,9 +300,7 @@ struct ProjectWindow: View {
         }
         .withoutGlass()
         ToolbarItem(placement: .primaryAction) {
-            Button { replacing = nil; importing = true } label: { Label("Add Artwork", systemImage: "plus").labelStyle(.iconOnly) }
-                .buttonStyle(ToolbarTextButtonStyle())
-                .help("Add artwork (⇧⌘A)")
+            Divider().frame(height: 18).padding(.horizontal, 4)
         }
         .withoutGlass()
         ToolbarItem(placement: .primaryAction) {

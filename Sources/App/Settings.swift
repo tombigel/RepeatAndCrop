@@ -56,7 +56,7 @@ struct SettingsView: View {
 
     var body: some View {
         TabView(selection: Binding(get: { Tab(rawValue: tab)?.rawValue ?? Tab.general.rawValue }, set: { tab = $0 })) {
-            GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }.tag(Tab.general.rawValue)
+            GeneralSettings().tabItem { Label { Text("General") } icon: { Image(nsImage: BarIcon.symbol("gearshape")) } }.tag(Tab.general.rawValue)
             LayoutsPane().tabItem { Label { Text("Layouts") } icon: { Image(nsImage: BarIcon.image(.size)) } }.tag(Tab.layouts.rawValue)
             SizesPane().tabItem { Label { Text("Sizes") } icon: { Image(nsImage: BarIcon.image(.sheet)) } }.tag(Tab.sizes.rawValue)
         }

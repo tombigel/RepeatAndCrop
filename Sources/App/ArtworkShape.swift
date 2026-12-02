@@ -14,7 +14,7 @@ enum ArtworkShape {
 
     /// False when the artwork's box has the artwork's own shape: then Cover and
     /// Contain draw it the same, and the Fit switch seems to do nothing.
-    static let sameShapeNote = "The size has this artwork's shape, so Cover and Contain look the same. Change the size to see a difference."
+    static let sameShapeNote = "The artwork and the size have the same shape, so Cover and Contain are the same here. You won't see a difference."
 
     static func fitMatters(_ art: Project.Artwork, in project: Project, info: ArtworkInfo?) -> Bool {
         guard let info, let r = aspect(info), let box = Resolver.resolve(art, in: project, info: info),

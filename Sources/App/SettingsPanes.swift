@@ -160,12 +160,11 @@ struct SettingsFileSection: View {
 
 // MARK: - Layouts
 
-/// Layout presets (§11): the list, which one new projects start from, and an editor
-/// with the same popovers as the window's bar.
+/// Layout presets (§11): the list, which one new projects start from, rename and delete.
+/// Layouts are made from a project (Layout ▸ Save Layout as Preset…), not edited here.
 struct LayoutsPane: View {
     @State private var presets = Presets(user: PresetsFile())
     @State private var selection: String?
-    @State private var open: BarItem?
     @State private var error: String?
     @State private var renaming = ""
 
@@ -190,9 +189,6 @@ struct LayoutsPane: View {
                     }
                     .frame(width: 190, height: 300)
                     HStack(spacing: 0) {
-                        Button { duplicate() } label: { Image(systemName: "plus").frame(width: 24, height: 22) }
-                            .help("New layout from the selected one")
-                            .accessibilityLabel("New layout from the selected one")
                         Button { delete() } label: { Image(systemName: "minus").frame(width: 24, height: 22) }
                             .disabled(selected?.custom != true)
                             .help("Delete the selected layout")
@@ -213,7 +209,7 @@ struct LayoutsPane: View {
         .frame(height: 380)
         .onAppear { reload() }
         .onReceive(NotificationCenter.default.publisher(for: .settingsChanged)) { _ in reload() }
-        .onChange(of: selection) { renaming = selection ?? ""; open = nil }
+        .onChange(of: selection) { renaming = selection ?? "" }
     }
 
     private var selected: (preset: LayoutPreset, custom: Bool, isDefault: Bool)? {
@@ -233,18 +229,8 @@ struct LayoutsPane: View {
             }
             Text(LayoutsPane.summary(project, units: units)).font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            if row.custom {
-                HStack(spacing: 6) {
-                    editButton(.sheet, label: "Sheet", binding: binding(row.preset.name))
-                    editButton(.size, label: "Size and count", binding: binding(row.preset.name))
-                    editButton(.spacing, label: "Bleed and spacing", binding: binding(row.preset.name))
-                    editButton(.marks, label: "Crop marks", binding: binding(row.preset.name))
-                }
-                .padding(4)
-                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
-            } else {
-                Text("Built-in layouts can't be changed. Add one from it with + to make your own.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if !row.custom {
+                Text("Built in.").font(.callout).foregroundStyle(.secondary)
             }
             HStack {
                 Button("Use for New Projects") { change { try $0.setDefaultLayout(row.preset.name) } }
@@ -253,7 +239,7 @@ struct LayoutsPane: View {
                     Text("New projects start with this layout.").font(.callout).foregroundStyle(.secondary)
                 }
             }
-            Text("In a project, Layout ▸ Apply Layout uses one, and Layout ▸ Save Layout as Preset… adds one.")
+            Text("To add a layout, set up a project the way you like it and choose Layout ▸ Save Layout as Preset…. Layout ▸ Apply Layout puts one on a project.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let error {
                 Label(error, systemImage: "exclamationmark.triangle").font(.callout)
@@ -262,35 +248,6 @@ struct LayoutsPane: View {
             Spacer()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func editButton(_ item: BarItem, label: String, binding: Binding<Project>) -> some View {
-        let isOpen = Binding(get: { open == item }, set: { open = $0 ? item : nil })
-        return Button { open = open == item ? nil : item } label: {
-            BarIcon(item: item).frame(width: 18, height: 18).frame(width: 36, height: 36).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(open == item ? Color.accentColor : Color.primary)
-        .background(open == item ? Color.accentColor.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 10))
-        .help(label)
-        .accessibilityLabel(label)
-        .popover(isPresented: isOpen, arrowEdge: .bottom) {
-            Group {
-                switch item {
-                case .sheet: LayoutSheetForm(project: binding).frame(width: 290)
-                case .size: SizePopover(project: binding).frame(width: item.popoverWidth)
-                case .spacing: SpacingPopover(project: binding).frame(width: item.popoverWidth)
-                case .marks: MarksPopover(project: binding).frame(width: item.popoverWidth)
-                }
-            }
-            .popoverSurface()
-        }
-    }
-
-    /// The layout as a project, saved on every change.
-    private func binding(_ name: String) -> Binding<Project> {
-        Binding(get: { presets.layout(named: name)?.layout.project ?? LayoutCommand.defaultProject(art: []) },
-                set: { p in change { try $0.saveLayout(.init(name: presets.layout(named: name)?.name ?? name, layout: LayoutSettings(p))) } })
     }
 
     /// "A4 portrait · 85 × 55 mm, fills the sheet · bleed 3 mm · Page edges".
@@ -319,15 +276,6 @@ struct LayoutsPane: View {
         }
     }
 
-    private func duplicate() {
-        let source = selected?.preset ?? presets.defaultLayout
-        var n = 2
-        var name = source.name + " copy"
-        while presets.layout(named: name) != nil { name = source.name + " copy \(n)"; n += 1 }
-        change { try $0.saveLayout(.init(name: name, layout: source.layout)) }
-        if error == nil { selection = name }
-    }
-
     private func delete() {
         guard let row = selected, row.custom else { return }
         let alert = NSAlert()
@@ -348,40 +296,22 @@ struct LayoutsPane: View {
     }
 }
 
-/// The sheet part of a layout: size and orientation (margin is under Bleed and spacing).
-private struct LayoutSheetForm: View {
-    @Binding var project: Project
-    @State private var sheets: [SheetPreset] = []
-
-    var body: some View {
-        Form {
-            Picker("Size", selection: Binding(get: { project.sheet.size.preset ?? "" }, set: { name in
-                if let s = sheets.first(where: { $0.name == name }) { project.sheet.size = .init(w: s.w, h: s.h, preset: s.name) }
-            })) {
-                if project.sheet.size.preset == nil || !sheets.contains(where: { $0.name == project.sheet.size.preset }) {
-                    Text(project.sheet.size.preset ?? "Custom").tag(project.sheet.size.preset ?? "")
-                }
-                ForEach(sheets, id: \.name) { Text($0.name).tag($0.name) }
-            }
-            Picker("Orientation", selection: $project.sheet.orientation) {
-                Text("Portrait").tag(Project.Orientation.portrait)
-                Text("Landscape").tag(Project.Orientation.landscape)
-            }
-            .pickerStyle(.segmented)
-        }
-        .popoverForm()
-        .onAppear { sheets = PresetsStore.loadSeeded().listSheets().map(\.preset) }
-    }
-}
-
 // MARK: - Bar icons as images (Settings tabs)
 
 extension BarIcon {
     /// The icon as a template image, for places that take only an image.
-    @MainActor static func image(_ item: BarItem, size: CGFloat = 18) -> NSImage {
+    @MainActor static func image(_ item: BarItem, size: CGFloat = 14) -> NSImage {
         let renderer = ImageRenderer(content: BarIcon(item: item).frame(width: size, height: size).foregroundStyle(.black))
         renderer.scale = 2
         let image = renderer.nsImage ?? NSImage(size: NSSize(width: size, height: size))
+        image.isTemplate = true
+        return image
+    }
+
+    /// A system symbol drawn as small as the bar icons, for the same row of tabs.
+    @MainActor static func symbol(_ name: String, pointSize: CGFloat = 13) -> NSImage {
+        let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: pointSize, weight: .regular)) ?? NSImage()
         image.isTemplate = true
         return image
     }

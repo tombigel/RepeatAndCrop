@@ -32,7 +32,6 @@ struct SheetView: View {
             VStack(spacing: 12) {
                 if !zoomed {
                     sheet(index: index, scale: scale, size: size, geometry: geometry)
-                    pager(index: index, count: count)
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height - bottomInset, alignment: .center)
@@ -217,32 +216,6 @@ struct SheetView: View {
         manual.items[k].x = min(max(0, snap(manual.items[k].x + delta.width)), max(0, geometry.width - item.w))
         manual.items[k].y = min(max(0, snap(manual.items[k].y + delta.height)), max(0, geometry.height - item.h))
         project.manual = manual
-    }
-
-    /// "Sheet 3 of 4 · Stickers" with page groups, else "Sheet 1 of 2 · 18 copies".
-    private func pagerText(index: Int, count: Int, copies: Int) -> String {
-        if index < layout.sheets.count, let g = layout.sheets[index].group {
-            let onSheet = layout.sheets[index].items.count
-            return "Sheet \(index + 1) of \(count) · \(project.groupLabel(g, units: Units.current)) · \(onSheet) \(onSheet == 1 ? "copy" : "copies")"
-        }
-        return "Sheet \(index + 1) of \(count) · \(copies) \(copies == 1 ? "copy" : "copies")"
-    }
-
-    private func pager(index: Int, count: Int) -> some View {
-        let copies = layout.sheets.reduce(0) { $0 + $1.items.count }
-        return HStack(spacing: 10) {
-            Button { workspace.sheetIndex = index - 1 } label: { Image(systemName: "chevron.left").frame(width: 24, height: 24).contentShape(Rectangle()) }
-                .disabled(index == 0)
-                .accessibilityLabel("Previous sheet")
-            Text(pagerText(index: index, count: count, copies: copies))
-                .font(.callout)
-                .foregroundStyle(.primary.opacity(0.85))
-                .monospacedDigit()
-            Button { workspace.sheetIndex = index + 1 } label: { Image(systemName: "chevron.right").frame(width: 24, height: 24).contentShape(Rectangle()) }
-                .disabled(index >= count - 1)
-                .accessibilityLabel("Next sheet")
-        }
-        .buttonStyle(.borderless)
     }
 }
 
