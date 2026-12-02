@@ -325,7 +325,16 @@ extension PresetsStore {
     /// for the region are starred and saved, so the menu doesn't open empty. Removing
     /// them all later leaves an empty list, not the defaults again.
     static func loadSeeded() -> Presets {
-        var presets = (try? load()) ?? Presets(user: PresetsFile())
+        // An unreadable store is left alone (never overwritten); lists use built-ins.
+        guard var presets = try? load() else { return Presets(user: PresetsFile()) }
+        // First use of layouts (§11 item 8): what new projects started with becomes `Default`.
+        if presets.user.layouts == nil && presets.user.defaultLayout == nil {
+            presets.user.layouts = []
+            if (try? presets.saveLayout(.init(name: "Default", layout: LayoutSettings(AppDefaults.legacyDefaults())))) != nil {
+                presets.user.defaultLayout = "Default"
+            }
+            try? save(presets)
+        }
         guard presets.user.favourites == nil else { return presets }
         let names = Locale.current.measurementSystem == .us
             ? ["US Letter", "US Legal", "Tabloid 11×17″"]

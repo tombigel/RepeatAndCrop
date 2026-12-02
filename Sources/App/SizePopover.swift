@@ -8,6 +8,8 @@ struct SizePopover: View {
     @Binding var project: Project
     /// The first artwork, for "Artwork's shape".
     var firstArtwork: ArtworkInfo? = nil
+    /// False when every artwork has its box's shape (Cover and Contain look the same).
+    var fitMatters = true
     @AppStorage(SmartField.settingKey) private var smartEnabled = true
     @State private var artworkPresets: [ArtworkPreset] = []
     @State private var sheetPresets: [SheetPreset] = []
@@ -62,6 +64,10 @@ struct SizePopover: View {
                         Text("Contain").tag(Project.Fit.contain)
                     }
                     .pickerStyle(.segmented)
+                    if !fitMatters {
+                        Text(ArtworkShape.sameShapeNote).font(.callout).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     Toggle("Turn 90° when more fit", isOn: $project.grid.rotate)
                 }
                 if smartEnabled && SmartField.isAvailable {

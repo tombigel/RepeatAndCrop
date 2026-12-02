@@ -1,4 +1,4 @@
-// Settings (mock artboard 5): General, New projects, Crop marks, Sizes.
+// Settings (mock artboard 5): General (with Export, Import and iCloud sync), Layouts, Sizes.
 
 import SwiftUI
 import UniformTypeIdentifiers
@@ -24,8 +24,11 @@ enum AppDefaults {
         UserDefaults.standard.object(forKey: autoBackgroundKey) as? Bool ?? true
     }
 
-    /// A new project with the user's defaults over the spec's (§10).
-    static func newProject() -> Project {
+    /// A new project: the default layout (§11 New project).
+    static func newProject() -> Project { PresetsStore.loadSeeded().newProject() }
+
+    /// The settings new projects had before layouts, for the first-use `Default` layout.
+    static func legacyDefaults() -> Project {
         var p = LayoutCommand.defaultProject(art: [])
         let d = UserDefaults.standard
         let presets = (try? PresetsStore.load()) ?? Presets(user: PresetsFile())
@@ -48,17 +51,16 @@ enum AppDefaults {
 
 struct SettingsView: View {
     static let tabKey = "settingsTab"
-    enum Tab: String { case general, projects, marks, sizes }
+    enum Tab: String { case general, layouts, sizes }
     @AppStorage(tabKey) private var tab = Tab.general.rawValue
 
     var body: some View {
-        TabView(selection: $tab) {
+        TabView(selection: Binding(get: { Tab(rawValue: tab)?.rawValue ?? Tab.general.rawValue }, set: { tab = $0 })) {
             GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }.tag(Tab.general.rawValue)
-            ProjectSettings().tabItem { Label("New projects", systemImage: "doc.badge.plus") }.tag(Tab.projects.rawValue)
-            MarkSettings().tabItem { Label("Crop marks", systemImage: "crop") }.tag(Tab.marks.rawValue)
-            SizesPane().tabItem { Label("Sizes", systemImage: "star") }.tag(Tab.sizes.rawValue)
+            LayoutsPane().tabItem { Label { Text("Layouts") } icon: { Image(nsImage: BarIcon.image(.size)) } }.tag(Tab.layouts.rawValue)
+            SizesPane().tabItem { Label { Text("Sizes") } icon: { Image(nsImage: BarIcon.image(.sheet)) } }.tag(Tab.sizes.rawValue)
         }
-        .frame(width: 520)
+        .frame(width: 560)
     }
 }
 
@@ -66,6 +68,8 @@ private struct GeneralSettings: View {
     @AppStorage(Units.storageKey) private var unit = LengthUnit.regionDefault.rawValue
     @AppStorage(Units.dpiKey) private var dpi = 300.0
     @AppStorage(SmartField.settingKey) private var smart = true
+    @AppStorage(AppDefaults.autoBackgroundKey) private var autoBackground = true
+    @AppStorage(AppDefaults.lowDPIKey) private var lowDPI = 200.0
 
     var body: some View {
         Form {
@@ -92,65 +96,16 @@ private struct GeneralSettings: View {
                     HStack(spacing: 6) { AppleIntelligenceMark(); Text("Apple Intelligence") }
                 }
             }
-        }
-        .formStyle(.grouped)
-        .frame(height: 300)
-    }
-}
-
-private struct ProjectSettings: View {
-    @AppStorage(AppDefaults.sheetKey) private var sheet = ""
-    @AppStorage(AppDefaults.bleedKey) private var bleed = 3.0
-    @AppStorage(AppDefaults.bleedAroundKey) private var around = true
-    @AppStorage(AppDefaults.autoBackgroundKey) private var autoBackground = true
-    @AppStorage(AppDefaults.lowDPIKey) private var lowDPI = 200.0
-    @State private var sheets: [SheetPreset] = []
-
-    var body: some View {
-        Form {
-            Section("New projects") {
-                Picker("Sheet size", selection: $sheet) {
-                    Text("From my region").tag("")
-                    ForEach(sheets, id: \.name) { Text($0.name).tag($0.name) }
-                }
-                LengthField(title: "Bleed", mm: $bleed, range: 0...100)
-                Toggle("Size already includes the bleed", isOn: Binding(get: { !around }, set: { around = !$0 }))
-            }
             Section("While working") {
                 Toggle("Match background to artwork edges", isOn: $autoBackground)
                 Text("When every artwork has one solid edge colour, the gaps are filled with it. You'll get a notification and can undo.")
                     .font(.callout).foregroundStyle(.secondary)
                 NumberField(title: "Warn below", value: $lowDPI, suffix: "dpi", range: 50...1200, step: 10, digits: 0)
             }
+            SettingsFileSection()
         }
         .formStyle(.grouped)
-        .frame(height: 380)
-        .onAppear { sheets = ((try? PresetsStore.load()) ?? Presets(user: PresetsFile())).listSheets().map(\.preset) }
-    }
-}
-
-private struct MarkSettings: View {
-    @AppStorage(AppDefaults.marksPresetKey) private var preset = MarksPreset.guillotine.rawValue
-    @AppStorage(AppDefaults.markWeightKey) private var weight = 0.25
-    @AppStorage(AppDefaults.markColorKey) private var color = "#000000"
-    @AppStorage(AppDefaults.markOutlineKey) private var outline = false
-
-    var body: some View {
-        Form {
-            Section("New projects start with") {
-                Picker("Style", selection: $preset) {
-                    ForEach(MarksPreset.allCases.filter { $0 != .custom }) { Text($0.label).tag($0.rawValue) }
-                }
-                NumberField(title: "Weight", value: $weight, suffix: "pt", range: 0.05...10, step: 0.05)
-                Toggle("Automatic colour (black or white)", isOn: Binding(get: { color == "auto" }, set: { color = $0 ? "auto" : "#000000" }))
-                if color != "auto" {
-                    ColorPicker("Colour", selection: Binding(get: { Color(hex: color) }, set: { color = $0.hex }), supportsOpacity: false)
-                }
-                Toggle("White outline", isOn: $outline)
-            }
-        }
-        .formStyle(.grouped)
-        .frame(height: 260)
+        .frame(height: 560)
     }
 }
 
@@ -163,8 +118,6 @@ private struct SizesPane: View {
     @State private var w = 210.0
     @State private var h = 297.0
     @State private var error: String?
-    @State private var importing = false
-    @State private var exporting = false
 
     var body: some View {
         UnitsReader { units in
@@ -218,27 +171,11 @@ private struct SizesPane: View {
                     Label(error, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.primary)
                         .onAppear { AccessibilityNotification.Announcement(error).post() }
                 }
-                HStack {
-                    Button("Import…") { importing = true }
-                    Button("Export…") { exporting = true }
-                    Spacer()
-                    Text("Hidden sizes still work when a project names them.").font(.caption).foregroundStyle(.secondary)
-                }
+                Text("Hidden sizes still work when a project names them. Export and Import are in General.").font(.caption).foregroundStyle(.secondary)
             }
             .padding(20)
         }
         .onAppear { presets = PresetsStore.loadSeeded() }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
-            guard case .success(let url) = result else { return }
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            toggle { p in
-                guard let data = Inspector.read(url: url) else { throw ProjectError(message: "That file can't be read.") }
-                try p.importFile(try PresetsFile.decode(data), replace: false)
-            }
-        }
-        .fileExporter(isPresented: $exporting, document: PresetsDocument(data: presets.user.encoded()), contentType: .json,
-                      defaultFilename: "Repeat & Crop sizes.json") { _ in }
     }
 
     private struct Row { var name: String; var w: Double; var h: Double; var custom: Bool; var favourite: Bool; var hidden: Bool }

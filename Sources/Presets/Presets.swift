@@ -399,7 +399,7 @@ struct Presets {
         if user.defaultLayout == nil, let d = file.defaultLayout, layout(named: d) != nil { user.defaultLayout = d }
         if let app = file.app {
             var mine = user.app ?? [:]
-            for (k, v) in app where mine[k] == nil { mine[k] = v }
+            for (k, v) in app { mine[k] = v }
             user.app = mine
         }
         for s in file.sheets { try add(sheet: s) }
@@ -436,5 +436,6 @@ enum PresetsStore {
     static func save(_ presets: Presets) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try presets.user.encoded().write(to: url, options: .atomic)
+        NotificationCenter.default.post(name: Notification.Name("RepeatAndCropSettingsChanged"), object: nil)
     }
 }

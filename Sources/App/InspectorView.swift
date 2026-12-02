@@ -48,6 +48,11 @@ private struct ArtworkInspector: View {
                     Text("Contain").tag(Project.Fit.contain)
                 }
                 .pickerStyle(.segmented)
+                if !ArtworkShape.fitMatters(art, in: project.editing(group: project.groups.firstIndex { $0.artwork?.contains(art.id) ?? true }),
+                                            info: workspace.info(art)) {
+                    Text(ArtworkShape.sameShapeNote).font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if !project.groups.isEmpty {
                     Text("With page groups, each group sets its own size and copies: show its pages and use the bar.")
                         .font(.callout).foregroundStyle(.secondary)

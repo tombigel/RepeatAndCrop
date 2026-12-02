@@ -4,6 +4,8 @@
 import SwiftUI
 
 struct RepeatAndCropApp: App {
+    init() { SyncWatcher.shared.start() }
+
     var body: some Scene {
         DocumentGroup(newDocument: ProjectDocument()) { file in
             ProjectWindow(document: file.$document, fileURL: file.fileURL)
@@ -79,6 +81,9 @@ struct WindowActions {
     var toggleArtworkList: () -> Void
     var toggleMessages: () -> Void
     var replace: (String) -> Void
+    /// Layout presets (§11): apply one to this project, or save this project's.
+    var applyLayout: (String) -> Void
+    var saveLayout: () -> Void
 }
 
 struct WindowActionsKey: FocusedValueKey { typealias Value = WindowActions }
@@ -149,6 +154,17 @@ struct ProjectCommands: Commands {
             Button("Bleed and Spacing…") { actions?.open(.spacing) }.keyboardShortcut("3")
             Button("Crop Marks…") { actions?.open(.marks) }.keyboardShortcut("4")
             Divider()
+            if let a = actions {
+                Menu("Apply Layout") {
+                    ForEach(PresetsStore.loadSeeded().listLayouts(), id: \.preset.name) { row in
+                        Button(row.preset.name + (row.isDefault ? " (Default)" : "")) { a.applyLayout(row.preset.name) }
+                    }
+                    Divider()
+                    SettingsLink { Text("Edit Layouts…") }
+                }
+                Button("Save Layout as Preset…") { a.saveLayout() }
+                Divider()
+            }
             if let p = actions?.project {
                 // A native submenu: arrow keys, type-to-select and VoiceOver work whatever
                 // the system's keyboard navigation setting.

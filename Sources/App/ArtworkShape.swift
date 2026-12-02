@@ -12,6 +12,16 @@ enum ArtworkShape {
         return w / h
     }
 
+    /// False when the artwork's box has the artwork's own shape: then Cover and
+    /// Contain draw it the same, and the Fit switch seems to do nothing.
+    static let sameShapeNote = "The size has this artwork's shape, so Cover and Contain look the same. Change the size to see a difference."
+
+    static func fitMatters(_ art: Project.Artwork, in project: Project, info: ArtworkInfo?) -> Bool {
+        guard let info, let r = aspect(info), let box = Resolver.resolve(art, in: project, info: info),
+              box.boxWidth > 0, box.boxHeight > 0 else { return true }
+        return abs(log((box.boxWidth / box.boxHeight) / r)) > 0.005
+    }
+
     /// A size for the artwork. Vector artwork with a real size uses it, shrunk to fit
     /// the printable area; otherwise the current longer side is kept and the other
     /// follows the artwork's proportions. Rounded to 0.1 mm.

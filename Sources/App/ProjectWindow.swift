@@ -20,6 +20,9 @@ struct ProjectWindow: View {
     @State private var linking: String?
     /// Problems with files the user tried to add (not layout warnings).
     @State private var fileErrors: [Message] = []
+    @State private var savingLayout = false
+    @State private var layoutName = ""
+    @State private var layoutSource: Project?
     /// New first artwork whose shape the item takes once its check finishes.
     @State private var adoptShapeOf: String?
     private let fileURL: URL?
@@ -115,7 +118,33 @@ struct ProjectWindow: View {
             open: { item in openBar = openBar == item ? nil : item },
             toggleArtworkList: { showList.toggle() },
             toggleMessages: { showMessages.toggle() },
-            replace: { id in replacing = id; importing = true })
+            replace: { id in replacing = id; importing = true },
+            applyLayout: { name in applyLayout(name) },
+            saveLayout: { layoutName = ""; layoutSource = editing.wrappedValue; savingLayout = true })
+    }
+
+    /// §11 Apply. With page groups only the sheet, spacing and marks show a change.
+    private func applyLayout(_ name: String) {
+        guard let l = PresetsStore.loadSeeded().layout(named: name) else { return }
+        document.project = Presets.apply(l.layout, to: document.project)
+        if !document.project.groups.isEmpty {
+            fileErrors.removeAll { $0.id == "layout-groups" }
+            fileErrors.append(Message(id: "layout-groups", title: "“\(l.name)” changed the sheet, spacing and crop marks",
+                                      detail: "Each page group keeps its own size and copies.", artwork: nil))
+        }
+    }
+
+    private func saveLayout() {
+        let name = layoutName.trimmingCharacters(in: .whitespaces)
+        guard let source = layoutSource, !name.isEmpty else { return }
+        var presets = PresetsStore.loadSeeded()
+        do {
+            try presets.saveLayout(.init(name: name, layout: LayoutSettings(source)))
+            try PresetsStore.save(presets)
+        } catch {
+            fileErrors.append(Message(id: "layout:\(UUID().uuidString)", title: "The layout couldn't be saved",
+                                      detail: (error as? ProjectError)?.message ?? error.localizedDescription, artwork: nil))
+        }
     }
 
     private func windowed<V: View>(_ view: V, editing: Binding<Project>, group: Int?) -> some View {
@@ -124,6 +153,13 @@ struct ProjectWindow: View {
             .background(WindowReader { docStatus.attach($0) })
             .focusedSceneValue(\.workspace, workspace)
             .focusedSceneValue(\.windowActions, actions(editing: editing, group: group))
+            .alert("Save Layout as Preset", isPresented: $savingLayout) {
+                TextField("Name", text: $layoutName)
+                Button("Save") { saveLayout() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("The sheet, size and copies, bleed and spacing, and crop marks. A layout with the same name is replaced.")
+            }
     }
 
     private func handlers<V: View>(_ view: V, layout: Layout, floating: [Message]) -> some View {
