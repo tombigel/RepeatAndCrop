@@ -28,24 +28,24 @@ enum HelpTopics {
             "The bar at the bottom holds the settings: the sheet, the size and number of copies, bleed and spacing, and crop marks. The Layout menu has the same settings, with ⌘1 to ⌘4 to open them.",
             "When it looks right, choose Print (⌘P) or Export (⌘E).",
         ]),
-        .init(id: "layouts", title: "Layouts", symbol: "square.grid.2x2", paragraphs: [
+        .init(id: "layouts", title: "Layouts", symbol: "rectangle.stack", paragraphs: [
             "A layout keeps a sheet, size and copies, bleed and spacing, and crop marks under a name, without the artwork. New projects start with the default layout.",
             "Layout ▸ Save Layout as Preset… keeps this project's settings as a layout; Layout ▸ Apply Layout puts one on this project and keeps its artwork. With page groups, applying a layout changes the sheet, spacing and crop marks, and each group keeps its own size.",
             "Settings ▸ Layouts lists them: choose the one new projects start with, rename and delete them.",
             "Settings ▸ Sync: Export… saves your layouts, sizes and settings to a file, and Import… brings them in on another Mac. Sync through iCloud Drive keeps every Mac where it's on the same; settings it replaces are backed up.",
         ]),
-        .init(id: "sheet", title: "Sheet size", symbol: "doc", paragraphs: [
+        .init(id: "sheet", title: "Sheet size", bar: .sheet, paragraphs: [
             "Click the sheet icon (⌘1) to choose the paper and its orientation. Your favourite sizes come first; star a size to add it. Every size is under All sizes, grouped into paper, photo and large sheets.",
             "Add custom size… takes a width and height, and can keep it under a name. Settings ▸ Sizes lets you star, hide, add and remove sizes.",
         ]),
-        .init(id: "size", title: "Size and copies", symbol: "square.on.square", paragraphs: [
+        .init(id: "size", title: "Size and copies", bar: .size, paragraphs: [
             "Fixed size places every copy at the size you give, such as 85 × 55 mm for business cards. Number per sheet makes them as large as fits that many on a sheet; it can be limited to a largest size.",
             "The link button next to width and height keeps their proportions while you change one of them.",
             "Copies: Auto fills the sheet with one artwork, or places one of each when there are several. Fill the sheet always fills it; Exact number places that many of each.",
             "Cover fills the size and crops what doesn't fit; Contain shows the whole artwork with white around it. When the size has the artwork's own shape, the two look the same.",
             "On Macs with Apple Intelligence you can also describe the job in a sentence, such as \"50 business cards with 3 mm bleed on A4\". It's experimental; check what it fills in.",
         ]),
-        .init(id: "bleed", title: "Bleed and spacing", symbol: "square.dashed", paragraphs: [
+        .init(id: "bleed", title: "Bleed and spacing", bar: .spacing, paragraphs: [
             "Bleed is extra artwork beyond the cut line, so a cut that is slightly off doesn't leave a white edge. 3 mm is common.",
             "Size includes bleed: on, the size you set is the artwork with its bleed, and the cut card is smaller. Off, the bleed is added around the size, and the card is cut at the size you set.",
             "Keep proportions gives the longer side more bleed and the shorter side less, so the cut card has the same shape as the artwork. Each side gets between half and one and a half times the bleed.",
@@ -54,7 +54,7 @@ enum HelpTopics {
             "The margin keeps the edge of the paper clear; most printers can't print to the edge.",
             "A background colour fills the space between items, so a cut that is slightly off doesn't show white. When all your artwork has one solid edge colour, the app sets it for you and tells you; you can turn that off in Settings.",
         ]),
-        .init(id: "marks", title: "Crop marks", symbol: "crop", paragraphs: [
+        .init(id: "marks", title: "Crop marks", bar: .marks, paragraphs: [
             "Page edges (for a guillotine): short lines in the margin, in line with every cut.",
             "Around each item: short lines at the corners of every item, for cutting each one by hand.",
             "Crosses over the items: small crosses where items meet.",
@@ -104,7 +104,7 @@ struct HelpView: View {
                     Text(t.title)
                 } icon: {
                     switch t.icon {
-                    case .bar(let item): BarIcon(item: item).frame(width: 15, height: 15)
+                    case .bar(let item): BarIcon(item: item).frame(width: 18, height: 18)
                     case .symbol(let name): Image(systemName: name)
                     }
                 }

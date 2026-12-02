@@ -95,7 +95,7 @@ struct SettingsView: View {
     @ViewBuilder private func icon(_ t: Tab) -> some View {
         switch t {
         case .general: Image(systemName: "gearshape")
-        case .layouts: Image(systemName: "square.grid.2x2")
+        case .layouts: Image(systemName: "rectangle.stack")
         case .sizes: Image(systemName: "ruler")
         case .sync: Image(systemName: "icloud")
         }
