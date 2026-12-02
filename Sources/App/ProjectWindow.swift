@@ -338,7 +338,7 @@ struct ProjectWindow: View {
                     .help("Settings (⌘,)")
                 Button { Credits.open(Credits.docs()) } label: { Label("Help", systemImage: "questionmark.circle").labelStyle(.iconOnly) }
                     .buttonStyle(ToolbarTextButtonStyle())
-                    .help("Repeat & Crop Help (opens the docs in your browser)")
+                    .help("Help Docs Site (⌘?)")
                 // Only when there are messages; otherwise View ▸ Messages (⌥⌘M).
                 if !messages.isEmpty {
                     Button { showMessages.toggle() } label: {
