@@ -65,8 +65,9 @@ struct DocumentTitleView: View {
             HStack(spacing: 6) {
                 Text(status.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
                 Image(systemName: "pencil").font(.system(size: 11)).foregroundStyle(.secondary)
-                Text(stateText).font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(stateText).font(.system(size: 11)).foregroundStyle(stateColor)
                     .contentTransition(.opacity)
+                    .animation(.easeInOut(duration: 0.25), value: status.state)
             }
         }
         .buttonStyle(ToolbarTextButtonStyle())
@@ -74,6 +75,16 @@ struct DocumentTitleView: View {
         .accessibilityLabel(status.name)
         .accessibilityValue(stateText)
         .accessibilityHint(status.state == .unsaved ? "Saves and names the project" : "Renames the project")
+    }
+
+    /// A hint of colour on top of the words: amber until the project has a file, green
+    /// once saved, grey while saving. Darker shades in light mode keep the small text readable.
+    private var stateColor: Color {
+        switch status.state {
+        case .unsaved: return .stateUnsaved
+        case .saving: return .secondary
+        case .saved: return .stateSaved
+        }
     }
 
     private var stateText: String {
@@ -101,4 +112,15 @@ struct WindowReader: NSViewRepresentable {
             DispatchQueue.main.async { [found] in found(window) }
         }
     }
+}
+
+extension Color {
+    static let stateUnsaved = Color(nsColor: NSColor(name: "stateUnsaved") { a in
+        a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(srgbRed: 1.0, green: 0.72, blue: 0.40, alpha: 0.9)
+                                                           : NSColor(srgbRed: 0.70, green: 0.36, blue: 0.0, alpha: 1)
+    })
+    static let stateSaved = Color(nsColor: NSColor(name: "stateSaved") { a in
+        a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(srgbRed: 0.47, green: 0.82, blue: 0.60, alpha: 0.9)
+                                                           : NSColor(srgbRed: 0.16, green: 0.48, blue: 0.27, alpha: 1)
+    })
 }
