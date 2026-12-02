@@ -31,8 +31,8 @@ enum HelpTopics {
         .init(id: "layouts", title: "Layouts", bar: .size, paragraphs: [
             "A layout keeps a sheet, size and copies, bleed and spacing, and crop marks under a name, without the artwork. New projects start with the default layout.",
             "Layout ▸ Save Layout as Preset… keeps this project's settings as a layout; Layout ▸ Apply Layout puts one on this project and keeps its artwork. With page groups, applying a layout changes the sheet, spacing and crop marks, and each group keeps its own size.",
-            "Settings ▸ Layouts lists them: change one with the same buttons as the bar, choose the one new projects use, add, rename and delete them.",
-            "Settings ▸ General ▸ Export… saves your layouts, sizes and settings to a file, and Import… brings them in on another Mac. Sync through iCloud Drive keeps every Mac where it's on the same; settings it replaces are backed up.",
+            "Settings ▸ Layouts lists them: choose the one new projects start with, rename and delete them.",
+            "Settings ▸ Sync: Export… saves your layouts, sizes and settings to a file, and Import… brings them in on another Mac. Sync through iCloud Drive keeps every Mac where it's on the same; settings it replaces are backed up.",
         ]),
         .init(id: "sheet", title: "Sheet size", bar: .sheet, paragraphs: [
             "Click the sheet icon (⌘1) to choose the paper and its orientation. Your favourite sizes come first; star a size to add it. Every size is under All sizes, grouped into paper, photo and large sheets.",
