@@ -275,6 +275,7 @@ struct ProjectCommands: Commands {
             Button("\(Credits.appName) Help") { openWindow(id: HelpView.windowID) }
                 .keyboardShortcut("?", modifiers: .command)
             Divider()
+            Button("\(Credits.appName) Home Page") { Credits.open(Credits.homePage) }
             Button("Release Notes") { Credits.open(Credits.releaseNotes) }
             Button("GitHub") { Credits.open(Credits.repo) }
             Divider()

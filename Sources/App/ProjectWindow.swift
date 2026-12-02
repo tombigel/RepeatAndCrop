@@ -156,6 +156,16 @@ struct ProjectWindow: View {
             .background(WindowReader { docStatus.attach($0) })
             .focusedSceneValue(\.workspace, workspace)
             .focusedSceneValue(\.windowActions, actions(editing: editing, group: group))
+            // Launched to open a file, AppKit may still make the empty project new
+            // launches start with: close it once a real document is open and this one is
+            // untouched (no file, no artwork, no edits).
+            .task {
+                try? await Task.sleep(for: .milliseconds(800))
+                guard fileURL == nil, document.project.artwork.isEmpty, let window = docStatus.window,
+                      window.isDocumentEdited == false,
+                      NSDocumentController.shared.documents.contains(where: { $0.fileURL != nil }) else { return }
+                window.close()
+            }
             .onAppear {
                 let env = ProcessInfo.processInfo.environment
                 if env["REPEATCROP_OPEN_SETTINGS"] != nil { openSettings() }

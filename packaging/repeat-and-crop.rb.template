@@ -21,6 +21,7 @@ cask "repeat-and-crop" do
   uninstall quit: "com.tombigel.RepeatAndCrop"
 
   zap trash: [
+    "~/Library/Application Support/RepeatAndCrop",
     "~/Library/Caches/com.tombigel.RepeatAndCrop",
     "~/Library/Preferences/com.tombigel.RepeatAndCrop.plist",
     "~/Library/Saved Application State/com.tombigel.RepeatAndCrop.savedState",

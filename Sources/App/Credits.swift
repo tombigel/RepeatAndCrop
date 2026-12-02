@@ -8,6 +8,7 @@ enum Credits {
     static let author = "Tom Bigelajzen"
     static let websiteName = "tombigel.com"
     static let website = URL(string: "https://tombigel.com")!
+    static let homePage = URL(string: "https://tombigel.github.io/RepeatAndCrop/")!
     static let repo = URL(string: "https://github.com/tombigel/RepeatAndCrop")!
     static let releaseNotes = URL(string: "https://github.com/tombigel/RepeatAndCrop/releases")!
     static let bugReport = URL(string: "https://github.com/tombigel/RepeatAndCrop/issues/new?template=bug_report.yml")!
