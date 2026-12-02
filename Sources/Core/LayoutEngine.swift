@@ -126,14 +126,25 @@ enum LayoutEngine {
 
         // §7.4 centring, margin offset, trim positions.
         var sheets: [Layout.Sheet] = []
+        // The sheet before: its box sizes, block and shift, so a sheet with the same grid
+        // that holds fewer items keeps that grid's place (§7.4).
+        var previous: (sizes: Set<String>, minX: Double, minY: Double, maxX: Double, maxY: Double, dx: Double, dy: Double)?
         for s in 0..<sheetCount {
             let onSheet = placed.filter { $0.sheet == s }
             var dx = 0.0, dy = 0.0
             if project.manual == nil, project.spacing.center, !onSheet.isEmpty {
                 let minX = onSheet.map { $0.x }.min()!, minY = onSheet.map { $0.y }.min()!
                 let maxX = onSheet.map { $0.x + $0.item.w }.max()!, maxY = onSheet.map { $0.y + $0.item.h }.max()!
-                dx = (aw - (maxX - minX)) / 2 - minX
-                dy = (ah - (maxY - minY)) / 2 - minY
+                let sizes = Set(onSheet.map { "\(roundMM($0.item.w))x\(roundMM($0.item.h))" })
+                if let p = previous, sizes.isSubset(of: p.sizes),
+                   minX >= p.minX - layoutEpsilon, minY >= p.minY - layoutEpsilon,
+                   maxX <= p.maxX + layoutEpsilon, maxY <= p.maxY + layoutEpsilon {
+                    (dx, dy) = (p.dx, p.dy)
+                } else {
+                    dx = (aw - (maxX - minX)) / 2 - minX
+                    dy = (ah - (maxY - minY)) / 2 - minY
+                }
+                previous = (sizes, minX, minY, maxX, maxY, dx, dy)
             }
             let items = onSheet.map { p -> Layout.Item in
                 let (bl, bt) = (p.item.bl, p.item.bt)
