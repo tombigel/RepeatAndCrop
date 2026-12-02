@@ -9,6 +9,10 @@ enum Credits {
     static let websiteName = "tombigel.com"
     static let website = URL(string: "https://tombigel.com")!
     static let homePage = URL(string: "https://tombigel.github.io/RepeatAndCrop/")!
+    /// The docs on the website, at a section (`docs.html#bleed`) or the top.
+    static func docs(_ section: String? = nil) -> URL {
+        URL(string: "https://tombigel.github.io/RepeatAndCrop/docs.html" + (section.map { "#" + $0 } ?? ""))!
+    }
     static let repo = URL(string: "https://github.com/tombigel/RepeatAndCrop")!
     static let releaseNotes = URL(string: "https://github.com/tombigel/RepeatAndCrop/releases")!
     static let bugReport = URL(string: "https://github.com/tombigel/RepeatAndCrop/issues/new?template=bug_report.yml")!

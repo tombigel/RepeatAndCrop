@@ -11,7 +11,7 @@ struct ProjectWindow: View {
     /// REPEATCROP_OPEN_POPOVER=size (etc.) opens that popover at launch, so a screenshot
     /// can check it without UI scripting.
     @State private var openBar: BarItem? = ProcessInfo.processInfo.environment["REPEATCROP_OPEN_POPOVER"].flatMap(BarItem.init(rawValue:))
-    /// REPEATCROP_OPEN_SETTINGS / _HELP / _ABOUT=1 open Settings, Help or About at launch (for screenshots).
+    /// REPEATCROP_OPEN_SETTINGS / _SHORTCUTS / _ABOUT=1 open Settings, Keyboard Shortcuts or About at launch (for screenshots).
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
     @State private var showList = false
@@ -169,7 +169,7 @@ struct ProjectWindow: View {
             .onAppear {
                 let env = ProcessInfo.processInfo.environment
                 if env["REPEATCROP_OPEN_SETTINGS"] != nil { openSettings() }
-                if env["REPEATCROP_OPEN_HELP"] != nil { openWindow(id: HelpView.windowID) }
+                if env["REPEATCROP_OPEN_SHORTCUTS"] != nil { openWindow(id: ShortcutsView.windowID) }
                 if env["REPEATCROP_OPEN_ABOUT"] != nil { Credits.showAboutPanel() }
             }
             .alert("Save Layout as Preset", isPresented: $savingLayout) {
@@ -336,9 +336,9 @@ struct ProjectWindow: View {
                 SettingsLink { Label("Settings", systemImage: "gearshape").labelStyle(.iconOnly) }
                     .buttonStyle(ToolbarTextButtonStyle())
                     .help("Settings (⌘,)")
-                Button { openWindow(id: HelpView.windowID) } label: { Label("Help", systemImage: "questionmark.circle").labelStyle(.iconOnly) }
+                Button { Credits.open(Credits.docs()) } label: { Label("Help", systemImage: "questionmark.circle").labelStyle(.iconOnly) }
                     .buttonStyle(ToolbarTextButtonStyle())
-                    .help("Repeat & Crop Help")
+                    .help("Repeat & Crop Help (opens the docs in your browser)")
                 // Only when there are messages; otherwise View ▸ Messages (⌥⌘M).
                 if !messages.isEmpty {
                     Button { showMessages.toggle() } label: {

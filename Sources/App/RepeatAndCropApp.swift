@@ -26,10 +26,10 @@ struct RepeatAndCropApp: App {
             SettingsView().keyboardFocusRings()
         }
 
-        Window("Repeat & Crop Help", id: HelpView.windowID) {
-            HelpView().keyboardFocusRings()
+        Window("Keyboard Shortcuts", id: ShortcutsView.windowID) {
+            ShortcutsView().keyboardFocusRings()
         }
-        .defaultSize(width: 760, height: 560)
+        .defaultSize(width: 520, height: 680)
     }
 }
 
@@ -272,8 +272,10 @@ struct ProjectCommands: Commands {
             Button("About \(Credits.appName)") { Credits.showAboutPanel() }
         }
         CommandGroup(replacing: .help) {
-            Button("\(Credits.appName) Help") { openWindow(id: HelpView.windowID) }
+            Button("\(Credits.appName) Help") { Credits.open(Credits.docs()) }
                 .keyboardShortcut("?", modifiers: .command)
+            Button("Keyboard Shortcuts") { openWindow(id: ShortcutsView.windowID) }
+                .keyboardShortcut("/", modifiers: .command)
             Divider()
             Button("\(Credits.appName) Home Page") { Credits.open(Credits.homePage) }
             Button("Release Notes") { Credits.open(Credits.releaseNotes) }

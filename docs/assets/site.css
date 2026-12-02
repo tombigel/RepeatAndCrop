@@ -245,3 +245,9 @@ footer nav { display: flex; gap: 18px; flex-wrap: wrap; }
   .opts { font-size: 14.5px; }
   .doc p code, .doc li code { overflow-wrap: anywhere; }
 }
+
+/* "Experimental" tag (Repeat & Crop) */
+.badge { display: inline-block; vertical-align: middle; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+  padding: 3px 7px; border-radius: 6px; background: #ece4fb; color: #5b2bb5; }
+@media (prefers-color-scheme: dark) { .badge { background: #2c2142; color: #c9b2ff; } }
+.toc .badge { font-size: 9px; padding: 2px 5px; margin-left: 4px; }
