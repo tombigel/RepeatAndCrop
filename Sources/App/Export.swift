@@ -79,7 +79,9 @@ enum Exporter {
     static let dpiKey = "exportDPI"
 
     /// Shows the save panel on `window`; writes the chosen format.
-    static func run(project: Project, workspace: Workspace, name: String, window: NSWindow?,
+    /// `projectName`: the saved project's name (nil when untitled); the suggested name
+    /// is that or the artwork's names, then the date (ExportName).
+    static func run(project: Project, workspace: Workspace, projectName: String?, window: NSWindow?,
                     failed: @escaping (String) -> Void) {
         let options = ExportOptions()
         let d = UserDefaults.standard
@@ -89,7 +91,15 @@ enum Exporter {
         let panel = NSSavePanel()
         panel.title = "Export"
         panel.prompt = "Export"
-        panel.nameFieldStringValue = name
+        let ext = options.format.type.preferredFilenameExtension ?? "pdf"
+        let folder = panel.directoryURL
+        let base = ExportName.export(projectName: projectName, artworkNames: project.artwork.map(\.name)) { candidate in
+            guard let folder else { return false }
+            let file = folder.appendingPathComponent(candidate).appendingPathExtension(ext)
+            return FileManager.default.fileExists(atPath: file.path)
+                || FileManager.default.fileExists(atPath: OutputFormat.numbered(file, 1).path)
+        }
+        panel.nameFieldStringValue = base + "." + ext
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
         let accessory = NSHostingView(rootView: ExportAccessory(options: options))

@@ -214,6 +214,10 @@ struct ProjectWindow: View {
                 await workspace.refreshPreview(p, density: workspace.previewDensity(for: p))
             }
             .onChange(of: fileURL) { _, url in workspace.fileURL = url }
+            // Untitled: named after the artwork, which Save then suggests.
+            .onChange(of: document.project.artwork.map(\.name), initial: true) { _, names in
+                docStatus.suggestedName = ExportName.save(artworkNames: names)
+            }
             // VoiceOver: say when a change alters the result (copies or sheets), once it settles.
             .task(id: resultSummary(layout)) {
                 let summary = resultSummary(layout)
@@ -545,7 +549,7 @@ struct ProjectWindow: View {
 
     private func export() {
         Exporter.run(project: document.project, workspace: workspace,
-                     name: (fileURL?.deletingPathExtension().lastPathComponent ?? "Sheets") + ".pdf",
+                     projectName: fileURL?.deletingPathExtension().lastPathComponent,
                      window: docStatus.window ?? NSApp.keyWindow) { reason in
             fileErrors.append(Message(id: "export:\(UUID().uuidString)", title: "The export didn't finish", detail: reason))
         }

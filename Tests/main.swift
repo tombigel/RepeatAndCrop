@@ -975,5 +975,31 @@ do {
     check(String(decoding: out, as: UTF8.self).contains("/Type /Page") || out.count > 100, "helper: the SVG's PDF is a PDF")
 }
 
+// App: suggested names for Save (artwork) and Export (artwork or project, then the date).
+do {
+    let day = Date(timeIntervalSince1970: 1_796_302_800)   // 2026-12-03 13:00 UTC
+    let utc = TimeZone(identifier: "UTC")!
+    check(ExportName.save(artworkNames: ["Wedding invite.pdf"]) == "Wedding invite", "name: one artwork, extension dropped")
+    check(ExportName.save(artworkNames: ["front.png", "back.jpg"]) == "front and back", "name: two artwork joined with 'and'")
+    check(ExportName.save(artworkNames: ["a.png", "b.png", "c.png", "d.png"]) == "a and 3 more", "name: three or more")
+    check(ExportName.save(artworkNames: ["Card.png", "card.pdf", "Card.svg"]) == "Card", "name: repeated names counted once")
+    check(ExportName.save(artworkNames: []) == nil && ExportName.save(artworkNames: ["...", " "]) == nil, "name: none keeps Untitled")
+    check(ExportName.save(artworkNames: ["a/b:c\tname.v2.png"]) == "a-b-c name.v2", "name: unsafe characters replaced, other dots kept")
+    check(ExportName.save(artworkNames: ["..hidden.png"]) == "hidden", "name: no leading dots")
+    let long = "The annual summer garden party invitation for the whole neighbourhood final version.png"
+    let one = ExportName.save(artworkNames: [long]) ?? ""
+    check(one == "The annual summer garden party", "name: a long name trimmed at a word (\(one))")
+    let two = ExportName.save(artworkNames: [long, long.replacingOccurrences(of: "The", with: "Our")]) ?? ""
+    check(two.count <= ExportName.maxBase && two.contains(" and "), "name: two long names stay under the limit (\(two))")
+    check(ExportName.save(artworkNames: [String(repeating: "x", count: 300)])?.count == ExportName.maxPart, "name: a long word cut hard")
+    check(ExportName.export(projectName: nil, artworkNames: ["front.png", "back.png"], date: day, timeZone: utc)
+          == "front and back 2026-12-03", "export: artwork and date")
+    check(ExportName.export(projectName: "Wedding", artworkNames: ["front.png"], date: day, timeZone: utc)
+          == "Wedding 2026-12-03", "export: a saved project's name wins")
+    check(ExportName.export(projectName: nil, artworkNames: [], date: day, timeZone: utc) == "Sheets 2026-12-03", "export: no artwork")
+    check(ExportName.export(projectName: nil, artworkNames: ["card.png"], date: day, timeZone: utc,
+                            exists: { $0 == "card 2026-12-03" }) == "card 2026-12-03 13.00", "export: date and time when the date name is taken")
+}
+
 print(failures == 0 ? "✓ \(passed) checks passed" : "✗ \(failures) failed, \(passed) passed")
 exit(failures == 0 ? 0 : 1)

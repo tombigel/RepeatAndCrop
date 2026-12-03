@@ -17,6 +17,12 @@ final class DocumentStatus {
     @ObservationIgnored weak var window: NSWindow?
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var closeObserver: NSObjectProtocol?
+    /// The name an untitled project takes from its artwork (ExportName.save): the title
+    /// shows it and Save suggests it. Nil keeps "Untitled".
+    @ObservationIgnored var suggestedName: String? { didSet { refresh() } }
+    /// Whether this window set the document's display name (cleared once it has a file,
+    /// so the file's own name shows).
+    @ObservationIgnored private var setDisplayName = false
 
     var document: NSDocument? { window.flatMap { NSDocumentController.shared.document(for: $0) } }
 
@@ -42,6 +48,18 @@ final class DocumentStatus {
 
     func refresh() {
         guard let doc = document else { return }
+        if doc.fileURL == nil {
+            if let suggestedName, doc.displayName != suggestedName {
+                doc.displayName = suggestedName
+                setDisplayName = true
+            } else if suggestedName == nil, setDisplayName {
+                doc.displayName = nil
+                setDisplayName = false
+            }
+        } else if setDisplayName {
+            doc.displayName = nil
+            setDisplayName = false
+        }
         name = doc.displayName.replacingOccurrences(of: ".repeatcrop", with: "")
         if doc.fileURL == nil {
             state = .unsaved
