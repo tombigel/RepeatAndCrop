@@ -405,7 +405,7 @@ if FileManager.default.isExecutableFile(atPath: cliPath) {
     if r7.code == 0, let bytes = try? Data(contentsOf: svgPDF), let page = CGPDFDocument(svgPDF as CFURL)?.page(at: 1),
        let l = try? JSONDecoder().decode(Layout.self, from: cli(svgArgs + ["--layout-json"]).out), let item = l.sheets.first?.items.first {
         check(bytes.range(of: Data("/Image".utf8)) == nil, "SVG: drawn as vectors (no image in the PDF)")
-        // Rasterise at 2 px per mm and sample: the centre is the red dot, near a corner is blue.
+        // Rasterize at 2 px per mm and sample: the center is the red dot, near a corner is blue.
         let s = 2.0, W = Int(210 * s), H = Int(297 * s)
         if let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W * 4,
                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
@@ -419,10 +419,10 @@ if FileManager.default.isExecutableFile(atPath: cliPath) {
             }
             let c = rgb(item.x + item.w / 2, item.y + item.h / 2), corner = rgb(item.x + 3, item.y + 3), out = rgb(item.x - 3, item.y - 3)
             check(c.0 > 200 && c.2 < 60 && corner.2 > 200 && corner.0 < 60 && out == (255, 255, 255),
-                  "SVG: placed at the item with its content in place (centre \(c), corner \(corner), outside \(out))")
+                  "SVG: placed at the item with its content in place (center \(c), corner \(corner), outside \(out))")
         }
     } else { check(false, "SVG: render failed (\(r7.code)): \(r7.err)") }
-    // Background colour (§9): fills the printable area under the artwork, not the margin.
+    // Background color (§9): fills the printable area under the artwork, not the margin.
     let bgPDF = scratch.appendingPathComponent("bg.pdf")
     let rbg = cli(svgArgs + ["--background", "#0f0", "--copies", "2", "-o", bgPDF.path])
     if rbg.code == 0, let page = CGPDFDocument(bgPDF as CFURL)?.page(at: 1) {
@@ -438,8 +438,8 @@ if FileManager.default.isExecutableFile(atPath: cliPath) {
             check(inside.1 > 200 && inside.0 < 60 && margin == (255, 255, 255), "background fills the printable area only (inside \(inside), margin \(margin))")
         }
     } else { check(false, "background render failed: \(rbg.err)") }
-    check(cli(svgArgs + ["--background", "green", "--layout-json"]).code == 2, "--background rejects a non-colour")
-    // Automatic mark colour (§9): white over a dark background, black over a light one.
+    check(cli(svgArgs + ["--background", "green", "--layout-json"]).code == 2, "--background rejects a non-color")
+    // Automatic mark color (§9): white over a dark background, black over a light one.
     func autoMarkGrays(_ background: String) -> [Int]? {
         let pdf = scratch.appendingPathComponent("auto-\(background.dropFirst()).pdf")
         let args = svgArgs + ["--background", background, "--marks", "inner,outer", "--mark-weight", "2", "--copies", "4"]
@@ -524,9 +524,9 @@ if FileManager.default.isExecutableFile(atPath: cliPath) {
     check(cli(["presets", "delete", "sheet", "A4"]).code == 2, "deleting a built-in is an error")
     check(cli(["presets", "favourite", "sheet", "a3"]).code == 0 && cli(["presets", "favourite", "sheet", "My stock"]).code == 0, "presets favourite")
     let favList = String(decoding: cli(["presets", "list", "sheets"]).out, as: UTF8.self).split(separator: "\n")
-    check(favList.first == "a3\t297x420\tfavourite" || favList.first == "A3\t297x420\tfavourite", "favourites listed first: \(favList.prefix(3))")
-    check(favList.dropFirst().first?.hasPrefix("My stock\t230x330") == true && favList.dropFirst().first?.hasSuffix("favourite") == true, "favourites keep their order")
-    check(cli(["presets", "favourite", "sheet", "No such"]).code == 2, "favourite of an unknown preset is an error")
+    check(favList.first == "a3\t297x420\tfavourite" || favList.first == "A3\t297x420\tfavourite", "favorites listed first: \(favList.prefix(3))")
+    check(favList.dropFirst().first?.hasPrefix("My stock\t230x330") == true && favList.dropFirst().first?.hasSuffix("favourite") == true, "favorites keep their order")
+    check(cli(["presets", "favourite", "sheet", "No such"]).code == 2, "favorite of an unknown preset is an error")
     check(cli(["presets", "unfavourite", "sheet", "A3"]).code == 0 && !String(decoding: cli(["presets", "list", "sheets"]).out, as: UTF8.self).contains("A3\t297x420\tfavourite"), "presets unfavourite")
     let exported = scratch.appendingPathComponent("presets-export.json")
     check(cli(["presets", "export", exported.path]).code == 0, "presets export")
@@ -600,13 +600,41 @@ do {
     check(JobRequest(itemWidth: 52, itemHeight: 70).grounded(in: "50 cards on A4") == JobRequest(), "smart field: no invented item size")
     check(JobRequest(itemWidth: 90, itemHeight: 50).grounded(in: "90 x 50 mm cards") == JobRequest(itemWidth: 90, itemHeight: 50), "smart field: stated item size kept")
     check(JobRequest(perSheet: 12, copies: 1).grounded(in: "12 per sheet") == JobRequest(perSheet: 12), "smart field: per sheet, no invented copies")
+    // "Keep aspect ratio" is the app's Keep proportions; fit, rotation and where the bleed goes.
+    let aspect = JobRequest(bleed: 3, keepProportions: true, fit: .cover, rotate: false)
+    check(aspect.grounded(in: "add 3 mm bleed and keep the aspect ratio") == JobRequest(bleed: 3, keepProportions: true),
+          "smart field: aspect ratio kept as Keep proportions, no invented fit or rotation")
+    check(JobRequest(bleedInside: false, fit: .contain, rotate: false).grounded(in: "bleed around the size, don't crop the art, no rotating")
+          == JobRequest(wantsBleed: true, bleedInside: false, fit: .contain, rotate: false), "smart field: bleed around, contain, no rotation")
+    check(JobRequest(rotate: true).grounded(in: "90 x 50 cards") == JobRequest(), "smart field: a 90 in a size isn't rotation")
+    // Numbers come from the text with its units, whatever the model made of them.
+    let inches = JobRequest(itemWidth: 78.2, itemHeight: 58.4, bleed: 3.2).grounded(in: "cards 3.5 x 2 inches with 1/8 inch bleed")
+    check(abs((inches.itemWidth ?? 0) - 88.9) < 1e-9 && abs((inches.itemHeight ?? 0) - 50.8) < 1e-9 && abs((inches.bleed ?? 0) - 3.175) < 1e-9,
+          "smart field: inches and fractions read from the text (\(inches))")
+    check(JobRequest(sheetWidth: 3200, sheetHeight: 4500).grounded(in: "custom sheet 320 x 450 mm")
+          == JobRequest(sheetWidth: 320, sheetHeight: 450), "smart field: sheet size from the text")
+    check(JobRequest(itemWidth: 225.6, itemHeight: 250).grounded(in: "90x50 cards") == JobRequest(itemWidth: 90, itemHeight: 50),
+          "smart field: the one stated size, not the model's numbers")
+    check(JobRequest(bleed: 10).grounded(in: "add bleed") == JobRequest(wantsBleed: true), "smart field: bleed without a number")
+    check(JobRequest(gap: 5, margin: 10).grounded(in: "make the gap 5 mm and margin 1 cm") == JobRequest(gap: 5, margin: 10), "smart field: gap and margin with units")
+    var noBleed = LayoutCommand.defaultProject(art: ["a.png"]); noBleed.grid.bleed = 0
+    check(JobRequest(wantsBleed: true).apply(to: &noBleed, sheets: [], artwork: [], units: mm).count == 1 && noBleed.grid.bleed == JobRequest.usualBleed,
+          "smart field: the usual bleed when asked without a number")
+    var hasBleed = LayoutCommand.defaultProject(art: ["a.png"]); hasBleed.grid.bleed = 5
+    check(JobRequest(wantsBleed: true).apply(to: &hasBleed, sheets: [], artwork: [], units: mm).isEmpty && hasBleed.grid.bleed == 5,
+          "smart field: an existing bleed stays")
+    var s = LayoutCommand.defaultProject(art: ["a.png", "b.png"])
+    let shape = JobRequest(bleed: 3, bleedInside: false, keepProportions: true, fit: .contain, rotate: false)
+    let shapeChanges = shape.apply(to: &s, sheets: [], artwork: [], units: mm)
+    check(s.grid.bleed == 3 && s.grid.bleedModel == .around && s.grid.bleedProportional == true && s.artwork.allSatisfy { $0.fit == .contain }
+          && s.grid.rotate == false && shapeChanges.contains("Keep proportions") && shapeChanges.count == 5, "smart field applies bleed, proportions, fit, rotation: \(shapeChanges)")
     var m = p.marks
     MarksPreset.guillotine.apply(to: &m)
     check(MarksPreset.of(m) == .guillotine && m.outer.style == .edge, "marks presets round-trip")
 }
 
 
-// App: edge colour for the automatic background.
+// App: edge color for the automatic background.
 do {
     func png(_ draw: (CGContext) -> Void) -> Data {
         let ctx = CGContext(data: nil, width: 200, height: 120, bitsPerComponent: 8, bytesPerRow: 800,
@@ -623,14 +651,14 @@ do {
         c.setFillColor(CGColor(srgbRed: 1, green: 0.8, blue: 0.2, alpha: 1)); c.fill(CGRect(x: 60, y: 30, width: 80, height: 60))
     }
     let edge = EdgeColor.of(data: solid)
-    check(edge != nil && EdgeColor.same(edge!, "#1F4F5E"), "edge colour of a card with a solid border: \(edge ?? "nil")")
+    check(edge != nil && EdgeColor.same(edge!, "#1F4F5E"), "edge color of a card with a solid border: \(edge ?? "nil")")
     let mixed = png { c in
         c.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 200, height: 120))
         c.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 20, height: 120))
     }
-    check(EdgeColor.of(data: mixed) == nil, "no edge colour when the edge has two colours")
+    check(EdgeColor.of(data: mixed) == nil, "no edge color when the edge has two colors")
     let clear = png { _ in }
-    check(EdgeColor.of(data: clear) == nil, "no edge colour for transparent edges")
+    check(EdgeColor.of(data: clear) == nil, "no edge color for transparent edges")
     check(EdgeColor.isWhite("#FDFEFF") && !EdgeColor.isWhite("#1F4E5F"), "near-white is white")
 }
 
@@ -668,7 +696,7 @@ do {
 }
 
 // Other output formats (§9.1): every case in spec/formats/cases.json, then the real
-// scaling, rasterising and the CLI's --format.
+// scaling, rasterizing and the CLI's --format.
 do {
     struct Cases: Decodable {
         struct Image: Decodable { var sheet: String; var w: Double; var h: Double; var dpi: Int; var px: [Int] }
@@ -792,12 +820,12 @@ do {
     let points = [(30, 40), (100, 200), (200, 300), (5, 5), (300, 500)]
     let diffs = points.map { abs(grey(bmp.sheets[0], $0.0, $0.1) - grey(ref, $0.0, $0.1)) }
     check(bmp.sheets.count == layout.sheets.count && diffs.allSatisfy { $0 <= 8 }, "preview bitmap matches the PDF render: \(diffs)")
-    // Progress reaches 1 and cancelling stops the render.
+    // Progress reaches 1 and canceling stops the render.
     var last = 0.0
     _ = PDFRenderer.render(p, layout: layout, marks: marks, sources: sources, progress: { last = $0 })
     check(last == 1, "render reports progress to 1")
     let stopped = PDFRenderer.render(p, layout: layout, marks: marks, sources: sources, isCancelled: { true })
-    check(stopped.pdf.isEmpty, "a cancelled render returns no PDF")
+    check(stopped.pdf.isEmpty, "a canceled render returns no PDF")
 }
 
 // Security limits (§13), from the security review.
@@ -986,7 +1014,7 @@ do {
     check(ExportName.save(artworkNames: []) == nil && ExportName.save(artworkNames: ["...", " "]) == nil, "name: none keeps Untitled")
     check(ExportName.save(artworkNames: ["a/b:c\tname.v2.png"]) == "a-b-c name.v2", "name: unsafe characters replaced, other dots kept")
     check(ExportName.save(artworkNames: ["..hidden.png"]) == "hidden", "name: no leading dots")
-    let long = "The annual summer garden party invitation for the whole neighbourhood final version.png"
+    let long = "The annual summer garden party invitation for the whole neighborhood final version.png"
     let one = ExportName.save(artworkNames: [long]) ?? ""
     check(one == "The annual summer garden party", "name: a long name trimmed at a word (\(one))")
     let two = ExportName.save(artworkNames: [long, long.replacingOccurrences(of: "The", with: "Our")]) ?? ""

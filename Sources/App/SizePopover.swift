@@ -175,6 +175,8 @@ private struct SmartFieldSection: View {
     @State private var thinking = false
     @State private var result: String?
     @State private var failed = false
+    /// What the model understood, waiting for Apply: the request and a line per change.
+    @State private var pending: (request: JobRequest, changes: [String])?
 
     @FocusState private var focused: Bool
 
@@ -189,7 +191,8 @@ private struct SmartFieldSection: View {
                     .textFieldStyle(.plain)
                     .lineLimit(1...3)
                     .focused($focused)
-                    .onSubmit(run)
+                    .onSubmit { if let pending { apply(pending) } else { run() } }
+                    .onChange(of: text) { pending = nil; result = nil }
                     .accessibilityLabel("Describe the whole job")
                 if thinking { ProgressView().controlSize(.small) }
             }
@@ -199,7 +202,23 @@ private struct SmartFieldSection: View {
                 .strokeBorder(focused ? Color.accentColor.opacity(0.7) : Color(nsColor: .separatorColor), lineWidth: focused ? 2 : 1))
             .contentShape(Rectangle())
             .onTapGesture { focused = true }
-            if let result {
+            if let pending {
+                // Say what will change before changing anything, so a misunderstanding shows.
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("This will change:").font(.callout.weight(.semibold))
+                    ForEach(pending.changes, id: \.self) { line in
+                        Label(line, systemImage: "checkmark").font(.callout).labelStyle(SmartChangeLabelStyle())
+                    }
+                    HStack {
+                        Spacer()
+                        Button("Cancel") { self.pending = nil; announce("Nothing changed.") }
+                        Button("Apply") { apply(pending) }
+                            .buttonStyle(.borderedProminent)
+                    }
+                    .padding(.top, 2)
+                }
+                .accessibilityElement(children: .contain)
+            } else if let result {
                 Text(result).font(.callout).foregroundStyle(failed ? .red : .secondary)
             }
             Text("Runs on this Mac with Apple Intelligence; nothing leaves it. Check what it fills in. You can turn it off in Settings.")
@@ -226,9 +245,15 @@ private struct SmartFieldSection: View {
         Task {
             do {
                 if let request = try await SmartField.interpret(input) {
-                    let changes = request.apply(to: &project, sheets: sheets, artwork: artwork, units: units)
-                    finish(changes.isEmpty ? "Nothing to change was found in that." : "Changed: " + changes.joined(separator: ", "),
-                           failed: changes.isEmpty)
+                    // Worked out on a copy: nothing changes until Apply.
+                    var copy = project
+                    let changes = request.apply(to: &copy, sheets: sheets, artwork: artwork, units: units)
+                    if changes.isEmpty {
+                        finish("Nothing to change was found in that. Try naming the setting, for example “3 mm bleed” or “A3 landscape”.", failed: true)
+                    } else {
+                        pending = (request, changes)
+                        announce("This will change: " + changes.joined(separator: ", ") + ". Apply or Cancel.")
+                    }
                 } else {
                     finish("Apple Intelligence isn't available right now.", failed: true)
                 }
@@ -239,11 +264,36 @@ private struct SmartFieldSection: View {
         }
     }
 
+    private func apply(_ pending: (request: JobRequest, changes: [String])) {
+        let changes = pending.request.apply(to: &project, sheets: sheets, artwork: artwork, units: units)
+        self.pending = nil
+        finish("Changed: " + changes.joined(separator: ", "), failed: false)
+    }
+
     private func finish(_ message: String, failed: Bool) {
-        result = message
-        self.failed = failed
+        let typed = text
         if !failed { text = "" }
+        // Clearing the text clears the result (onChange); set it after.
+        DispatchQueue.main.async {
+            result = message
+            self.failed = failed
+            if failed { text = typed }
+        }
+        announce(message)
+    }
+
+    private func announce(_ message: String) {
         AccessibilityNotification.Announcement(message).post()
+    }
+}
+
+/// A short list line: a small checkmark, then the change.
+private struct SmartChangeLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            configuration.icon.font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            configuration.title
+        }
     }
 }
 
