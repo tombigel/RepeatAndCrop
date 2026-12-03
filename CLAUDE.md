@@ -9,7 +9,7 @@ Swift implementation (app + `repeatcrop`/`rnc` CLI in one binary) of the API in 
 - Every fixture in `spec/fixtures/` must pass: `./Tests/run.sh`. Compare as spec §12 says (0.01 mm tolerance, marks as an unordered set).
 - Security (spec §13): treat every input as untrusted, enforce the limits, no network, no scripts from SVG/PDF, project paths can't escape the project folder.
 - PDF output must not resample (spec §9): embed JPEG bytes as is, PNG losslessly, place PDF pages as vectors (Core Graphics / PDFKit).
-- Text is US English (color, center, favorite, gray, millimeter, canceled). Names that are part of the API keep their spelling: the presets file's `favourites` key and `presets favourite|unfavourite`.
+- Text is US English (color, center, favorite, gray, millimeter, canceled). That includes the API (`favorites`, `presets favorite|unfavorite`); `PresetsFile` still reads `favourites` from files written before 1.0.
 - Commit only when asked; don't touch `tombigel/homebrew-tap` outside `release.sh`.
 
 ## Commands

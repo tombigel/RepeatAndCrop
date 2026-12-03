@@ -356,7 +356,7 @@ struct SheetSizeMenu: View {
         Menu("Sheet Size") {
             Section("Favorites") {
                 Picker("Favorites", selection: current) {
-                    ForEach(list.filter(\.favourite), id: \.preset.name) { Text("\($0.preset.name) — \(units.format($0.preset.w, $0.preset.h))").tag($0.preset.name) }
+                    ForEach(list.filter(\.favorite), id: \.preset.name) { Text("\($0.preset.name) — \(units.format($0.preset.w, $0.preset.h))").tag($0.preset.name) }
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()

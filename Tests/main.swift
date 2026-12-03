@@ -121,7 +121,7 @@ do {
     struct Cases: Decodable {
         struct Apply: Decodable { let name: String; let project: Project; let layout: LayoutSettings; let expected: Project }
         struct Default: Decodable { let name: String; let store: PresetsFile; let expected: String; let expectedLayout: LayoutSettings? }
-        struct Expected: Decodable { let layouts: [LayoutPreset]?; let defaultLayout: String? }
+        struct Expected: Decodable { let layouts: [LayoutPreset]?; let defaultLayout: String?; let favorites: PresetsFile.Hidden? }
         struct Merge: Decodable { let name: String; let store: PresetsFile; let file: PresetsFile; let replace: Bool; let expected: Expected }
         let apply: [Apply]
         let defaultLayout: [Default]
@@ -141,10 +141,16 @@ do {
             for c in cases.merge {
                 var p = Presets(user: c.store)
                 do { try p.importFile(c.file, replace: c.replace) } catch { check(false, "layout presets merge: \(c.name): \(error)"); continue }
-                check(p.user.layouts == c.expected.layouts && p.user.defaultLayout == c.expected.defaultLayout,
+                check(p.user.layouts == c.expected.layouts && p.user.defaultLayout == c.expected.defaultLayout
+                      && (c.expected.favorites == nil || p.user.favorites == c.expected.favorites),
                       "layout presets merge: \(c.name) (got \(p.user.layouts?.map(\.name) ?? []), \(p.user.defaultLayout ?? "nil"))")
             }
-            check(cases.apply.count + cases.defaultLayout.count + cases.merge.count == 9, "layout presets: all 9 cases ran")
+            check(cases.apply.count + cases.defaultLayout.count + cases.merge.count == 10, "layout presets: all 10 cases ran")
+            // A presets file from before 1.0: `favourites` is read, and written back as `favorites`.
+            if let old = try? PresetsFile.decode(Data(#"{"apiVersion":"1.0","sheets":[],"artwork":[],"favourites":{"sheets":["A3"]}}"#.utf8)) {
+                let out = String(decoding: old.encoded(), as: UTF8.self)
+                check(old.favorites?.sheets == ["A3"] && out.contains("\"favorites\"") && !out.contains("favourites"), "presets: old favourites key read, favorites written")
+            } else { check(false, "presets: a file with favourites decodes") }
         } catch { check(false, "spec/fixtures/layout-presets.json doesn't decode: \(error)") }
     } else { check(false, "spec/fixtures/layout-presets.json is missing") }
 
@@ -522,12 +528,12 @@ if FileManager.default.isExecutableFile(atPath: cliPath) {
         check(abs(item.w - 60) < 0.01 && abs(item.bleed - 2) < 0.01, "presets resolve case-insensitively, with the preset's bleed")
     } else { check(false, "CLI with presets failed: \(r4.err)") }
     check(cli(["presets", "delete", "sheet", "A4"]).code == 2, "deleting a built-in is an error")
-    check(cli(["presets", "favourite", "sheet", "a3"]).code == 0 && cli(["presets", "favourite", "sheet", "My stock"]).code == 0, "presets favourite")
+    check(cli(["presets", "favorite", "sheet", "a3"]).code == 0 && cli(["presets", "favorite", "sheet", "My stock"]).code == 0, "presets favorite")
     let favList = String(decoding: cli(["presets", "list", "sheets"]).out, as: UTF8.self).split(separator: "\n")
-    check(favList.first == "a3\t297x420\tfavourite" || favList.first == "A3\t297x420\tfavourite", "favorites listed first: \(favList.prefix(3))")
-    check(favList.dropFirst().first?.hasPrefix("My stock\t230x330") == true && favList.dropFirst().first?.hasSuffix("favourite") == true, "favorites keep their order")
-    check(cli(["presets", "favourite", "sheet", "No such"]).code == 2, "favorite of an unknown preset is an error")
-    check(cli(["presets", "unfavourite", "sheet", "A3"]).code == 0 && !String(decoding: cli(["presets", "list", "sheets"]).out, as: UTF8.self).contains("A3\t297x420\tfavourite"), "presets unfavourite")
+    check(favList.first == "a3\t297x420\tfavorite" || favList.first == "A3\t297x420\tfavorite", "favorites listed first: \(favList.prefix(3))")
+    check(favList.dropFirst().first?.hasPrefix("My stock\t230x330") == true && favList.dropFirst().first?.hasSuffix("favorite") == true, "favorites keep their order")
+    check(cli(["presets", "favorite", "sheet", "No such"]).code == 2, "favorite of an unknown preset is an error")
+    check(cli(["presets", "unfavorite", "sheet", "A3"]).code == 0 && !String(decoding: cli(["presets", "list", "sheets"]).out, as: UTF8.self).contains("A3\t297x420\tfavorite"), "presets unfavorite")
     let exported = scratch.appendingPathComponent("presets-export.json")
     check(cli(["presets", "export", exported.path]).code == 0, "presets export")
     check(cli(["presets", "delete", "sheet", "My stock"]).code == 0, "presets delete")

@@ -16,8 +16,8 @@ struct SheetMenu: View {
 
     var body: some View {
         let list = presets.listSheets()
-        let favourites = list.filter(\.favourite)
-        let mine = list.filter { $0.custom && !$0.favourite }
+        let favorites = list.filter(\.favorite)
+        let mine = list.filter { $0.custom && !$0.favorite }
         UnitsReader { units in
             VStack(alignment: .leading, spacing: 0) {
                 // Same control as "Fixed size / Number per sheet" in the Size popover:
@@ -31,14 +31,14 @@ struct SheetMenu: View {
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 6).padding(.vertical, 6)
                 MenuSeparator()
-                if !favourites.isEmpty {
+                if !favorites.isEmpty {
                     MenuHeader("Favorites")
-                    ForEach(favourites, id: \.preset.name) { row($0.preset, favourite: true, units: units) }
+                    ForEach(favorites, id: \.preset.name) { row($0.preset, favorite: true, units: units) }
                     MenuSeparator()
                 }
                 if !mine.isEmpty {
                     MenuHeader("My sizes")
-                    ForEach(mine, id: \.preset.name) { row($0.preset, favourite: false, units: units) }
+                    ForEach(mine, id: \.preset.name) { row($0.preset, favorite: false, units: units) }
                     MenuSeparator()
                 }
                 MenuRow(action: { showAll.toggle() }, open: showAll, expanded: showAll) {
@@ -53,7 +53,7 @@ struct SheetMenu: View {
                             ForEach(Array(groups(list).enumerated()), id: \.offset) { i, g in
                                 if i > 0 { MenuSeparator() }
                                 MenuHeader(g.title)
-                                ForEach(g.items, id: \.preset.name) { row($0.preset, favourite: $0.favourite, units: units) }
+                                ForEach(g.items, id: \.preset.name) { row($0.preset, favorite: $0.favorite, units: units) }
                             }
                         }
                         .padding(5)
@@ -109,10 +109,10 @@ struct SheetMenu: View {
         "\(units.format(w, withUnit: false)) × \(units.format(h, withUnit: false))"
     }
 
-    private func row(_ p: SheetPreset, favourite: Bool, units: Units) -> some View {
+    private func row(_ p: SheetPreset, favorite: Bool, units: Units) -> some View {
         let current = isCurrent(p)
         let toggle = {
-            try? presets.setFavourite(.sheet, p.name, !favourite)
+            try? presets.setFavorite(.sheet, p.name, !favorite)
             try? PresetsStore.save(presets)
         }
         // The star is its own button beside the row (not inside it), so VoiceOver and the
@@ -125,21 +125,21 @@ struct SheetMenu: View {
                 Text(dims(p.w, p.h, units)).font(.system(size: 12)).monospacedDigit().lineLimit(1).menuDim()
             }
             .accessibilityLabel("\(p.name), \(units.format(p.w, p.h))")
-            .accessibilityAction(named: favourite ? "Remove from favorites" : "Add to favorites") { toggle() }
+            .accessibilityAction(named: favorite ? "Remove from favorites" : "Add to favorites") { toggle() }
             Button(action: toggle) {
-                Image(systemName: favourite ? "star.fill" : "star")
+                Image(systemName: favorite ? "star.fill" : "star")
                     .font(.system(size: 11))
-                    .foregroundStyle(favourite ? AnyShapeStyle(Color.favouriteStar) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(favorite ? AnyShapeStyle(Color.favoriteStar) : AnyShapeStyle(.secondary))
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(favourite ? "Remove from favorites" : "Add to favorites")
-            .accessibilityLabel(favourite ? "Remove \(p.name) from favorites" : "Add \(p.name) to favorites")
+            .help(favorite ? "Remove from favorites" : "Add to favorites")
+            .accessibilityLabel(favorite ? "Remove \(p.name) from favorites" : "Add \(p.name) to favorites")
         }
     }
 
-    private typealias Entry = (preset: SheetPreset, custom: Bool, favourite: Bool)
+    private typealias Entry = (preset: SheetPreset, custom: Bool, favorite: Bool)
 
     /// "All sizes" by group, in the built-in order; the user's own sizes last.
     private func groups(_ list: [Entry]) -> [(title: String, items: [Entry])] {
@@ -191,7 +191,7 @@ private struct CustomSheetSize: View {
                     guard !n.isEmpty else { return }
                     let s = project.sheet.size
                     if (try? presets.add(sheet: .init(name: n, w: s.w, h: s.h))) != nil {
-                        try? presets.setFavourite(.sheet, n, true)
+                        try? presets.setFavorite(.sheet, n, true)
                         try? PresetsStore.save(presets)
                         project.sheet.size.preset = n
                         name = ""
@@ -254,7 +254,7 @@ struct MenuRow<Content: View>: View {
 
 extension Color {
     /// The favorite star: orange in dark mode, a darker amber in light mode (contrast ≥ 3:1).
-    static let favouriteStar = Color(nsColor: NSColor(name: "favouriteStar") { a in
+    static let favoriteStar = Color(nsColor: NSColor(name: "favoriteStar") { a in
         a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .systemOrange : NSColor(srgbRed: 0.72, green: 0.40, blue: 0.0, alpha: 1)
     })
 }
@@ -336,12 +336,12 @@ extension PresetsStore {
             }
             try? save(presets)
         }
-        guard presets.user.favourites == nil else { return presets }
+        guard presets.user.favorites == nil else { return presets }
         let names = Locale.current.measurementSystem == .us
             ? ["US Letter", "US Legal", "Tabloid 11×17″"]
             : ["A4", "A5", "A3"]
-        for n in names where presets.sheet(named: n) != nil { try? presets.setFavourite(.sheet, n, true) }
-        if presets.user.favourites == nil { presets.user.favourites = PresetsFile.Hidden() }
+        for n in names where presets.sheet(named: n) != nil { try? presets.setFavorite(.sheet, n, true) }
+        if presets.user.favorites == nil { presets.user.favorites = PresetsFile.Hidden() }
         try? save(presets)
         return presets
     }

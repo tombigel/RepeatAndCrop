@@ -124,7 +124,7 @@ enum SettingsFile {
         if names(mine.layouts, \.name) != names(file.layouts, \.name) || mine.layouts != file.layouts { out.append("layouts") }
         if mine.defaultLayout != file.defaultLayout { out.append("the default layout") }
         if mine.sheets != file.sheets || mine.artwork != file.artwork { out.append("your sizes") }
-        if mine.hidden != file.hidden || mine.favourites != file.favourites { out.append("hidden and favorite sizes") }
+        if mine.hidden != file.hidden || mine.favorites != file.favorites { out.append("hidden and favorite sizes") }
         out += MacPreferences.changes(Presets(user: file).macPreferences)
         return out
     }

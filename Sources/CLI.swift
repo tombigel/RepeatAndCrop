@@ -35,7 +35,7 @@ enum CLI {
     repeatcrop presets add artwork "Round sticker 60" 60x60 [--bleed 2] [--bleed-around]
     repeatcrop presets delete sheet|artwork NAME
     repeatcrop presets hide|show sheet|artwork NAME
-    repeatcrop presets favourite|unfavourite sheet|artwork NAME
+    repeatcrop presets favorite|unfavorite sheet|artwork NAME
     repeatcrop presets list layouts
     repeatcrop presets add layout NAME [layout options | --project FILE]
     repeatcrop presets delete layout NAME
@@ -541,7 +541,7 @@ enum PresetsCommand {
             let which = try rest.first.map { try kind($0) }
             var lines: [String] = []
             if which != .artwork {
-                lines += presets.listSheets().map { "\($0.preset.name)\t\(format($0.preset.w))x\(format($0.preset.h))" + ($0.favourite ? "\tfavourite" : "") }
+                lines += presets.listSheets().map { "\($0.preset.name)\t\(format($0.preset.w))x\(format($0.preset.h))" + ($0.favorite ? "\tfavorite" : "") }
             }
             if which != .sheet {
                 lines += presets.listArtwork().map { item in
@@ -549,7 +549,7 @@ enum PresetsCommand {
                     var line = "\(p.name)\t\(format(p.w))x\(format(p.h))"
                     if let b = p.bleed, b > 0 { line += "\tbleed \(format(b))" }
                     if p.bleedModel == .around { line += "\taround" }
-                    if item.favourite { line += "\tfavourite" }
+                    if item.favorite { line += "\tfavorite" }
                     return line
                 }
             }
@@ -585,9 +585,9 @@ enum PresetsCommand {
             let k = try kind(rest[0])
             if command == "delete" { try presets.delete(k, rest[1]) } else { try presets.setHidden(k, rest[1], command == "hide") }
 
-        case "favourite", "unfavourite":
+        case "favorite", "unfavorite":
             guard rest.count == 2 else { throw CLI.Failure("presets \(command) sheet|artwork NAME") }
-            try presets.setFavourite(try kind(rest[0]), rest[1], command == "favourite")
+            try presets.setFavorite(try kind(rest[0]), rest[1], command == "favorite")
 
         case "export":
             guard rest.count <= 1 else { throw CLI.Failure("presets export [FILE]") }
@@ -606,7 +606,7 @@ enum PresetsCommand {
             try presets.importFile(try PresetsFile.decode(data), replace: replace)
 
         default:
-            throw CLI.Failure("presets takes list, add, delete, default, hide, show, favourite, unfavourite, export or import")
+            throw CLI.Failure("presets takes list, add, delete, default, hide, show, favorite, unfavorite, export or import")
         }
         try PresetsStore.save(presets)
         return 0

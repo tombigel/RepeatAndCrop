@@ -169,13 +169,13 @@ private struct SizesPane: View {
                 Section {
                     ForEach(rows(), id: \.name) { r in
                         HStack {
-                            Button { toggle { try $0.setFavourite(kind, r.name, !r.favourite) } } label: {
-                                Image(systemName: r.favourite ? "star.fill" : "star").foregroundStyle(r.favourite ? Color.favouriteStar : Color.secondary)
+                            Button { toggle { try $0.setFavorite(kind, r.name, !r.favorite) } } label: {
+                                Image(systemName: r.favorite ? "star.fill" : "star").foregroundStyle(r.favorite ? Color.favoriteStar : Color.secondary)
                                     .frame(width: 24, height: 24).contentShape(Rectangle())
                             }
                             .buttonStyle(.borderless)
-                            .help(r.favourite ? "Remove from favorites" : "Add to favorites")
-                            .accessibilityLabel(r.favourite ? "Remove \(r.name) from favorites" : "Add \(r.name) to favorites")
+                            .help(r.favorite ? "Remove from favorites" : "Add to favorites")
+                            .accessibilityLabel(r.favorite ? "Remove \(r.name) from favorites" : "Add \(r.name) to favorites")
                             Text(r.name).foregroundStyle(r.hidden ? .secondary : .primary)
                             if r.custom { Text("yours").font(.caption).foregroundStyle(.secondary) }
                             Spacer()
@@ -223,20 +223,20 @@ private struct SizesPane: View {
         .onReceive(NotificationCenter.default.publisher(for: .settingsChanged)) { _ in presets = PresetsStore.loadSeeded() }
     }
 
-    private struct Row { var name: String; var w: Double; var h: Double; var custom: Bool; var favourite: Bool; var hidden: Bool }
+    private struct Row { var name: String; var w: Double; var h: Double; var custom: Bool; var favorite: Bool; var hidden: Bool }
 
     private func rows() -> [Row] {
         // Every preset, hidden ones included, favorites first.
         if kind == .sheet {
             let visible = presets.listSheets()
             let hidden = (BuiltinPresets.sheets + presets.user.sheets).filter { presets.isHidden(.sheet, $0.name) }
-            return visible.map { Row(name: $0.preset.name, w: $0.preset.w, h: $0.preset.h, custom: $0.custom, favourite: $0.favourite, hidden: false) }
-                + hidden.map { Row(name: $0.name, w: $0.w, h: $0.h, custom: presets.user.sheets.map(\.name).contains($0.name), favourite: false, hidden: true) }
+            return visible.map { Row(name: $0.preset.name, w: $0.preset.w, h: $0.preset.h, custom: $0.custom, favorite: $0.favorite, hidden: false) }
+                + hidden.map { Row(name: $0.name, w: $0.w, h: $0.h, custom: presets.user.sheets.map(\.name).contains($0.name), favorite: false, hidden: true) }
         }
         let visible = presets.listArtwork()
         let hidden = (BuiltinPresets.artwork + presets.user.artwork).filter { presets.isHidden(.artwork, $0.name) }
-        return visible.map { Row(name: $0.preset.name, w: $0.preset.w, h: $0.preset.h, custom: $0.custom, favourite: $0.favourite, hidden: false) }
-            + hidden.map { Row(name: $0.name, w: $0.w, h: $0.h, custom: presets.user.artwork.map(\.name).contains($0.name), favourite: false, hidden: true) }
+        return visible.map { Row(name: $0.preset.name, w: $0.preset.w, h: $0.preset.h, custom: $0.custom, favorite: $0.favorite, hidden: false) }
+            + hidden.map { Row(name: $0.name, w: $0.w, h: $0.h, custom: presets.user.artwork.map(\.name).contains($0.name), favorite: false, hidden: true) }
     }
 
     private func toggle(_ change: (inout Presets) throws -> Void) {
