@@ -151,6 +151,14 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--code-bg); 
 .steps p { color: var(--muted); margin: 0; }
 .center { text-align: center; margin-top: 36px; }
 
+/* Home: web app */
+.web-section { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px; align-items: center; padding-block: 64px; }
+.web-section h2 { font-size: 34px; margin: 0 0 12px; }
+.web-section p { color: var(--muted); }
+.web-section .btn { margin: 8px 8px 0 0; }
+.web-shot { display: block; filter: drop-shadow(0 18px 40px rgb(0 0 0 / 0.14)); }
+@media (max-width: 820px) { .web-section { grid-template-columns: 1fr; gap: 24px; padding-block: 44px; } .web-section h2 { font-size: 28px; } }
+
 footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--muted); font-size: 14px; }
 footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between; }
 footer nav { display: flex; gap: 18px; flex-wrap: wrap; }
