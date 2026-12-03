@@ -1,5 +1,5 @@
 // The top left of the window: the project's name with a pencil to rename it, and its
-// save state ("Not saved yet", "Saving…", "Saved"), in place of the system title.
+// save state ("Not saved yet", "Edited", "Saved"), in place of the system title.
 // Undo and Redo buttons sit next to it.
 
 import AppKit
@@ -9,7 +9,7 @@ import SwiftUI
 @MainActor
 @Observable
 final class DocumentStatus {
-    enum State: Equatable { case unsaved, saving, saved }
+    enum State: Equatable { case unsaved, edited, saved }
     private(set) var name = "Untitled"
     private(set) var state: State = .unsaved
     private(set) var canUndo = false
@@ -64,7 +64,9 @@ final class DocumentStatus {
         if doc.fileURL == nil {
             state = .unsaved
         } else {
-            state = doc.hasUnautosavedChanges || doc.isDocumentEdited ? .saving : .saved
+            // Changes wait for autosave, which can take a minute: "Edited" until then
+            // (saying "Saving…" made a normal wait look stuck).
+            state = doc.hasUnautosavedChanges || doc.isDocumentEdited ? .edited : .saved
         }
         canUndo = doc.undoManager?.canUndo ?? false
         canRedo = doc.undoManager?.canRedo ?? false
@@ -104,11 +106,11 @@ struct DocumentTitleView: View {
     }
 
     /// A hint of colour on top of the words: amber until the project has a file, green
-    /// once saved, grey while saving. Darker shades in light mode keep the small text readable.
+    /// once saved, grey while changes wait for autosave. Darker shades in light mode keep the small text readable.
     private var stateColor: Color {
         switch status.state {
         case .unsaved: return .stateUnsaved
-        case .saving: return .secondary
+        case .edited: return .secondary
         case .saved: return .stateSaved
         }
     }
@@ -116,7 +118,7 @@ struct DocumentTitleView: View {
     private var stateText: String {
         switch status.state {
         case .unsaved: return "Not saved yet"
-        case .saving: return "Saving…"
+        case .edited: return "Edited"
         case .saved: return "Saved"
         }
     }

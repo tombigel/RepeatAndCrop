@@ -47,7 +47,7 @@ struct ProjectWindow: View {
         // With page groups, the bar and the inspector edit the group of the sheet shown.
         let group = shownGroup(layout)
         let editing = Binding(get: { document.project.editing(group: group) },
-                              set: { document.project.apply($0, group: group) })
+                              set: { new in change { $0.apply(new, group: group) } })
         // Split into parts so the compiler type-checks each in reasonable time (CI).
         let main = canvas(layout: layout, editing: editing, floating: floating)
             // The inspector shows only for a selected artwork (nothing selected: no sidebar).
@@ -74,7 +74,7 @@ struct ProjectWindow: View {
                 .onTapGesture { workspace.selection = nil }
                 .accessibilityHidden(true)
             SheetView(project: $document.project, layout: layout, workspace: workspace)
-            BottomBar(project: editing, whole: $document.project, open: $openBar, workspace: workspace)
+            BottomBar(project: editing, whole: wholeProject, open: $openBar, workspace: workspace)
                 .padding(.bottom, 18)
         }
         .overlay(alignment: .bottomTrailing) {
@@ -111,7 +111,7 @@ struct ProjectWindow: View {
     private func actions(editing: Binding<Project>, group: Int?) -> WindowActions {
         WindowActions(
             project: editing,
-            whole: $document.project,
+            whole: wholeProject,
             group: group,
             addSize: { workspace.wantedGroup = document.project.addSizeGroup(copying: group) },
             perArtwork: { document.project.usePagesPerArtwork(infos: infos); workspace.sheetIndex = 0 },
@@ -185,7 +185,7 @@ struct ProjectWindow: View {
     private func handlers<V: View>(_ view: V, layout: Layout, floating: [Message]) -> some View {
         view
             .onChange(of: document.project.artwork.map(\.id)) {
-                document.project.syncPerArtworkGroups(infos: infos)
+                change { $0.syncPerArtworkGroups(infos: infos) }
                 matchBackground()
             }
             .onChange(of: layout.sheets.count, initial: true) { _, n in workspace.sheetCount = max(1, n) }
@@ -195,9 +195,9 @@ struct ProjectWindow: View {
             .onChange(of: workspace.checksVersion) {
                 if let id = adoptShapeOf, let art = document.project.artwork.first(where: { $0.id == id }), !workspace.isChecking(art) {
                     adoptShapeOf = nil
-                    if let info = workspace.info(art) { document.project.adoptShape(of: info) }
+                    if let info = workspace.info(art) { change { $0.adoptShape(of: info) } }
                 }
-                document.project.syncPerArtworkGroups(infos: infos)
+                change { $0.syncPerArtworkGroups(infos: infos) }
             }
             .onChange(of: layout.sheets.map(\.group)) { _, groups in
                 // A group just added: show its first sheet.
@@ -522,6 +522,20 @@ struct ProjectWindow: View {
 
     /// Settings ▸ Match background to artwork edges: when every artwork has one solid
     /// edge colour and there's no background yet, use it and say so.
+    /// Changes the project only when the result differs: any write to the document,
+    /// even of an equal value, marks it edited ("Edited", an Undo step, an autosave),
+    /// and these run on their own when artwork checks finish, e.g. right after opening.
+    private func change(_ edit: (inout Project) -> Void) {
+        var p = document.project
+        edit(&p)
+        if p != document.project { document.project = p }
+    }
+
+    /// The whole project for the bar and menus, writing only real changes (see `change`).
+    private var wholeProject: Binding<Project> {
+        Binding(get: { document.project }, set: { new in change { $0 = new } })
+    }
+
     private func matchBackground() {
         guard AppDefaults.autoBackground, !workspace.autoBackgroundDeclined, document.project.sheet.background == nil,
               let color = workspace.sharedEdgeColor(document.project) else { return }
