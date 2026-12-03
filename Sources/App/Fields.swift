@@ -24,7 +24,7 @@ extension Units {
     }
 }
 
-/// A labelled length: shows the value in the display unit, reads a number with or
+/// A labeled length: shows the value in the display unit, reads a number with or
 /// without a unit ("3", "3 mm", "0.12 in"), and steps with its arrows or the ↑ ↓ keys
 /// (⇧ for 10 steps). Out-of-range input is ignored.
 struct LengthField: View {
@@ -40,7 +40,7 @@ struct LengthField: View {
     }
 }
 
-/// A labelled plain number (points, dpi, counts) with an optional suffix.
+/// A labeled plain number (points, dpi, counts) with an optional suffix.
 struct NumberField: View {
     let title: String
     @Binding var value: Double

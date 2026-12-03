@@ -1,5 +1,5 @@
 // Display units for lengths (UX direction: mm or in from the region, px at a chosen
-// dpi). Display only: the project always stores millimetres.
+// dpi). Display only: the project always stores millimeters.
 
 import Foundation
 
@@ -33,7 +33,7 @@ struct Units: Equatable {
         return Units(unit: unit, dpi: dpi > 0 ? dpi : 300)
     }
 
-    /// Millimetres in one `unit`.
+    /// Millimeters in one `unit`.
     func mmPer(_ unit: LengthUnit) -> Double {
         switch unit {
         case .mm: return 1

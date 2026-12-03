@@ -9,6 +9,8 @@ description: Lay out artwork (business cards, stickers, labels, photos, tickets)
 
 If `repeatcrop` isn't on the PATH, tell the user to install it (`brew install --cask tombigel/tap/repeat-and-crop`, macOS 14+) and stop.
 
+If you can't run commands where you are (a chat without a shell), work out the same commands as below and give them to the user to run in Terminal, in the folder with their artwork.
+
 ## How to work
 
 1. Check the layout first with `--layout-json` and the same options you'll use for the file (prints JSON, writes nothing). Count sheets and items per sheet and tell the user, for example "10 cards per A4 sheet, 2 sheets".
@@ -38,7 +40,7 @@ Defaults come from the user's default layout (out of the box: short marks around
 
 ## Several designs
 
-`--copies N` with several files gives N of each, filled in order: one design's sheets, then the next, and a sheet can mix two designs. For double-sided printing (fronts and backs that must line up), run one command per design with the same settings, for example `-o fronts.pdf` and `-o backs.pdf` (and one `--save-project` each), and say so: page N of the backs prints on the back of page N of the fronts. The grid is centred, so it lines up whichever edge the printer flips on; tell the user to check with one test sheet. Separate requests make separate files.
+`--copies N` with several files gives N of each, filled in order: one design's sheets, then the next, and a sheet can mix two designs. For double-sided printing (fronts and backs that must line up), run one command per design with the same settings, for example `-o fronts.pdf` and `-o backs.pdf` (and one `--save-project` each), and say so: page N of the backs prints on the back of page N of the fronts. The grid is centered, so it lines up whichever edge the printer flips on; tell the user to check with one test sheet. Separate requests make separate files.
 
 ## Low resolution
 
@@ -76,7 +78,7 @@ repeatcrop card.png --size 85x55 --save-project job.repeatcrop -o cards.pdf
 - Output: `--format pdf|pdf-small|png|jpeg|tiff`, `--dpi 300`, `-o FILE`.
 - Projects and checks: `--project job.repeatcrop` (run one saved in the app), `--save-project FILE`, `--layout NAME` (start from a saved layout), `--layout-json`, `--marks-json`, `--strict`, `--validate FILE`.
 
-Lengths are millimetres unless they end in `in`, for every option: `--size 3.5x2in --bleed 0.125in`. Artwork: JPEG, PNG, PDF (first page), SVG. List size names with `repeatcrop presets list sheets` or `repeatcrop presets list artwork`, saved layouts with `repeatcrop presets list layouts`. `repeatcrop --help` shows everything.
+Lengths are millimeters unless they end in `in`, for every option: `--size 3.5x2in --bleed 0.125in`. Artwork: JPEG, PNG, PDF (first page), SVG. List size names with `repeatcrop presets list sheets` or `repeatcrop presets list artwork`, saved layouts with `repeatcrop presets list layouts`. `repeatcrop --help` shows everything.
 
 ## Layout JSON
 

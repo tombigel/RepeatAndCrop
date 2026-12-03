@@ -38,7 +38,7 @@ git -C spec fetch --tags && git -C spec checkout <tag>
 git add spec && git commit -m "Spec <tag>"
 ```
 
-Behaviour changes start in the spec repository, never here first.
+Behavior changes start in the spec repository, never here first.
 
 ## Signing, notarizing, releasing
 

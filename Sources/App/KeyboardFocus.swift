@@ -76,7 +76,7 @@ struct RingedPlainButtonStyle: ButtonStyle {
 // MARK: - Tooltips
 
 /// A tooltip set on its own AppKit view, the size of the control. SwiftUI's `.help` loses
-/// track inside a toolbar item that holds several buttons (it shows a neighbour's text,
+/// track inside a toolbar item that holds several buttons (it shows a neighbor's text,
 /// or nothing); a plain `NSView.toolTip` per control is handled by AppKit itself.
 private struct NativeToolTip: NSViewRepresentable {
     let text: String

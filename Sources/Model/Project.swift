@@ -1,5 +1,5 @@
 // The project document (spec/SPEC.md §4, spec/schemas/project.schema.json).
-// All lengths are millimetres; mark weight is points.
+// All lengths are millimeters; mark weight is points.
 
 import Foundation
 

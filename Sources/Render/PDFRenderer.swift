@@ -31,7 +31,7 @@ enum PDFRenderer {
         var pdf: Data
         /// Artworks whose source could not be read at render time (`load_failed`).
         var failed: [String]
-        /// Per sheet, the colour of each mark segment for `auto` (nil otherwise). Set
+        /// Per sheet, the color of each mark segment for `auto` (nil otherwise). Set
         /// only when the marks are left out, so the caller can draw them itself.
         var markColors: [[CGColor]?] = []
     }
@@ -57,7 +57,7 @@ enum PDFRenderer {
         case .image:
             guard let provider = CGDataProvider(data: data as CFData) else { return nil }
             let isJPEG = data.starts(with: [0xFF, 0xD8, 0xFF])
-            // These initialisers keep the original encoding, so a PDF context writes JPEG
+            // These initializers keep the original encoding, so a PDF context writes JPEG
             // bytes unchanged and PNG losslessly.
             let image = isJPEG
                 ? CGImage(jpegDataProviderSource: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
@@ -79,7 +79,7 @@ enum PDFRenderer {
     }
 
     /// The app's preview: each sheet drawn into a bitmap at `pixelsPerMM` (white paper,
-    /// background, artwork; no marks), with the marks' automatic colours. The same drawing
+    /// background, artwork; no marks), with the marks' automatic colors. The same drawing
     /// code as the PDF, a different destination, and no PDF file to build.
     struct Bitmaps {
         /// Pictures of the sheets asked for, by sheet index.
@@ -107,7 +107,7 @@ enum PDFRenderer {
         var colors: [[CGColor]?] = []
         for (index, page) in layout.sheets.enumerated() {
             if isCancelled() { break }
-            // Only the sheets asked for (the preview: the one shown and its neighbours).
+            // Only the sheets asked for (the preview: the one shown and its neighbors).
             if let only, !only.contains(index) { colors.append(nil); continue }
             guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -130,7 +130,7 @@ enum PDFRenderer {
 
     /// Renders the layout. `sources` maps artwork id to its bytes.
     /// `drawMarks: false` leaves the marks out of the PDF (the app's preview draws them
-    /// on screen at a visible width) and returns their colours instead.
+    /// on screen at a visible width) and returns their colors instead.
     static func render(_ project: Project, layout: Layout, marks: MarksOutput, sources: [String: Data],
                        drawMarks: Bool = true, samples: [String: Data]? = nil, progress: ((Double) -> Void)? = nil,
                        isCancelled: () -> Bool = { false }) -> Result {
@@ -156,7 +156,7 @@ enum PDFRenderer {
         }
         let fits = Dictionary(project.artwork.map { ($0.id, $0.fit) }, uniquingKeysWith: { a, _ in a })
         var markColors: [[CGColor]?] = []
-        // `auto` colours are sampled from `samples` when given (the app's preview copies:
+        // `auto` colors are sampled from `samples` when given (the app's preview copies:
         // the same picture, far cheaper to draw again).
         var sampled = drawables
         if let samples {
@@ -167,7 +167,7 @@ enum PDFRenderer {
 
         for (index, page) in layout.sheets.enumerated() {
             ctx.beginPDFPage([kCGPDFContextMediaBox: media] as CFDictionary)
-            // Sheet frame: millimetres, origin top-left, y down (§2).
+            // Sheet frame: millimeters, origin top-left, y down (§2).
             ctx.saveGState()
             ctx.scaleBy(x: k, y: k)
             ctx.translateBy(x: 0, y: sheet.height)
@@ -222,21 +222,21 @@ enum PDFRenderer {
         drawContent(page, project: project, sheet: sheet, drawables: drawables, fits: fits, in: bmp)
         let px = raw.assumingMemoryBound(to: UInt8.self)
         func linear(_ c: Double) -> Double { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
-        // Groups: segments that start at one point (the arms of a cross) share a colour.
+        // Groups: segments that start at one point (the arms of a cross) share a color.
         var groups: [String: [Int]] = [:]
         for (i, s) in segments.enumerated() where s.count == 4 {
             groups["\((s[0] * 100).rounded()),\((s[1] * 100).rounded())", default: []].append(i)
         }
         var colors = segments.map { _ in black }
         for members in groups.values {
-            // Pixels whose centre lies in any member's rectangle (widened by 1 mm), once each.
+            // Pixels whose center lies in any member's rectangle (widened by 1 mm), once each.
             var seen = Set<Int>()
             var r = 0.0, g = 0.0, b = 0.0, n = 0.0
             for i in members {
                 let s = segments[i]
                 let (l, t) = (min(s[0], s[2]) - 1, min(s[1], s[3]) - 1)
                 let (rt, bt) = (max(s[0], s[2]) + 1, max(s[1], s[3]) + 1)
-                // Pixel x covers [x/k, (x+1)/k): its centre (x + 0.5)/k is inside when l·k − 0.5 ≤ x ≤ rt·k − 0.5.
+                // Pixel x covers [x/k, (x+1)/k): its center (x + 0.5)/k is inside when l·k − 0.5 ≤ x ≤ rt·k − 0.5.
                 let x0 = max(0, Int((l * k - 0.5).rounded(.up))), x1 = min(w - 1, Int((rt * k - 0.5).rounded(.down)))
                 let y0 = max(0, Int((t * k - 0.5).rounded(.up))), y1 = min(h - 1, Int((bt * k - 0.5).rounded(.down)))
                 guard x0 <= x1, y0 <= y1 else { continue }
@@ -333,7 +333,7 @@ enum PDFRenderer {
         let width = max(marks.weight * 25.4 / 72, minWidth)
         let white = CGColor(red: 1, green: 1, blue: 1, alpha: 1), black = CGColor(red: 0, green: 0, blue: 0, alpha: 1)
         let fixed = color(marks.color)
-        // Group segments by colour so the drawing order stays: all outlines, then all marks.
+        // Group segments by color so the drawing order stays: all outlines, then all marks.
         func path(_ pick: (Int) -> Bool) -> CGPath {
             let p = CGMutablePath()
             for (i, s) in segments.enumerated() where s.count == 4 && pick(i) {

@@ -110,7 +110,7 @@ struct PresetsFile: Codable, Equatable {
     var sheets: [SheetPreset] = []
     var artwork: [ArtworkPreset] = []
     var hidden: Hidden?
-    /// Favourite preset names, in the order they were marked (§11).
+    /// Favorite preset names, in the order they were marked (§11).
     var favourites: Hidden?
     /// Layout presets and the one new projects start from (§11).
     var layouts: [LayoutPreset]?
@@ -325,7 +325,7 @@ struct Presets {
         favouriteNames(kind).contains { Presets.same($0, name) }
     }
 
-    /// Favourites first, in the order they were marked, then the rest in list order.
+    /// Favorites first, in the order they were marked, then the rest in list order.
     private func favouritesFirst<T>(_ kind: PresetKind, _ items: [(T, Bool)], _ name: (T) -> String) -> [(preset: T, custom: Bool, favourite: Bool)] {
         let favs = favouriteNames(kind)
         let rank = { (n: String) in favs.firstIndex { Presets.same($0, n) } }
@@ -334,7 +334,7 @@ struct Presets {
         return first + rest
     }
 
-    /// Visible presets: favourites first, then built-ins (unless a user preset has the name), then user presets.
+    /// Visible presets: favorites first, then built-ins (unless a user preset has the name), then user presets.
     func listSheets() -> [(preset: SheetPreset, custom: Bool, favourite: Bool)] {
         let builtins = BuiltinPresets.sheets.filter { b in !user.sheets.contains { Presets.same($0.name, b.name) } }
         let all = (builtins.map { ($0, false) } + user.sheets.map { ($0, true) }).filter { !isHidden(.sheet, $0.0.name) }

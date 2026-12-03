@@ -1,4 +1,4 @@
-// The solid colour around an artwork's edges, if it has one (UX direction: match the
+// The solid color around an artwork's edges, if it has one (UX direction: match the
 // background to the artwork edges). Draws a small copy of the artwork and checks the
 // outermost ring of pixels.
 
@@ -9,10 +9,10 @@ import ImageIO
 enum EdgeColor {
     /// Side of the small copy, in pixels.
     static let size = 48
-    /// Largest difference in any channel (0–255) for the edge to count as one colour.
+    /// Largest difference in any channel (0–255) for the edge to count as one color.
     static let tolerance = 10
 
-    /// "#RRGGBB" when every edge pixel is opaque and the same colour within the tolerance.
+    /// "#RRGGBB" when every edge pixel is opaque and the same color within the tolerance.
     static func of(data: Data, page: Int = 1) -> String? {
         guard let image = thumbnail(data: data, page: page) else { return nil }
         let w = size, h = size
@@ -27,7 +27,7 @@ enum EdgeColor {
         for i in 0..<w {
             for (x, y) in [(i, 0), (i, h - 1), (0, i), (w - 1, i)] {
                 let o = (y * w + x) * 4
-                if px[o + 3] < 250 { return nil } // transparent edges: no colour to match
+                if px[o + 3] < 250 { return nil } // transparent edges: no color to match
                 samples.append((Int(px[o]), Int(px[o + 1]), Int(px[o + 2])))
             }
         }
@@ -41,7 +41,7 @@ enum EdgeColor {
         return String(format: "#%02X%02X%02X", mean.0, mean.1, mean.2)
     }
 
-    /// True when two colours are within the tolerance.
+    /// True when two colors are within the tolerance.
     static func same(_ a: String, _ b: String) -> Bool {
         guard let x = Int(a.dropFirst(), radix: 16), let y = Int(b.dropFirst(), radix: 16) else { return false }
         return [16, 8, 0].allSatisfy { abs((x >> $0) & 0xFF - (y >> $0) & 0xFF) <= tolerance }

@@ -18,10 +18,10 @@ Repeat & Crop is a small, professional Mac tool for printing cards, stickers, la
 - **Space-maximized layout:** fills the sheet, turning artwork 90° when more fit. Set a size, or say "8 per sheet" and it finds the largest size.
 - **Several designs on one sheet,** in one shared grid or each at its own size.
 - **Bleed done right:** inside the size or added around it.
-- **Crop marks:** outside the artwork, crosses on the artwork corners, or both. Your colour and weight.
+- **Crop marks:** outside the artwork, crosses on the artwork corners, or both. Your color and weight.
 - **Print-ready PDF** at true sheet size, with your images and PDF artwork placed without resampling.
 - **Your own presets** for sheets and artwork sizes.
-- **Command line** for everything, made for scripts and AI agents too (plain options, JSON output, exit codes): `repeatcrop card.pdf --per-sheet 8 --bleed 3 --marks inner -o sheet.pdf`. A [skill for Claude Code](skills/repeatcrop/SKILL.md) teaches it the options ([how to set it up](https://tombigel.github.io/RepeatAndCrop/docs.html#claude)).
+- **Command line** for everything, made for scripts and AI agents too (plain options, JSON output, exit codes): `repeatcrop card.pdf --per-sheet 8 --bleed 3 --marks inner -o sheet.pdf`. A [skill](skills/repeatcrop/SKILL.md) for Claude Code, Codex and other agents teaches it the options ([how to set it up](https://tombigel.github.io/RepeatAndCrop/docs.html#agents)).
 - Free, open source, and makes no network connections.
 
 ## Install
@@ -38,7 +38,7 @@ This installs the app and the `repeatcrop` command line (also `rnc`). Requires m
 
 ## How it's built
 
-The behaviour is defined in a separate, public spec: [tombigel/repeat-and-crop-spec](https://github.com/tombigel/repeat-and-crop-spec). This repository is the Swift implementation (app and CLI in one binary); it shares no code with other implementations, and both are checked against the spec's conformance fixtures. See [DEVELOPMENT.md](DEVELOPMENT.md).
+The behavior is defined in a separate, public spec: [tombigel/repeat-and-crop-spec](https://github.com/tombigel/repeat-and-crop-spec). This repository is the Swift implementation (app and CLI in one binary); it shares no code with other implementations, and both are checked against the spec's conformance fixtures. See [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## License
 

@@ -105,8 +105,8 @@ struct DocumentTitleView: View {
         .accessibilityHint(status.state == .unsaved ? "Saves and names the project" : "Renames the project")
     }
 
-    /// A hint of colour on top of the words: amber until the project has a file, green
-    /// once saved, grey while changes wait for autosave. Darker shades in light mode keep the small text readable.
+    /// A hint of color on top of the words: amber until the project has a file, green
+    /// once saved, gray while changes wait for autosave. Darker shades in light mode keep the small text readable.
     private var stateColor: Color {
         switch status.state {
         case .unsaved: return .stateUnsaved

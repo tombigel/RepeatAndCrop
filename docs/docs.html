@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Docs — Repeat &amp; Crop</title>
-<meta name="description" content="Repeat &amp; Crop docs: the Mac app, the command line (with Claude Code), the free web version, and the open spec behind them.">
+<meta name="description" content="Repeat &amp; Crop docs: the Mac app, the command line (with Claude Code, Codex and other AI agents), the free web version, and the open spec behind them.">
 <link rel="icon" href="assets/favicon.png">
 <link rel="stylesheet" href="assets/site.css">
 </head>
@@ -57,7 +57,7 @@
           <li><a href="#cli-start">Running it</a></li>
           <li><a href="#cli-options">Options</a></li>
           <li><a href="#cli-presets">Presets and layouts</a></li>
-          <li><a href="#claude">With Claude Code</a></li>
+          <li><a href="#agents">With AI agents</a></li>
         </ol>
       </li>
       <li><a href="#web">Web app</a>
@@ -93,7 +93,7 @@
         <p>There are three ways to use Repeat &amp; Crop. They follow the same <a href="#spec">open spec</a>, so they place items the same way, and a project saved in one opens in the others.</p>
         <ul>
           <li><a href="#mac"><strong>The Mac app</strong></a> is the full app: print directly, export images or a smaller PDF, SVG artwork, placing by hand, pages at different sizes, settings synced through iCloud. Free and open source.</li>
-          <li><a href="#command-line"><strong>The command line</strong></a> (<code>repeatcrop</code>) comes with the Mac app: the same engine, for scripts and for AI agents such as <a href="#claude">Claude Code</a>.</li>
+          <li><a href="#command-line"><strong>The command line</strong></a> (<code>repeatcrop</code>) comes with the Mac app: the same engine, for scripts and for AI agents such as <a href="#claude">Claude Code</a> and <a href="#codex">Codex</a>.</li>
           <li><a href="#web"><strong>The web app</strong></a> is a free, simpler version that runs in any modern browser, on any computer.</li>
         </ul>
         <picture class="doc-shot">
@@ -130,8 +130,8 @@
           <li><strong>Size includes bleed:</strong> on, the size you set is the artwork with its bleed, and the cut card is smaller. Off, the bleed is added around the size, and the card is cut at the size you set.</li>
           <li><strong>Keep proportions</strong> gives the longer side more bleed and the shorter side less, so the cut card has the artwork's shape.</li>
           <li><strong>Gaps</strong> are the space between items, across and down. With bleed, a gap of 0 lets items touch so one cut separates two of them.</li>
-          <li><strong>Page margin</strong> keeps the edge of the paper clear; most printers can't print to the edge. <strong>Centre on the sheet</strong> centres the items inside it.</li>
-          <li><strong>Background colour</strong> fills the space between items.</li>
+          <li><strong>Page margin</strong> keeps the edge of the paper clear; most printers can't print to the edge. <strong>Center on the sheet</strong> centers the items inside it.</li>
+          <li><strong>Background color</strong> fills the space between items.</li>
         </ul>
       </section>
 
@@ -142,7 +142,7 @@
           <li><strong>Around each item:</strong> short lines at the corners of every item, for cutting each one by hand.</li>
           <li><strong>Crosses over the items:</strong> small crosses where items meet, on their own or with either of the above.</li>
         </ul>
-        <p>Marks are thin and black by default. <strong>Automatic colour</strong> makes each mark black or white, whichever shows on what's under it. A <strong>white outline</strong> helps on busy artwork.</p>
+        <p>Marks are thin and black by default. <strong>Automatic color</strong> makes each mark black or white, whichever shows on what's under it. A <strong>white outline</strong> helps on busy artwork.</p>
       </section>
 
       <section id="layouts">
@@ -202,13 +202,13 @@
           <picture>
             <source srcset="assets/mac-marks-dark.png" media="(prefers-color-scheme: dark)">
             <img class="shot framed" src="assets/mac-marks-light.png" width="665" height="900" loading="lazy"
-                 alt="The Crop marks popover: Marks set to Around each item, the distance from the cut and the line length, then weight, automatic colour, colour and white outline.">
+                 alt="The Crop marks popover: Marks set to Around each item, the distance from the cut and the line length, then weight, automatic color, color and white outline.">
           </picture>
         </div>
         <ul>
-          <li><strong>Sheet:</strong> your favourite sizes come first; star a size to add it. Every size is under <strong>All sizes</strong>. <strong>Add custom size…</strong> takes a width and height, and can keep it under a name.</li>
+          <li><strong>Sheet:</strong> your favorite sizes come first; star a size to add it. Every size is under <strong>All sizes</strong>. <strong>Add custom size…</strong> takes a width and height, and can keep it under a name.</li>
           <li><strong>Size and copies:</strong> you can also type what you want, like <code>8 per sheet</code>, <code>40 copies</code> or <code>3.5 x 2 in</code>.</li>
-          <li><strong>Bleed and spacing:</strong> when all your artwork has one solid edge colour, the app sets the background colour for you, tells you, and you can undo.</li>
+          <li><strong>Bleed and spacing:</strong> when all your artwork has one solid edge color, the app sets the background color for you, tells you, and you can undo.</li>
         </ul>
       </section>
 
@@ -314,7 +314,7 @@
           <li><code>--format pdf|pdf-small|png|jpeg|tiff</code>, <code>--dpi 300</code></li>
           <li><code>--save-project FILE</code>, <code>--layout-json</code>, <code>--marks-json</code>, <code>--strict</code>, <code>--validate FILE</code></li>
         </ul>
-        <p>Lengths are millimetres unless they end in <code>in</code> (<code>3.5x2in</code>). Sizes also take a preset name, like <code>--sheet "US Letter"</code>. Run <code>repeatcrop --help</code> for every option. Exit codes: 0 done, 1 warnings with <code>--strict</code>, 2 invalid input.</p>
+        <p>Lengths are millimeters unless they end in <code>in</code> (<code>3.5x2in</code>). Sizes also take a preset name, like <code>--sheet "US Letter"</code>. Run <code>repeatcrop --help</code> for every option. Exit codes: 0 done, 1 warnings with <code>--strict</code>, 2 invalid input.</p>
       </section>
 
       <section id="cli-presets">
@@ -327,29 +327,41 @@ repeatcrop presets export settings.json</pre></div>
         <p>The command line and the app share your sizes and layouts.</p>
       </section>
 
-      <section id="claude">
-        <h2>With Claude Code</h2>
-        <p><a href="https://claude.com/claude-code">Claude Code</a> runs commands on your Mac, so it can use <code>repeatcrop</code> for you: point it at your artwork and say what you want printed. It works the same in the terminal, in the Claude desktop app's Code tab and in your editor.</p>
-        <h3>1. Install the app</h3>
-        <p><a href="#install">Install with Homebrew</a>, so <code>repeatcrop</code> is on your PATH.</p>
-        <h3>2. Add the skill</h3>
-        <p>A <em>skill</em> is a short guide that Claude Code reads when a task needs it. This one teaches it the options and the traps: "85 × 55 cards with 3 mm bleed" means the cut size, and "for my guillotine" means marks at the page edges. Claude can run <code>repeatcrop</code> without it, but gets those wrong more often.</p>
+      <section id="agents">
+        <h2>With AI agents</h2>
+        <p>An AI agent that can run commands on your Mac can use <code>repeatcrop</code> for you: point it at your artwork and say what you want printed. The steps below cover <a href="https://claude.com/claude-code">Claude Code</a> and <a href="https://developers.openai.com/codex">Codex</a>, and then any other agent or chat.</p>
+        <p>Either way, start by <a href="#install">installing the app with Homebrew</a>, so <code>repeatcrop</code> is on your PATH. Then add the skill. A <em>skill</em> is a short guide that the agent reads when a task needs it. This one teaches it the options and the traps: "85 × 55 cards with 3 mm bleed" means the cut size, and "for my guillotine" means marks at the page edges. An agent can run <code>repeatcrop</code> without it, but gets those wrong more often. It uses the open <a href="https://agentskills.io">Agent Skills</a> format, and you can <a href="https://github.com/tombigel/RepeatAndCrop/blob/main/skills/repeatcrop/SKILL.md">read it on GitHub</a> first.</p>
+
+        <h3 id="claude">Claude Code</h3>
+        <p>Add the skill for all your projects:</p>
         <div class="cmd"><pre>mkdir -p ~/.claude/skills/repeatcrop
 curl -fsSL -o ~/.claude/skills/repeatcrop/SKILL.md \
   https://raw.githubusercontent.com/tombigel/RepeatAndCrop/main/skills/repeatcrop/SKILL.md</pre></div>
-        <p>To use it in one project only, put it in that project's <code>.claude/skills/repeatcrop/</code> folder instead. You can <a href="https://github.com/tombigel/RepeatAndCrop/blob/main/skills/repeatcrop/SKILL.md">read it on GitHub</a> first.</p>
-        <h3>3. Let it run without asking (optional)</h3>
+        <p>For one project only, put it in that project's <code>.claude/skills/repeatcrop/</code> folder instead. Claude Code uses the skill when a request is about print sheets, or when you type <code>/repeatcrop</code>. It works the same in the terminal, in the Claude desktop app's Code tab and in your editor.</p>
         <p>Claude Code asks before running a command. To allow <code>repeatcrop</code> every time, add it to <code>~/.claude/settings.json</code>:</p>
         <div class="cmd"><pre>{
   "permissions": {
     "allow": ["Bash(repeatcrop:*)"]
   }
 }</pre></div>
-        <h3>4. Ask</h3>
-        <p>Start Claude Code in the folder with your artwork and ask in your own words:</p>
+
+        <h3 id="codex">Codex</h3>
+        <p>Add the skill for all your projects:</p>
+        <div class="cmd"><pre>mkdir -p ~/.agents/skills/repeatcrop
+curl -fsSL -o ~/.agents/skills/repeatcrop/SKILL.md \
+  https://raw.githubusercontent.com/tombigel/RepeatAndCrop/main/skills/repeatcrop/SKILL.md</pre></div>
+        <p>For one project only, put it in that project's <code>.agents/skills/repeatcrop/</code> folder instead. Codex uses the skill when a request is about print sheets, or when you mention <code>$repeatcrop</code>; if it doesn't show up in <code>/skills</code>, restart Codex.</p>
+
+        <h3 id="other-agents">Other agents and chats</h3>
+        <p>Other agents that support Agent Skills take the same <code>repeatcrop</code> folder: put it where that agent looks for skills. For an agent without skills, add a line to the project's <code>AGENTS.md</code> (or the file it reads for instructions):</p>
+        <div class="cmd prompt"><pre>To lay out artwork on print sheets, use the repeatcrop command. Read https://raw.githubusercontent.com/tombigel/RepeatAndCrop/main/skills/repeatcrop/SKILL.md first.</pre></div>
+        <p>A chat that can't run commands can still help: attach or paste the skill, describe the job, and it gives you the command to run in Terminal.</p>
+
+        <h3 id="agents-ask">Ask</h3>
+        <p>Start the agent in the folder with your artwork and ask in your own words:</p>
         <div class="cmd prompt"><pre data-copy="Make me a print-ready PDF with 50 of each card in front.png and back.png, 85 × 55 mm finished, 3 mm bleed, on A4, with crop marks for my guillotine.">Make me a print-ready PDF with 50 of each card in front.png and back.png, 85 × 55 mm finished, 3 mm bleed, on A4, with crop marks for my guillotine.</pre></div>
         <p>It checks the layout first, then writes the file and tells you what it made (here: 100 cards on 13 A4 sheets):</p>
-        <div class="cmd"><pre><span class="c"># what Claude runs</span>
+        <div class="cmd"><pre><span class="c"># what the agent runs</span>
 repeatcrop front.png back.png --sheet A4 --size 85x55 \
   --bleed 3 --bleed-around --copies 50 \
   --marks outer --mark-style edge --layout-json
@@ -444,7 +456,7 @@ cd RepeatAndCrop
         <h2>Contributing</h2>
         <ul>
           <li><strong>Bugs and ideas:</strong> <a href="https://github.com/tombigel/RepeatAndCrop/issues/new?template=bug_report.yml">report a bug</a> or <a href="https://github.com/tombigel/RepeatAndCrop/issues/new?template=feature_request.yml">suggest a feature</a>, for the Mac app, the command line or the web app.</li>
-          <li><strong>Behaviour changes start in the spec:</strong> a pull request to the spec repository that changes the text, the schemas and the fixtures together. The apps follow it.</li>
+          <li><strong>Behavior changes start in the spec:</strong> a pull request to the spec repository that changes the text, the schemas and the fixtures together. The apps follow it.</li>
           <li><strong>The Mac app</strong> takes pull requests. Keep the core (sizes, layout, marks) free of AppKit, and run <code>./Tests/run.sh</code> before you send one.</li>
           <li><strong>Security issues:</strong> see <a href="https://github.com/tombigel/RepeatAndCrop/blob/main/SECURITY.md">SECURITY.md</a>, and please don't open a public issue.</li>
         </ul>

@@ -117,7 +117,7 @@ private struct GeneralSettings: View {
                 }
                 .pickerStyle(.segmented)
                 NumberField(title: "Pixels counted at", value: $dpi, suffix: "dpi", range: 1...10000, step: 50, digits: 0)
-                Text("Used when lengths show in px. Projects always store millimetres. View ▸ Switch Units (⌃⌘U) goes to the next unit.")
+                Text("Used when lengths show in px. Projects always store millimeters. View ▸ Switch Units (⌃⌘U) goes to the next unit.")
                     .font(.callout).foregroundStyle(.secondary)
             }
             if SmartField.isAvailable {
@@ -136,7 +136,7 @@ private struct GeneralSettings: View {
             }
             Section("While working") {
                 Toggle("Match background to artwork edges", isOn: $autoBackground)
-                Text("When every artwork has one solid edge colour, the gaps are filled with it. You'll get a notification and can undo.")
+                Text("When every artwork has one solid edge color, the gaps are filled with it. You'll get a notification and can undo.")
                     .font(.callout).foregroundStyle(.secondary)
                 NumberField(title: "Warn below", value: $lowDPI, suffix: "dpi", range: 50...1200, step: 10, digits: 0)
             }
@@ -145,7 +145,7 @@ private struct GeneralSettings: View {
     }
 }
 
-/// Manage sheet and artwork sizes: favourites, hide built-ins, add and delete your own,
+/// Manage sheet and artwork sizes: favorites, hide built-ins, add and delete your own,
 /// import and export the presets file.
 private struct SizesPane: View {
     @State private var presets = Presets(user: PresetsFile())
@@ -174,8 +174,8 @@ private struct SizesPane: View {
                                     .frame(width: 24, height: 24).contentShape(Rectangle())
                             }
                             .buttonStyle(.borderless)
-                            .help(r.favourite ? "Remove from favourites" : "Add to favourites")
-                            .accessibilityLabel(r.favourite ? "Remove \(r.name) from favourites" : "Add \(r.name) to favourites")
+                            .help(r.favourite ? "Remove from favorites" : "Add to favorites")
+                            .accessibilityLabel(r.favourite ? "Remove \(r.name) from favorites" : "Add \(r.name) to favorites")
                             Text(r.name).foregroundStyle(r.hidden ? .secondary : .primary)
                             if r.custom { Text("yours").font(.caption).foregroundStyle(.secondary) }
                             Spacer()
@@ -226,7 +226,7 @@ private struct SizesPane: View {
     private struct Row { var name: String; var w: Double; var h: Double; var custom: Bool; var favourite: Bool; var hidden: Bool }
 
     private func rows() -> [Row] {
-        // Every preset, hidden ones included, favourites first.
+        // Every preset, hidden ones included, favorites first.
         if kind == .sheet {
             let visible = presets.listSheets()
             let hidden = (BuiltinPresets.sheets + presets.user.sheets).filter { presets.isHidden(.sheet, $0.name) }

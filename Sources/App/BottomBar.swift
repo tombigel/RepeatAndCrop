@@ -116,10 +116,10 @@ struct SpacingPopover: View {
             }
             Section("Sheet") {
                 LengthField(title: "Margin", mm: $project.sheet.margin, range: 0...1000)
-                Toggle("Centre on the sheet", isOn: $project.spacing.center)
-                Toggle("Background colour", isOn: hasBackground)
+                Toggle("Center on the sheet", isOn: $project.spacing.center)
+                Toggle("Background color", isOn: hasBackground)
                 if project.sheet.background != nil {
-                    ColorPicker("Colour", selection: background, supportsOpacity: false)
+                    ColorPicker("Color", selection: background, supportsOpacity: false)
                 }
             }
         }
@@ -235,9 +235,9 @@ struct MarksPopover: View {
             if project.marks.outer.enabled || project.marks.inner.enabled {
                 Section("Look (all marks)") {
                     NumberField(title: "Weight", value: $project.marks.weight, suffix: "pt", range: 0.05...10, step: 0.05)
-                    Toggle("Automatic colour (black or white)", isOn: autoColor)
+                    Toggle("Automatic color (black or white)", isOn: autoColor)
                     if project.marks.color != "auto" {
-                        ColorPicker("Colour", selection: color, supportsOpacity: false)
+                        ColorPicker("Color", selection: color, supportsOpacity: false)
                     }
                     Toggle("White outline", isOn: $project.marks.outline)
                 }

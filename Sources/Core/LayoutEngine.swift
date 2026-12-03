@@ -124,7 +124,7 @@ enum LayoutEngine {
             offset = sheet.margin
         }
 
-        // §7.4 centring, margin offset, trim positions.
+        // §7.4 centering, margin offset, trim positions.
         var sheets: [Layout.Sheet] = []
         // The sheet before: its box sizes, block and shift, so a sheet with the same grid
         // that holds fewer items keeps that grid's place (§7.4).

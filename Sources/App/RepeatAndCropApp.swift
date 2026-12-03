@@ -197,9 +197,9 @@ struct ProjectCommands: Commands {
                 Toggle("Turn 90° When More Fit", isOn: p.grid.rotate)
                 Toggle("Size Includes Bleed", isOn: p.bleedInside)
                 Toggle("Keep Bleed Proportions", isOn: p.keepBleedProportions)
-                Toggle("Centre on the Sheet", isOn: p.spacing.center)
-                Toggle("Background Colour", isOn: p.hasBackground)
-                Toggle("Automatic Mark Colour", isOn: p.automaticMarkColour)
+                Toggle("Center on the Sheet", isOn: p.spacing.center)
+                Toggle("Background Color", isOn: p.hasBackground)
+                Toggle("Automatic Mark Color", isOn: p.automaticMarkColour)
                 Toggle("White Outline on Marks", isOn: p.marks.outline)
                 Divider()
                 Menu("Move Selected Item") {
@@ -310,7 +310,7 @@ enum TabRequest {
 
     static func openInNewTab() {
         let window = NSApp.keyWindow ?? NSApp.mainWindow
-        // Armed only once files are chosen, so a cancelled panel leaves nothing armed.
+        // Armed only once files are chosen, so a canceled panel leaves nothing armed.
         NSDocumentController.shared.beginOpenPanel { urls in
             guard let urls, !urls.isEmpty else { return }
             target = window
@@ -337,7 +337,7 @@ enum TabRequest {
 
 /// Hands the hosting window to `TabRequest` once it exists.
 
-/// Layout ▸ Sheet Size: favourites, then every size by group, then the user's own.
+/// Layout ▸ Sheet Size: favorites, then every size by group, then the user's own.
 struct SheetSizeMenu: View {
     let project: Binding<Project>
     var customSize: () -> Void = {}
@@ -353,8 +353,8 @@ struct SheetSizeMenu: View {
             })
         let units = Units.current
         Menu("Sheet Size") {
-            Section("Favourites") {
-                Picker("Favourites", selection: current) {
+            Section("Favorites") {
+                Picker("Favorites", selection: current) {
                     ForEach(list.filter(\.favourite), id: \.preset.name) { Text("\($0.preset.name) — \(units.format($0.preset.w, $0.preset.h))").tag($0.preset.name) }
                 }
                 .pickerStyle(.inline)

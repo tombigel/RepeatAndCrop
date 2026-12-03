@@ -1,4 +1,4 @@
-// The Sheet menu (mock artboard 3): orientation, favourite sizes first, the user's
+// The Sheet menu (mock artboard 3): orientation, favorite sizes first, the user's
 // own sizes, every size one level down under "All sizes", then a custom size and a
 // way to edit sizes in Settings.
 
@@ -32,7 +32,7 @@ struct SheetMenu: View {
                 .padding(.horizontal, 6).padding(.vertical, 6)
                 MenuSeparator()
                 if !favourites.isEmpty {
-                    MenuHeader("Favourites")
+                    MenuHeader("Favorites")
                     ForEach(favourites, id: \.preset.name) { row($0.preset, favourite: true, units: units) }
                     MenuSeparator()
                 }
@@ -125,7 +125,7 @@ struct SheetMenu: View {
                 Text(dims(p.w, p.h, units)).font(.system(size: 12)).monospacedDigit().lineLimit(1).menuDim()
             }
             .accessibilityLabel("\(p.name), \(units.format(p.w, p.h))")
-            .accessibilityAction(named: favourite ? "Remove from favourites" : "Add to favourites") { toggle() }
+            .accessibilityAction(named: favourite ? "Remove from favorites" : "Add to favorites") { toggle() }
             Button(action: toggle) {
                 Image(systemName: favourite ? "star.fill" : "star")
                     .font(.system(size: 11))
@@ -134,8 +134,8 @@ struct SheetMenu: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(favourite ? "Remove from favourites" : "Add to favourites")
-            .accessibilityLabel(favourite ? "Remove \(p.name) from favourites" : "Add \(p.name) to favourites")
+            .help(favourite ? "Remove from favorites" : "Add to favorites")
+            .accessibilityLabel(favourite ? "Remove \(p.name) from favorites" : "Add \(p.name) to favorites")
         }
     }
 
@@ -144,7 +144,7 @@ struct SheetMenu: View {
     /// "All sizes" by group, in the built-in order; the user's own sizes last.
     private func groups(_ list: [Entry]) -> [(title: String, items: [Entry])] {
         let order: [(SheetPreset.Group?, String)] = [(.paper, "Paper"), (.photo, "Photo"), (.large, "Large and print shop")]
-        // Favourites come first in `list`; here every size stays in its own group.
+        // Favorites come first in `list`; here every size stays in its own group.
         let builtinOrder = Dictionary(BuiltinPresets.sheets.enumerated().map { ($1.name, $0) }, uniquingKeysWith: { a, _ in a })
         var out: [(String, [Entry])] = order.map { g, title in
             (title, list.filter { !$0.custom && $0.preset.group == g }
@@ -201,8 +201,8 @@ private struct CustomSheetSize: View {
                 .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             if saved {
-                Text("Saved to your favourites.").font(.caption).foregroundStyle(.secondary)
-                    .onAppear { AccessibilityNotification.Announcement("Saved to your favourites").post() }
+                Text("Saved to your favorites.").font(.caption).foregroundStyle(.secondary)
+                    .onAppear { AccessibilityNotification.Announcement("Saved to your favorites").post() }
             }
         }
     }
@@ -237,7 +237,7 @@ struct MenuRow<Content: View>: View {
                 .padding(.horizontal, 6)
                 .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
                 .padding(.vertical, 1)
-                // The system's selection colours keep contrast with any accent colour.
+                // The system's selection colors keep contrast with any accent color.
                 .foregroundStyle(lit ? AnyShapeStyle(Color(nsColor: .alternateSelectedControlTextColor)) : AnyShapeStyle(.primary))
                 .environment(\.menuRowLit, lit)
                 .background(lit ? Color(nsColor: .selectedContentBackgroundColor) : .clear, in: RoundedRectangle(cornerRadius: 5))
@@ -253,7 +253,7 @@ struct MenuRow<Content: View>: View {
 }
 
 extension Color {
-    /// The favourite star: orange in dark mode, a darker amber in light mode (contrast ≥ 3:1).
+    /// The favorite star: orange in dark mode, a darker amber in light mode (contrast ≥ 3:1).
     static let favouriteStar = Color(nsColor: NSColor(name: "favouriteStar") { a in
         a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .systemOrange : NSColor(srgbRed: 0.72, green: 0.40, blue: 0.0, alpha: 1)
     })
@@ -319,10 +319,10 @@ struct ArtworkThumb: View {
     }
 }
 
-// MARK: - Default favourites
+// MARK: - Default favorites
 
 extension PresetsStore {
-    /// The user's sizes; on first use (no favourites ever set) a few common sheet sizes
+    /// The user's sizes; on first use (no favorites ever set) a few common sheet sizes
     /// for the region are starred and saved, so the menu doesn't open empty. Removing
     /// them all later leaves an empty list, not the defaults again.
     static func loadSeeded() -> Presets {

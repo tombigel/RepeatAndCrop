@@ -6,7 +6,7 @@ import ImageIO
 import Foundation
 import Observation
 
-/// Marks for the preview: segments per sheet, colours per sheet for `auto`.
+/// Marks for the preview: segments per sheet, colors per sheet for `auto`.
 struct PreviewMarks {
     var segments: [[[Double]]]
     var colors: [[CGColor]?]
@@ -76,7 +76,7 @@ final class Workspace {
     /// The sheet's size on screen against its real size, in percent.
     var zoomPercent: Int { Int((fitScale * zoom / Self.screenPointsPerMM() * 100).rounded()) }
 
-    /// Points per real millimetre on the screen showing the front window: its size in
+    /// Points per real millimeter on the screen showing the front window: its size in
     /// points over its physical width (from the display's EDID). Falls back to 72 per inch.
     static func screenPointsPerMM() -> Double {
         let screen = NSApp.keyWindow?.screen ?? NSScreen.main
@@ -124,13 +124,13 @@ final class Workspace {
         return nil
     }
 
-    /// Bumped when a thumbnail or an edge colour arrives from the background.
+    /// Bumped when a thumbnail or an edge color arrives from the background.
     private(set) var thumbsVersion = 0
     private(set) var edgesVersion = 0
     @ObservationIgnored private var pending: Set<String> = []
     /// The user removed an automatic background in this window: don't set it again.
     var autoBackgroundDeclined = false
-    /// The colour the app last set automatically, to offer removing it.
+    /// The color the app last set automatically, to offer removing it.
     var autoBackground: String?
 
     init(fileURL: URL?) { self.fileURL = fileURL }
@@ -225,7 +225,7 @@ final class Workspace {
         }
     }
 
-    /// The artwork's solid edge colour, worked out in the background. `ready` is false
+    /// The artwork's solid edge color, worked out in the background. `ready` is false
     /// while it is still being worked out.
     func edgeColor(_ art: Project.Artwork) -> (ready: Bool, color: String?) {
         let k = Self.key(art)
@@ -247,7 +247,7 @@ final class Workspace {
         return (false, nil)
     }
 
-    /// The one edge colour every artwork shares, or nil.
+    /// The one edge color every artwork shares, or nil.
     func sharedEdgeColor(_ project: Project) -> String? {
         guard !project.artwork.isEmpty else { return nil }
         let results = project.artwork.map(edgeColor)
@@ -282,7 +282,7 @@ final class Workspace {
         return out
     }
 
-    /// Cheap pictures for sampling `auto` mark colours: every preview copy.
+    /// Cheap pictures for sampling `auto` mark colors: every preview copy.
     func sampleSources(_ project: Project) -> [String: Data] {
         var out: [String: Data] = [:]
         for art in project.artwork { if let c = check(art), c.failure == nil, let proxy = c.proxy { out[art.id] = proxy } }
@@ -313,7 +313,7 @@ final class Workspace {
         // Screen-sized copies made by the artwork checks: the preview doesn't decode
         // full-size photos or heavy drawings on every change. Print and Export use the originals.
         let preview = previewSources(project)
-        // Only the sheet shown and its neighbours are drawn (memory doesn't grow with the
+        // Only the sheet shown and its neighbors are drawn (memory doesn't grow with the
         // number of sheets); moving to another sheet draws it then.
         let shown = min(sheetIndex, max(0, layout.sheets.count - 1))
         let wanted: Set<Int> = [shown - 1, shown, shown + 1]
@@ -360,7 +360,7 @@ final class Workspace {
     }
 
     /// Runs `work` off the main thread with a floating progress bar and a Cancel button,
-    /// then `done` on the main thread with its result (nil when cancelled or failed).
+    /// then `done` on the main thread with its result (nil when canceled or failed).
     func runBusy<T: Sendable>(_ title: String,
                                work: @escaping @Sendable (_ progress: @escaping @Sendable (Double) -> Void, _ cancelled: @escaping @Sendable () -> Bool) throws -> T,
                                done: @escaping (Result<T, Error>?) -> Void) {

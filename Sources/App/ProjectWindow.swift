@@ -189,7 +189,7 @@ struct ProjectWindow: View {
                 matchBackground()
             }
             .onChange(of: layout.sheets.count, initial: true) { _, n in workspace.sheetCount = max(1, n) }
-            // Edge colours are worked out in the background; check the background again then.
+            // Edge colors are worked out in the background; check the background again then.
             .onChange(of: workspace.edgesVersion) { matchBackground() }
             // Artwork checks finish in the background: size groups and the first artwork's shape then.
             .onChange(of: workspace.checksVersion) {
@@ -521,7 +521,7 @@ struct ProjectWindow: View {
     }
 
     /// Settings ▸ Match background to artwork edges: when every artwork has one solid
-    /// edge colour and there's no background yet, use it and say so.
+    /// edge color and there's no background yet, use it and say so.
     /// Changes the project only when the result differs: any write to the document,
     /// even of an equal value, marks it edited ("Edited", an Undo step, an autosave),
     /// and these run on their own when artwork checks finish, e.g. right after opening.

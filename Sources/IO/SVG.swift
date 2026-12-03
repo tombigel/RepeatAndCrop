@@ -367,7 +367,7 @@ enum SVG {
         }
     }
 
-    /// Defence in depth (§9 step 6): CSS `url(…)` that isn't `#…` or `data:` becomes
+    /// Defense in depth (§9 step 6): CSS `url(…)` that isn't `#…` or `data:` becomes
     /// `url(#none)`, and `@import` rules are dropped. The renderers fetch nothing anyway.
     static func cleanCSS(_ css: String) -> String {
         var out = css
