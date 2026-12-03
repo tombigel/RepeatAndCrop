@@ -21,7 +21,7 @@ Repeat & Crop is a small, professional Mac tool for printing cards, stickers, la
 - **Crop marks:** outside the artwork, crosses on the artwork corners, or both. Your color and weight.
 - **Print-ready PDF** at true sheet size, with your images and PDF artwork placed without resampling.
 - **Your own presets** for sheets and artwork sizes.
-- **Command line** for everything, made for scripts and AI agents too (plain options, JSON output, exit codes): `repeatcrop card.pdf --per-sheet 8 --bleed 3 --marks inner -o sheet.pdf`. A [skill](skills/repeatcrop/SKILL.md) for Claude Code, Codex and other agents teaches it the options ([how to set it up](https://tombigel.github.io/RepeatAndCrop/docs.html#agents)).
+- **Command line** for everything, made for scripts and AI agents too (plain options, JSON output, exit codes): `repeatcrop card.pdf --per-sheet 8 --bleed 3 --marks inner -o sheet.pdf`. A [skill](skills/repeatcrop/SKILL.md) for Claude Code, Codex and other agents teaches it the options: `repeatcrop skill install`, or in Claude Code `/plugin install repeatcrop --marketplace tombigel/RepeatAndCrop` ([more](https://tombigel.github.io/RepeatAndCrop/docs.html#agents)).
 - Free, open source, and makes no network connections.
 
 ## Install

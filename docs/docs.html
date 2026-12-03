@@ -330,14 +330,15 @@ repeatcrop presets export settings.json</pre></div>
       <section id="agents">
         <h2>With AI agents</h2>
         <p>An AI agent that can run commands on your Mac can use <code>repeatcrop</code> for you: point it at your artwork and say what you want printed. The steps below cover <a href="https://claude.com/claude-code">Claude Code</a> and <a href="https://developers.openai.com/codex">Codex</a>, and then any other agent or chat.</p>
-        <p>Either way, start by <a href="#install">installing the app with Homebrew</a>, so <code>repeatcrop</code> is on your PATH. Then add the skill. A <em>skill</em> is a short guide that the agent reads when a task needs it. This one teaches it the options and the traps: "85 × 55 cards with 3 mm bleed" means the cut size, and "for my guillotine" means marks at the page edges. An agent can run <code>repeatcrop</code> without it, but gets those wrong more often. It uses the open <a href="https://agentskills.io">Agent Skills</a> format, and you can <a href="https://github.com/tombigel/RepeatAndCrop/blob/main/skills/repeatcrop/SKILL.md">read it on GitHub</a> first.</p>
+        <p>First <a href="#install">install the app with Homebrew</a>, so <code>repeatcrop</code> is on your PATH. Then add the skill. A <em>skill</em> is a short guide that the agent reads when a task needs it. This one teaches it the options and the traps: "85 × 55 cards with 3 mm bleed" means the cut size, and "for my guillotine" means marks at the page edges. An agent can run <code>repeatcrop</code> without it, but gets those wrong more often. It uses the open <a href="https://agentskills.io">Agent Skills</a> format, and you can <a href="https://github.com/tombigel/RepeatAndCrop/blob/main/skills/repeatcrop/SKILL.md">read it on GitHub</a> first.</p>
+        <div class="cmd"><pre>repeatcrop skill install</pre></div>
+        <p>This adds the skill for Claude Code (<code>~/.claude/skills</code>) and for Codex and other agents (<code>~/.agents/skills</code>), in the version that matches your app. Run it again after you upgrade. Add <code>--claude</code> or <code>--codex</code> for one of them, <code>--project</code> to add it to the current project only, and use <code>repeatcrop skill uninstall</code> to remove it.</p>
 
         <h3 id="claude">Claude Code</h3>
-        <p>Add the skill for all your projects:</p>
-        <div class="cmd"><pre>mkdir -p ~/.claude/skills/repeatcrop
-curl -fsSL -o ~/.claude/skills/repeatcrop/SKILL.md \
-  https://raw.githubusercontent.com/tombigel/RepeatAndCrop/main/skills/repeatcrop/SKILL.md</pre></div>
-        <p>For one project only, put it in that project's <code>.claude/skills/repeatcrop/</code> folder instead. Claude Code uses the skill when a request is about print sheets, or when you type <code>/repeatcrop</code>. It works the same in the terminal, in the Claude desktop app's Code tab and in your editor.</p>
+        <p>Claude Code uses the skill when a request is about print sheets, or when you type <code>/repeatcrop</code> (<code>/repeatcrop:repeatcrop</code> with the plugin). It works the same in the terminal, in the Claude desktop app's Code tab and in your editor.</p>
+        <p>You can also install it as a Claude Code plugin, which keeps it up to date with this site. In Claude Code, type:</p>
+        <div class="cmd"><pre>/plugin install repeatcrop --marketplace tombigel/RepeatAndCrop</pre></div>
+        <p>On older versions of Claude Code, run <code>/plugin marketplace add tombigel/RepeatAndCrop</code> first, then <code>/plugin install repeatcrop@repeat-and-crop</code>. Use the plugin or <code>repeatcrop skill install --claude</code>, not both.</p>
         <p>Claude Code asks before running a command. To allow <code>repeatcrop</code> every time, add it to <code>~/.claude/settings.json</code>:</p>
         <div class="cmd"><pre>{
   "permissions": {
@@ -346,16 +347,12 @@ curl -fsSL -o ~/.claude/skills/repeatcrop/SKILL.md \
 }</pre></div>
 
         <h3 id="codex">Codex</h3>
-        <p>Add the skill for all your projects:</p>
-        <div class="cmd"><pre>mkdir -p ~/.agents/skills/repeatcrop
-curl -fsSL -o ~/.agents/skills/repeatcrop/SKILL.md \
-  https://raw.githubusercontent.com/tombigel/RepeatAndCrop/main/skills/repeatcrop/SKILL.md</pre></div>
-        <p>For one project only, put it in that project's <code>.agents/skills/repeatcrop/</code> folder instead. Codex uses the skill when a request is about print sheets, or when you mention <code>$repeatcrop</code>; if it doesn't show up in <code>/skills</code>, restart Codex.</p>
+        <p>Codex uses the skill when a request is about print sheets, or when you mention <code>$repeatcrop</code>. If it doesn't show up in <code>/skills</code>, restart Codex.</p>
 
         <h3 id="other-agents">Other agents and chats</h3>
-        <p>Other agents that support Agent Skills take the same <code>repeatcrop</code> folder: put it where that agent looks for skills. For an agent without skills, add a line to the project's <code>AGENTS.md</code> (or the file it reads for instructions):</p>
-        <div class="cmd prompt"><pre>To lay out artwork on print sheets, use the repeatcrop command. Read https://raw.githubusercontent.com/tombigel/RepeatAndCrop/main/skills/repeatcrop/SKILL.md first.</pre></div>
-        <p>A chat that can't run commands can still help: attach or paste the skill, describe the job, and it gives you the command to run in Terminal.</p>
+        <p>Other agents that support Agent Skills read the same <code>repeatcrop</code> folder: copy <code>~/.agents/skills/repeatcrop</code> to where that agent looks for skills. For an agent without skills, add a line to the project's <code>AGENTS.md</code> (or the file it reads for instructions):</p>
+        <div class="cmd prompt"><pre>To lay out artwork on print sheets, use the repeatcrop command. Run `repeatcrop skill` and read its output first.</pre></div>
+        <p>A chat that can't run commands can still help: run <code>repeatcrop skill | pbcopy</code>, paste it into the chat, describe the job, and it gives you the command to run in Terminal.</p>
 
         <h3 id="agents-ask">Ask</h3>
         <p>Start the agent in the folder with your artwork and ask in your own words:</p>

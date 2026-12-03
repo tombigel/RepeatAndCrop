@@ -274,6 +274,7 @@ struct ProjectCommands: Commands {
                 .keyboardShortcut("?", modifiers: .command)
             Button("Keyboard Shortcuts") { openWindow(id: ShortcutsView.windowID) }
                 .keyboardShortcut("/", modifiers: .command)
+            Button("Use with AI Agents…") { Credits.open(Credits.docs("agents")) }
             Divider()
             Button("\(Credits.appName) Home Page") { Credits.open(Credits.homePage) }
             Button("Release Notes") { Credits.open(Credits.releaseNotes) }

@@ -4,6 +4,7 @@
 set -euo pipefail
 cd "${0:A:h}/.."
 mkdir -p build
+./tools/embed-skill.sh
 all=(${(f)"$(print -l Sources/**/*.swift)"})
 sources=(${all:#Sources/main.swift})
 swiftc -O -o build/repeatcrop "${all[@]}"

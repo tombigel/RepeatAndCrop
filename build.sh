@@ -17,6 +17,7 @@ cd "${0:A:h}"
 APP=build/RepeatAndCrop.app
 DEST="$HOME/Applications/RepeatAndCrop.app"
 NOTARY_PROFILE="${NOTARY_PROFILE:-RepeatAndCrop}"
+./tools/embed-skill.sh
 SOURCES=(Sources/**/*.swift)
 
 if [[ -z "${SIGN_ID:-}" && -z "${CI:-}" ]]; then

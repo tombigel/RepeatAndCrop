@@ -1029,5 +1029,40 @@ do {
                             exists: { $0 == "card 2026-12-03" }) == "card 2026-12-03 13.00", "export: date and time when the date name is taken")
 }
 
+// CLI: `repeatcrop skill` carries skills/repeatcrop/SKILL.md and installs it for agents.
+do {
+    let file = (try? String(contentsOf: root.appendingPathComponent("skills/repeatcrop/SKILL.md"), encoding: .utf8)) ?? ""
+    check(SkillCommand.text == file, "skill: the built-in skill matches skills/repeatcrop/SKILL.md (run tools/embed-skill.sh)")
+    let printed = cli(["skill"])
+    check(printed.code == 0 && String(decoding: printed.out, as: UTF8.self) == file, "skill: prints SKILL.md")
+    let home = scratch.appendingPathComponent("home", isDirectory: true)
+    try? FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+    let env = ["HOME": home.path]
+    let claude = home.appendingPathComponent(".claude/skills/repeatcrop/SKILL.md")
+    let agents = home.appendingPathComponent(".agents/skills/repeatcrop/SKILL.md")
+    let first = cli(["skill", "install"], env: env)
+    check(first.code == 0 && (try? String(contentsOf: claude, encoding: .utf8)) == file
+          && (try? String(contentsOf: agents, encoding: .utf8)) == file, "skill: install writes both folders (\(first.err))")
+    let again = String(decoding: cli(["skill", "install"], env: env).out, as: UTF8.self)
+    check(again.components(separatedBy: "up to date").count == 3, "skill: a second install is up to date")
+    try? "old".write(to: claude, atomically: true, encoding: .utf8)
+    let update = String(decoding: cli(["skill", "install", "--claude"], env: env).out, as: UTF8.self)
+    check(update.contains("updated") && !update.contains("Codex"), "skill: --claude updates only Claude Code's copy")
+    let project = scratch.appendingPathComponent("proj", isDirectory: true)
+    try? FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+    check(cli(["skill", "install", "--codex", "--project", project.path], env: env).code == 0
+          && FileManager.default.fileExists(atPath: project.appendingPathComponent(".agents/skills/repeatcrop/SKILL.md").path)
+          && !FileManager.default.fileExists(atPath: project.appendingPathComponent(".claude").path), "skill: --codex --project DIR")
+    check(cli(["skill", "install", "--project", project.appendingPathComponent("missing").path], env: env).code == 2, "skill: --project needs a folder")
+    check(cli(["skill", "install", "--everywhere"], env: env).code == 2 && cli(["skill", "publish"], env: env).code == 2, "skill: unknown options fail")
+    let other = home.appendingPathComponent(".claude/skills/repeatcrop/SKILL.md")
+    try? "---\nname: something-else\n---\n".write(to: other, atomically: true, encoding: .utf8)
+    let refused = cli(["skill", "uninstall", "--claude"], env: env)
+    check(refused.code == 2 && FileManager.default.fileExists(atPath: other.path), "skill: uninstall leaves a skill that isn't ours")
+    check(cli(["skill", "uninstall", "--codex"], env: env).code == 0
+          && !FileManager.default.fileExists(atPath: home.appendingPathComponent(".agents/skills/repeatcrop").path), "skill: uninstall removes the folder")
+    check(String(decoding: cli(["--help"]).out, as: UTF8.self).contains("repeatcrop skill"), "skill: listed in --help")
+}
+
 print(failures == 0 ? "✓ \(passed) checks passed" : "✗ \(failures) failed, \(passed) passed")
 exit(failures == 0 ? 0 : 1)

@@ -43,9 +43,13 @@ enum CLI {
     repeatcrop presets export [FILE]
     repeatcrop presets import FILE [--replace]
 
+    repeatcrop skill [install|uninstall] [--claude] [--codex] [--project [DIR]]
+                             the skill that teaches AI agents (Claude Code, Codex) this command
+
     Lengths are mm unless they end in "in" (3.5in, 3.5x2in).
     Exit codes: 0 done, 1 warnings with --strict, 2 invalid input or failure.
     Docs: https://tombigel.github.io/RepeatAndCrop/docs.html#command-line
+    With AI agents: https://tombigel.github.io/RepeatAndCrop/docs.html#agents
     """
 
     struct Failure: Error {
@@ -71,6 +75,8 @@ enum CLI {
                 return validate(path: args[1])
             case "presets":
                 return try PresetsCommand.run(Array(args.dropFirst()))
+            case "skill":
+                return try SkillCommand.run(Array(args.dropFirst()))
             default:
                 return try LayoutCommand.run(args)
             }

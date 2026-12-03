@@ -7,7 +7,7 @@
 # Before running: add a "## 0.2.0 — date" section to CHANGELOG.md and commit your
 # work. Needs the notarytool keychain profile build.sh uses, and `gh` signed in.
 # The first release also adds Casks/repeat-and-crop.rb and a README section to
-# tombigel/homebrew-tap; later releases only bump its version and checksum.
+# tombigel/homebrew-tap; later releases rewrite the cask from packaging/ with the new version and checksum.
 set -euo pipefail
 cd "${0:A:h}"
 
@@ -85,8 +85,9 @@ gh release create "v$VERSION" "$ZIP" "$BREW_ZIP" --repo "$REPO" --title "Repeat 
 # --- Add or update the Homebrew cask.
 TAPDIR=$(mktemp -d)
 gh repo clone "$TAP" "$TAPDIR" -- -q
+# The cask is always written from the template, so changes to it (caveats, zap) reach the tap.
 if [[ -f "$TAPDIR/$CASK" ]]; then
-  sed -i '' -e "s/^  version \".*\"/  version \"$VERSION\"/" -e "s/^  sha256 \".*\"/  sha256 \"$SHA\"/" "$TAPDIR/$CASK"
+  sed -e "s/__VERSION__/$VERSION/" -e "s/__SHA256__/$SHA/" packaging/repeat-and-crop.rb.template > "$TAPDIR/$CASK"
   MESSAGE="repeat-and-crop $VERSION"
 else
   sed -e "s/__VERSION__/$VERSION/" -e "s/__SHA256__/$SHA/" packaging/repeat-and-crop.rb.template > "$TAPDIR/$CASK"
