@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Docs — Repeat &amp; Crop</title>
-<meta name="description" content="Install and use Repeat &amp; Crop: sheets, sizes and copies, bleed, crop marks, several designs, layouts, printing and export, and the command line.">
+<meta name="description" content="Repeat &amp; Crop docs: the Mac app, the command line (with Claude Code), the free web version, and the open spec behind them.">
 <link rel="icon" href="assets/favicon.png">
 <link rel="stylesheet" href="assets/site.css">
 </head>
@@ -16,6 +16,7 @@
     <nav aria-label="Site">
       <a href="docs.html" aria-current="page">Docs</a>
       <a href="#command-line" aria-label="Command line"><span class="long">Command line</span><span class="short">CLI</span></a>
+      <a href="https://tombigel.github.io/repeat-and-crop-web/" aria-label="Web version"><span class="long">Web version</span><span class="short">Web</span></a>
       <a href="https://github.com/tombigel/RepeatAndCrop">GitHub</a>
     </nav>
   </div>
@@ -24,31 +25,58 @@
 <div class="docs">
   <nav class="toc" aria-label="On this page">
     <ol>
-      <li><a href="#install">Install</a></li>
-      <li><a href="#getting-started">Getting started</a></li>
-      <li><a href="#settings-bar">The settings bar</a>
+      <li><a href="#general">General</a>
         <ol>
+          <li><a href="#which">Mac, command line or web</a></li>
           <li><a href="#sheet">Sheet</a></li>
           <li><a href="#size">Size and copies</a></li>
           <li><a href="#bleed">Bleed and spacing</a></li>
           <li><a href="#marks">Crop marks</a></li>
+          <li><a href="#layouts">Layouts</a></li>
+          <li><a href="#projects">Projects</a></li>
+          <li><a href="#privacy">Privacy</a></li>
         </ol>
       </li>
-      <li><a href="#apple-intelligence" class="nowrap">Apple Intelligence <span class="badge badge-icon" title="Experimental"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 1.5h4M6.75 1.5v4.2L2.6 12.6a1.3 1.3 0 0 0 1.1 1.9h8.6a1.3 1.3 0 0 0 1.1-1.9L9.25 5.7V1.5M4.6 9.5h6.8"/></svg><span class="sr">Experimental</span></span></a></li>
-      <li><a href="#several">Several designs</a></li>
-      <li><a href="#pages">More pages</a></li>
-      <li><a href="#by-hand">Placing by hand</a></li>
-      <li><a href="#layouts">Layouts</a></li>
-      <li><a href="#output">Print and export</a></li>
-      <li><a href="#projects">Projects</a></li>
-      <li><a href="#settings">Settings</a></li>
-      <li><a href="#sync">Sync and export</a></li>
-      <li><a href="#keys">Keyboard shortcuts</a></li>
-      <li><a href="#command-line">Command line</a></li>
-      <li><a href="#updating">Updating</a></li>
-      <li><a href="#uninstalling">Uninstalling</a></li>
-      <li><a href="#privacy">Privacy</a></li>
-      <li><a href="#build">Building from source</a></li>
+      <li><a href="#mac">Mac app</a>
+        <ol>
+          <li><a href="#install">Install</a></li>
+          <li><a href="#getting-started">Getting started</a></li>
+          <li><a href="#settings-bar">The settings bar</a></li>
+          <li><a href="#apple-intelligence" class="nowrap">Apple Intelligence <span class="badge badge-icon" title="Experimental"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 1.5h4M6.75 1.5v4.2L2.6 12.6a1.3 1.3 0 0 0 1.1 1.9h8.6a1.3 1.3 0 0 0 1.1-1.9L9.25 5.7V1.5M4.6 9.5h6.8"/></svg><span class="sr">Experimental</span></span></a></li>
+          <li><a href="#several">Several designs</a></li>
+          <li><a href="#pages">More pages</a></li>
+          <li><a href="#by-hand">Placing by hand</a></li>
+          <li><a href="#output">Print and export</a></li>
+          <li><a href="#settings">Settings and sync</a></li>
+          <li><a href="#keys">Keyboard shortcuts</a></li>
+          <li><a href="#updating">Updating and uninstalling</a></li>
+        </ol>
+      </li>
+      <li><a href="#command-line">Command line</a>
+        <ol>
+          <li><a href="#cli-start">Running it</a></li>
+          <li><a href="#cli-options">Options</a></li>
+          <li><a href="#cli-presets">Presets and layouts</a></li>
+          <li><a href="#claude">With Claude Code</a></li>
+        </ol>
+      </li>
+      <li><a href="#web">Web app</a>
+        <ol>
+          <li><a href="#web-start">Getting started</a></li>
+          <li><a href="#web-panel">The panel</a></li>
+          <li><a href="#web-download">Download PDF</a></li>
+          <li><a href="#web-projects">Projects and layouts</a></li>
+          <li><a href="#web-keys">Zoom, keys and appearance</a></li>
+          <li><a href="#web-limits">Limits</a></li>
+        </ol>
+      </li>
+      <li><a href="#dev">Developers</a>
+        <ol>
+          <li><a href="#spec">The spec</a></li>
+          <li><a href="#build">Building the Mac app</a></li>
+          <li><a href="#contributing">Contributing</a></li>
+        </ol>
+      </li>
     </ol>
   </nav>
 
@@ -56,221 +84,372 @@
     <h1>Repeat &amp; Crop docs</h1>
     <p class="intro">Repeat &amp; Crop puts copies of your artwork on sheets of paper, ready to print and cut. You give it the artwork and the size; it works out how many fit, adds bleed and crop marks, and makes a PDF at the exact sheet size.</p>
 
-    <picture class="doc-shot">
-      <source srcset="assets/app-dark.png" media="(prefers-color-scheme: dark)">
-      <img class="shot" src="assets/app-light.png" width="1800" height="1251" loading="lazy"
-           alt="The Repeat &amp; Crop window: an A4 sheet with eight business cards in three designs, crop marks at every cut, and the settings bar at the bottom.">
-    </picture>
+    <!-- General: what is the same everywhere -->
+    <div class="part" id="general">
+      <p class="part-title">General</p>
 
-    <section id="install">
-      <h2>Install</h2>
-      <h3>With Homebrew</h3>
-      <p>Homebrew asks you to trust a third-party tap once before installing from it.</p>
-      <div class="cmd"><pre>brew tap tombigel/tap</pre></div>
-      <div class="cmd"><pre>brew trust tombigel/tap</pre></div>
-      <div class="cmd"><pre>brew install --cask repeat-and-crop</pre></div>
-      <p>This installs <strong>Repeat &amp; Crop</strong> in Applications and puts the <code>repeatcrop</code> command (also <code>rnc</code>) on your PATH.</p>
-      <h3>Download</h3>
-      <p>Get <code>RepeatAndCrop-&lt;version&gt;.zip</code> from the <a href="https://github.com/tombigel/RepeatAndCrop/releases/latest">latest release</a>, unzip it, and move <strong>RepeatAndCrop.app</strong> to Applications. It's signed with a Developer ID and notarized by Apple, so it opens without warnings.</p>
-      <div class="note"><strong>Requires</strong><span>macOS 14 Sonoma or later. Universal: Apple Silicon and Intel.</span></div>
-    </section>
+      <section id="which">
+        <h2>Mac, command line or web</h2>
+        <p>There are three ways to use Repeat &amp; Crop. They follow the same <a href="#spec">open spec</a>, so they place items the same way, and a project saved in one opens in the others.</p>
+        <ul>
+          <li><a href="#mac"><strong>The Mac app</strong></a> is the full app: print directly, export images or a smaller PDF, SVG artwork, placing by hand, pages at different sizes, settings synced through iCloud. Free and open source.</li>
+          <li><a href="#command-line"><strong>The command line</strong></a> (<code>repeatcrop</code>) comes with the Mac app: the same engine, for scripts and for AI agents such as <a href="#claude">Claude Code</a>.</li>
+          <li><a href="#web"><strong>The web app</strong></a> is a free, simpler version that runs in any modern browser, on any computer.</li>
+        </ul>
+        <picture class="doc-shot">
+          <source srcset="assets/app-dark.png" media="(prefers-color-scheme: dark)">
+          <img class="shot" src="assets/app-light.png" width="1800" height="1251" loading="lazy"
+               alt="The Repeat &amp; Crop Mac app: an A4 sheet with eight business cards in three designs, crop marks at every cut, and the settings bar at the bottom.">
+        </picture>
+      </section>
 
-    <section id="getting-started">
-      <h2>Getting started</h2>
-      <ol>
-        <li>Open <strong>Repeat &amp; Crop</strong>. A new project opens with an empty sheet.</li>
-        <li>Drop JPEG, PNG, PDF or SVG files on the window, or choose <strong>File ▸ Add Artwork</strong> (<kbd>⇧</kbd><kbd>⌘</kbd><kbd>A</kbd>). One design fills the sheet; with several, you get one of each on as few sheets as possible.</li>
-        <li>Use the bar at the bottom to set the sheet, the size and copies, bleed and spacing, and crop marks.</li>
-        <li>Choose <strong>Print</strong> (<kbd>⌘</kbd><kbd>P</kbd>) or <strong>Export</strong> (<kbd>⌘</kbd><kbd>E</kbd>).</li>
-      </ol>
-      <p>A project is a document like any other: save it with <kbd>⌘</kbd><kbd>S</kbd> and open it again later. Your artwork is kept inside it.</p>
-    </section>
+      <section id="sheet">
+        <h2>Sheet</h2>
+        <p>The paper you print on, and its orientation. A4, US Letter, A3 and other paper, photo and large sheet sizes are built in, and you can add your own.</p>
+      </section>
 
-    <section id="settings-bar">
-      <h2>The settings bar</h2>
-      <p>The four buttons at the bottom of the window open the settings. The <strong>Layout</strong> menu has the same settings, with <kbd>⌘</kbd><kbd>1</kbd> to <kbd>⌘</kbd><kbd>4</kbd> to open them.</p>
+      <section id="size">
+        <h2>Size and copies</h2>
+        <ul>
+          <li><strong>Fixed size</strong> places every copy at the size you give, such as 85 × 55 mm for business cards. Common sizes (business cards, credit cards, photos, stickers) are presets.</li>
+          <li><strong>Number per sheet</strong> makes them as large as fits that many on a sheet; it can be limited to a largest size.</li>
+        </ul>
+        <p>Copies turn 90° when more fit that way; turn that off with <strong>Turn 90° when more fit</strong>.</p>
+        <ul>
+          <li><strong>Auto</strong> fills the sheet with one design, or places one of each when there are several.</li>
+          <li><strong>Fill the sheet</strong> always fills it.</li>
+          <li><strong>Exact number</strong> places that many of each, on as many sheets as it takes.</li>
+        </ul>
+        <p><strong>Cover</strong> fills the size and crops what doesn't fit; <strong>Contain</strong> shows the whole artwork with white around it. When the size has the artwork's own shape, the two look the same.</p>
+      </section>
 
-      <h3 id="sheet">Sheet</h3>
-      <p>Choose the paper and its orientation. Your favourite sizes come first; star a size to add it. Every size is under <strong>All sizes</strong>, grouped into paper, photo and large sheets. <strong>Add custom size…</strong> takes a width and height, and can keep it under a name.</p>
+      <section id="bleed">
+        <h2>Bleed and spacing</h2>
+        <p><em>Bleed</em> is extra artwork beyond the cut line, so a cut that is slightly off doesn't leave a white edge. 3 mm is common.</p>
+        <ul>
+          <li><strong>Size includes bleed:</strong> on, the size you set is the artwork with its bleed, and the cut card is smaller. Off, the bleed is added around the size, and the card is cut at the size you set.</li>
+          <li><strong>Keep proportions</strong> gives the longer side more bleed and the shorter side less, so the cut card has the artwork's shape.</li>
+          <li><strong>Gaps</strong> are the space between items, across and down. With bleed, a gap of 0 lets items touch so one cut separates two of them.</li>
+          <li><strong>Page margin</strong> keeps the edge of the paper clear; most printers can't print to the edge. <strong>Centre on the sheet</strong> centres the items inside it.</li>
+          <li><strong>Background colour</strong> fills the space between items.</li>
+        </ul>
+      </section>
 
-      <h3 id="size">Size and copies</h3>
-      <ul>
-        <li><strong>Fixed size</strong> places every copy at the size you give, such as 85 × 55 mm for business cards.</li>
-        <li><strong>Number per sheet</strong> makes them as large as fits that many on a sheet; it can be limited to a largest size.</li>
-      </ul>
-      <p>Copies turn 90° when more fit that way; turn that off with <strong>Turn 90° when more fit</strong>.</p>
-      <ul>
-        <li><strong>Auto</strong> fills the sheet with one design, or places one of each when there are several.</li>
-        <li><strong>Fill the sheet</strong> always fills it.</li>
-        <li><strong>Exact number</strong> places that many of each, on as many sheets as it takes.</li>
-      </ul>
-      <p><strong>Cover</strong> fills the size and crops what doesn't fit; <strong>Contain</strong> shows the whole artwork with white around it. When the size has the artwork's own shape, the two look the same.</p>
-      <p>You can also type what you want, like <code>8 per sheet</code>, <code>40 copies</code> or <code>3.5 x 2 in</code>. On Macs with Apple Intelligence, you can describe the whole job in a sentence; see <a href="#apple-intelligence">Apple Intelligence</a>.</p>
+      <section id="marks">
+        <h2>Crop marks</h2>
+        <ul>
+          <li><strong>Page edges</strong> (for a guillotine): short lines in the margin, in line with every cut.</li>
+          <li><strong>Around each item:</strong> short lines at the corners of every item, for cutting each one by hand.</li>
+          <li><strong>Crosses over the items:</strong> small crosses where items meet, on their own or with either of the above.</li>
+        </ul>
+        <p>Marks are thin and black by default. <strong>Automatic colour</strong> makes each mark black or white, whichever shows on what's under it. A <strong>white outline</strong> helps on busy artwork.</p>
+      </section>
 
-      <h3 id="bleed">Bleed and spacing</h3>
-      <p><em>Bleed</em> is extra artwork beyond the cut line, so a cut that is slightly off doesn't leave a white edge. 3 mm is common.</p>
-      <ul>
-        <li><strong>Size includes bleed:</strong> on, the size you set is the artwork with its bleed, and the cut card is smaller. Off, the bleed is added around the size.</li>
-        <li><strong>Keep proportions</strong> gives the longer side more bleed and the shorter side less, so the cut card has the artwork's shape.</li>
-        <li><strong>Gaps</strong> are the space between items. With bleed, a gap of 0 lets items touch so one cut separates two of them.</li>
-        <li><strong>Margin</strong> keeps the edge of the paper clear; most printers can't print to the edge.</li>
-        <li><strong>Background colour</strong> fills the space between items. When all your artwork has one solid edge colour, the app sets it for you, tells you, and you can undo.</li>
-      </ul>
+      <section id="layouts">
+        <h2>Layouts</h2>
+        <p>A <em>layout</em> keeps a sheet, size and copies, bleed and spacing, and crop marks under a name, without the artwork. New projects start with the default layout. Save the settings of a job you repeat, like "Business cards on A4", and apply them to the next one. Layouts export to a file that the Mac app, the command line and the web app all read.</p>
+      </section>
 
-      <h3 id="marks">Crop marks</h3>
-      <ul>
-        <li><strong>Page edges</strong> (for a guillotine): short lines in the margin, in line with every cut.</li>
-        <li><strong>Around each item:</strong> short lines at the corners of every item, for cutting each one by hand.</li>
-        <li><strong>Crosses over the items:</strong> small crosses where items meet.</li>
-      </ul>
-      <p>Marks are thin and black by default. <strong>Automatic colour</strong> makes each mark black or white, whichever shows on what's under it. A <strong>white outline</strong> helps on busy artwork.</p>
-    </section>
+      <section id="projects">
+        <h2>Projects</h2>
+        <p>A <code>.repeatcrop</code> project keeps your settings and your artwork in one file, so you can move it or send it. The same file opens in the Mac app, the command line and the web app, and gives the same sheets everywhere.</p>
+      </section>
 
-    <section id="apple-intelligence">
-      <h2>Apple Intelligence <span class="badge">Experimental</span></h2>
-      <p>On a Mac with Apple Intelligence turned on (macOS 26 or later), the field at the bottom of the <strong>Size and copies</strong> popover takes a whole job in one sentence:</p>
-      <ul>
-        <li><em>50 business cards with 3 mm bleed on A4</em></li>
-        <li><em>8 per sheet on A3 landscape, guillotine marks</em></li>
-        <li><em>stickers 60 × 60 mm, fill the sheet, 2 mm gap</em></li>
-      </ul>
-      <p>It can set the sheet size and orientation, the item size or a preset like <em>Business card</em>, the number per sheet or copies, filling the sheet, bleed, gap, margin and crop marks. Only what your sentence mentions changes; the rest stays as it is. It makes the changes at once and lists what it changed, and <kbd>⌘</kbd><kbd>Z</kbd> undoes them.</p>
-      <p>It runs on Apple's on-device model: your sentence and your artwork never leave your Mac. It's experimental, so check what it fills in. Turn it off in <strong>Settings ▸ General</strong>; the field then reads short phrases only, like <code>8 per sheet</code> or <code>40 copies</code>.</p>
-    </section>
+      <section id="privacy">
+        <h2>Privacy</h2>
+        <p>Your artwork and projects never leave your computer. The Mac app and the command line make no network connections, and files are opened in a separate, locked-down process, so a broken or hostile file can't take the app down. Settings sync uses your own iCloud Drive, only if you turn it on.</p>
+        <p>The web app runs entirely in your browser: nothing you add is uploaded. It counts visits anonymously, with no cookies and nothing about your artwork or settings.</p>
+      </section>
+    </div>
 
-    <section id="several">
-      <h2>Several designs</h2>
-      <p>Click a design on the sheet, or in the artwork list (<kbd>⌥</kbd><kbd>⌘</kbd><kbd>L</kbd>), to change its own settings in the inspector: its fit, its own size and bleed, or its own number of copies. A design with its own number gets exactly that many; the others share the rest of the sheet.</p>
-    </section>
+    <!-- Mac app -->
+    <div class="part" id="mac">
+      <p class="part-title">Mac app</p>
 
-    <section id="pages">
-      <h2>More pages</h2>
-      <p>In the sheet menu, <strong>Pages</strong> chooses how the designs share the sheets:</p>
-      <ul>
-        <li><strong>One layout:</strong> every design in one grid.</li>
-        <li><strong>Another size on more pages:</strong> pages of their own with a different size and copies, for the designs you pick.</li>
-        <li><strong>Each artwork on its own pages:</strong> one set of pages per design, each at the design's own shape.</li>
-      </ul>
-    </section>
+      <section id="install">
+        <h2>Install</h2>
+        <h3>With Homebrew</h3>
+        <p>Homebrew asks you to trust a third-party tap once before installing from it.</p>
+        <div class="cmd"><pre>brew tap tombigel/tap</pre></div>
+        <div class="cmd"><pre>brew trust tombigel/tap</pre></div>
+        <div class="cmd"><pre>brew install --cask repeat-and-crop</pre></div>
+        <p>This installs <strong>Repeat &amp; Crop</strong> in Applications and puts the <a href="#command-line"><code>repeatcrop</code> command</a> (also <code>rnc</code>) on your PATH.</p>
+        <h3>Download</h3>
+        <p>Get <code>RepeatAndCrop-&lt;version&gt;.zip</code> from the <a href="https://github.com/tombigel/RepeatAndCrop/releases/latest">latest release</a>, unzip it, and move <strong>RepeatAndCrop.app</strong> to Applications. It's signed with a Developer ID and notarized by Apple, so it opens without warnings.</p>
+        <div class="note"><strong>Requires</strong><span>macOS 14 Sonoma or later. Universal: Apple Silicon and Intel.</span></div>
+      </section>
 
-    <section id="by-hand">
-      <h2>Placing by hand</h2>
-      <p>Drag an item to move it, or select it and use the arrow keys (<kbd>⇧</kbd> moves 10 mm). The layout is then pinned: every item stays where it is. Choose <strong>Back to Automatic Layout</strong> in the Layout menu, or in the banner above the sheet, to let the app place them again.</p>
-    </section>
+      <section id="getting-started">
+        <h2>Getting started</h2>
+        <ol>
+          <li>Open <strong>Repeat &amp; Crop</strong>. A new project opens with an empty sheet.</li>
+          <li>Drop JPEG, PNG, PDF or SVG files on the window, or choose <strong>File ▸ Add Artwork</strong> (<kbd>⇧</kbd><kbd>⌘</kbd><kbd>A</kbd>). One design fills the sheet; with several, you get one of each on as few sheets as possible.</li>
+          <li>Use the bar at the bottom to set the sheet, the size and copies, bleed and spacing, and crop marks.</li>
+          <li>Choose <strong>Print</strong> (<kbd>⌘</kbd><kbd>P</kbd>) or <strong>Export</strong> (<kbd>⌘</kbd><kbd>E</kbd>).</li>
+        </ol>
+        <p>A project is a document like any other: save it with <kbd>⌘</kbd><kbd>S</kbd> and open it again later. Your artwork is kept inside it; <strong>Link to the File Instead</strong> keeps only a reference to a file in the project's folder.</p>
+      </section>
 
-    <section id="layouts">
-      <h2>Layouts</h2>
-      <p>A <em>layout</em> keeps a sheet, size and copies, bleed and spacing, and crop marks under a name, without the artwork. New projects start with the default layout.</p>
-      <ul>
-        <li><strong>Layout ▸ Save Layout as Preset…</strong> keeps this project's settings as a layout.</li>
-        <li><strong>Layout ▸ Apply Layout</strong> puts one on a project and keeps its artwork.</li>
-        <li><strong>Settings ▸ Layouts</strong> chooses the one new projects start with, and renames and deletes them.</li>
-      </ul>
-    </section>
+      <section id="settings-bar">
+        <h2>The settings bar</h2>
+        <p>The four buttons at the bottom of the window open the <a href="#sheet">Sheet</a>, <a href="#size">Size and copies</a>, <a href="#bleed">Bleed and spacing</a> and <a href="#marks">Crop marks</a> settings. The <strong>Layout</strong> menu has the same settings, with <kbd>⌘</kbd><kbd>1</kbd> to <kbd>⌘</kbd><kbd>4</kbd> to open them.</p>
+        <div class="shots">
+          <picture>
+            <source srcset="assets/mac-size-dark.png" media="(prefers-color-scheme: dark)">
+            <img class="shot framed" src="assets/mac-size-light.png" width="665" height="900" loading="lazy"
+                 alt="The Size and copies popover: Fixed size or Number per sheet, the Business card preset at 85 × 55 mm, Copies set to Fill the sheet, Fit Cover or Contain, Turn 90° when more fit, and the Apple Intelligence field.">
+          </picture>
+          <picture>
+            <source srcset="assets/mac-marks-dark.png" media="(prefers-color-scheme: dark)">
+            <img class="shot framed" src="assets/mac-marks-light.png" width="665" height="900" loading="lazy"
+                 alt="The Crop marks popover: Marks set to Around each item, the distance from the cut and the line length, then weight, automatic colour, colour and white outline.">
+          </picture>
+        </div>
+        <ul>
+          <li><strong>Sheet:</strong> your favourite sizes come first; star a size to add it. Every size is under <strong>All sizes</strong>. <strong>Add custom size…</strong> takes a width and height, and can keep it under a name.</li>
+          <li><strong>Size and copies:</strong> you can also type what you want, like <code>8 per sheet</code>, <code>40 copies</code> or <code>3.5 x 2 in</code>.</li>
+          <li><strong>Bleed and spacing:</strong> when all your artwork has one solid edge colour, the app sets the background colour for you, tells you, and you can undo.</li>
+        </ul>
+      </section>
 
-    <section id="output">
-      <h2>Print and export</h2>
-      <p><strong>Print</strong> sends the sheets to a printer at actual size. Check that the printer doesn't scale them (<strong>Scale 100%</strong>).</p>
-      <p><strong>Export</strong> saves a PDF for print, with your artwork placed exactly as given: JPEG and PNG embedded as they are, PDF artwork as vectors. It can also save a smaller PDF, with photos scaled to a resolution you choose, or one PNG, JPEG or TIFF image per sheet.</p>
-    </section>
+      <section id="apple-intelligence">
+        <h2>Apple Intelligence <span class="badge">Experimental</span></h2>
+        <p>On a Mac with Apple Intelligence turned on (macOS 26 or later), the field at the bottom of the <strong>Size and copies</strong> popover takes a whole job in one sentence:</p>
+        <ul>
+          <li><em>50 business cards with 3 mm bleed on A4</em></li>
+          <li><em>8 per sheet on A3 landscape, guillotine marks</em></li>
+          <li><em>stickers 60 × 60 mm, fill the sheet, 2 mm gap</em></li>
+        </ul>
+        <p>It can set the sheet size and orientation, the item size or a preset like <em>Business card</em>, the number per sheet or copies, filling the sheet, bleed, gap, margin and crop marks. Only what your sentence mentions changes; the rest stays as it is. It makes the changes at once and lists what it changed, and <kbd>⌘</kbd><kbd>Z</kbd> undoes them.</p>
+        <p>It runs on Apple's on-device model: your sentence and your artwork never leave your Mac. It's experimental, so check what it fills in. Turn it off in <strong>Settings ▸ General</strong>; the field then reads short phrases only, like <code>8 per sheet</code> or <code>40 copies</code>.</p>
+      </section>
 
-    <section id="projects">
-      <h2>Projects</h2>
-      <p>A <code>.repeatcrop</code> project keeps your settings and, by default, the artwork itself, so you can move or send it as one file. <strong>Link to the File Instead</strong> keeps only a reference to a file in the project's folder. The same file opens in the app and in the command line, and gives the same sheets on any Mac.</p>
-    </section>
+      <section id="several">
+        <h2>Several designs</h2>
+        <p>Click a design on the sheet, or in the artwork list (<kbd>⌥</kbd><kbd>⌘</kbd><kbd>L</kbd>), to change its own settings in the inspector: its fit, its own size and bleed, or its own number of copies. A design with its own number gets exactly that many; the others share the rest of the sheet.</p>
+      </section>
 
-    <section id="settings">
-      <h2>Settings</h2>
-      <ul>
-        <li><strong>General:</strong> units (mm, in or px), <a href="#apple-intelligence">Apple Intelligence</a>, matching the background to the artwork, and the resolution warning.</li>
-        <li><strong>Layouts:</strong> the layout new projects start with; rename and delete layouts.</li>
-        <li><strong>Sizes:</strong> star, hide, add and remove sheet and artwork sizes.</li>
-        <li><strong>Sync:</strong> iCloud Drive sync, Export and Import.</li>
-      </ul>
-    </section>
+      <section id="pages">
+        <h2>More pages</h2>
+        <p>In the sheet menu, <strong>Pages</strong> chooses how the designs share the sheets:</p>
+        <ul>
+          <li><strong>One layout:</strong> every design in one grid.</li>
+          <li><strong>Another size on more pages:</strong> pages of their own with a different size and copies, for the designs you pick.</li>
+          <li><strong>Each artwork on its own pages:</strong> one set of pages per design, each at the design's own shape.</li>
+        </ul>
+      </section>
 
-    <section id="sync">
-      <h2>Sync and export</h2>
-      <p>Turn on <strong>Sync through iCloud Drive</strong> in Settings ▸ Sync on each Mac, and your layouts, sizes and settings stay the same on all of them. A change on one applies to all, so the settings sync replaces are backed up; bring one back with Import.</p>
-      <p><strong>Export…</strong> saves your layouts, sizes and settings to a file, and <strong>Import…</strong> brings them in, adding to yours or replacing them.</p>
-    </section>
+      <section id="by-hand">
+        <h2>Placing by hand</h2>
+        <p>Drag an item to move it, or select it and use the arrow keys (<kbd>⇧</kbd> moves 10 mm). The layout is then pinned: every item stays where it is. Choose <strong>Back to Automatic Layout</strong> in the Layout menu, or in the banner above the sheet, to let the app place them again.</p>
+      </section>
 
-    <section id="keys">
-      <h2>Keyboard shortcuts</h2>
-      <p>The full list is in the app: <strong>Help ▸ Keyboard Shortcuts</strong> (<kbd>⌘</kbd><kbd>/</kbd>). The ones you'll use most:</p>
-      <ul>
-        <li><kbd>⇧</kbd><kbd>⌘</kbd><kbd>A</kbd> Add Artwork · <kbd>⌘</kbd><kbd>E</kbd> Export · <kbd>⌘</kbd><kbd>P</kbd> Print</li>
-        <li><kbd>⌘</kbd><kbd>1</kbd>–<kbd>4</kbd> Sheet, Size and Copies, Bleed and Spacing, Crop Marks · <kbd>⇧</kbd><kbd>⌘</kbd><kbd>L</kbd> Landscape</li>
-        <li><kbd>⌘</kbd><kbd>+</kbd> / <kbd>⌘</kbd><kbd>−</kbd> Zoom · <kbd>⌘</kbd><kbd>0</kbd> Zoom to Fit · pinch to zoom</li>
-        <li><kbd>⌥</kbd><kbd>⌘</kbd><kbd>L</kbd> Artwork List · <kbd>⌥</kbd><kbd>⌘</kbd><kbd>M</kbd> Messages · <kbd>⌃</kbd><kbd>⌘</kbd><kbd>U</kbd> Switch Units</li>
-        <li><kbd>⌥</kbd><kbd>⌘</kbd><kbd>→</kbd> / <kbd>⌥</kbd><kbd>⌘</kbd><kbd>←</kbd> Next / Previous Sheet</li>
-      </ul>
-      <p>Everything in the settings bar is also in the Layout menu. To Tab to every button, turn on <strong>System Settings ▸ Keyboard ▸ Keyboard navigation</strong>.</p>
-    </section>
+      <section id="output">
+        <h2>Print and export</h2>
+        <p><strong>Print</strong> sends the sheets to a printer at actual size. Check that the printer doesn't scale them (<strong>Scale 100%</strong>).</p>
+        <p><strong>Export</strong> saves a PDF for print, with your artwork placed exactly as given: JPEG and PNG embedded as they are, PDF and SVG artwork as vectors. It can also save a smaller PDF, with photos scaled to a resolution you choose, or one PNG, JPEG or TIFF image per sheet.</p>
+      </section>
 
-    <section id="command-line">
-      <h2>Command line</h2>
-      <p>The same engine runs in Terminal as <code>repeatcrop</code> (or <code>rnc</code>). It makes the same PDF the app does, from the same options and the same project files.</p>
-      <h3>For scripts and AI agents</h3>
-      <p>The command line is built to be run by other programs as well as by people, so you can ask an AI agent such as Claude Code to "lay out these cards on A4 with 3 mm bleed and make a PDF", and it can do it for you:</p>
-      <ul>
-        <li>Every setting is a plain option, and sizes take names like <code>--sheet A4</code> or <code>--size "Business card"</code>.</li>
-        <li><code>--layout-json</code> and <code>--marks-json</code> print the layout and the crop marks as JSON, so a program can check the result before writing anything.</li>
-        <li>Warnings (low resolution, artwork that doesn't fit) go to stderr as <code>warning: CODE</code>, and <code>--strict</code> turns them into exit code 1.</li>
-        <li><code>--save-project</code> writes a project you can open and finish in the app, and <code>--project</code> runs one you saved in the app.</li>
-        <li>It never asks questions, opens windows or uses the network.</li>
-      </ul>
-      <div class="cmd"><pre>repeatcrop card.png --size 85x55 --bleed 3 -o sheet.pdf</pre></div>
-      <div class="cmd"><pre>repeatcrop a.pdf b.pdf --per-sheet 8 --marks outer,inner -o sheet.pdf</pre></div>
-      <div class="cmd"><pre>repeatcrop card.png --layout "Business cards" -o sheet.pdf</pre></div>
-      <div class="cmd"><pre>repeatcrop --project job.repeatcrop --format png --dpi 300 -o sheet.png</pre></div>
-      <h3>Options</h3>
-      <ul>
-        <li><code>--sheet A4|210x297</code>, <code>--landscape</code>, <code>--margin 10</code>, <code>--gap 4[,4]</code>, <code>--no-center</code></li>
-        <li><code>--size 85x55</code> or <code>--per-sheet 8 [--max 85x55]</code>, <code>--no-rotate</code>, <code>--fit cover|contain</code></li>
-        <li><code>--bleed 3 [--bleed-around] [--bleed-proportional]</code>, <code>--background '#RRGGBB'|none</code></li>
-        <li><code>--copies auto|fill|N</code></li>
-        <li><code>--marks outer,inner|none</code>, <code>--mark-style item|edge</code>, <code>--mark-offset</code>, <code>--mark-length</code>, <code>--cross-size</code>, <code>--mark-weight</code>, <code>--mark-color '#000'|auto</code>, <code>--mark-outline</code></li>
-        <li><code>--layout NAME</code> starts from a saved layout</li>
-        <li><code>--format pdf|pdf-small|png|jpeg|tiff</code>, <code>--dpi 300</code></li>
-        <li><code>--save-project FILE</code>, <code>--layout-json</code>, <code>--marks-json</code>, <code>--strict</code>, <code>--validate FILE</code></li>
-      </ul>
-      <p>Lengths are millimetres unless they end in <code>in</code> (<code>3.5x2in</code>). Sizes also take a preset name, like <code>--sheet "US Letter"</code>.</p>
-      <h3>Presets and layouts</h3>
-      <div class="cmd"><pre>repeatcrop presets list [sheets|artwork|layouts]
+      <section id="settings">
+        <h2>Settings and sync</h2>
+        <ul>
+          <li><strong>General:</strong> units (mm, in or px), <a href="#apple-intelligence">Apple Intelligence</a>, matching the background to the artwork, and the resolution warning.</li>
+          <li><strong>Layouts:</strong> the layout new projects start with; rename and delete layouts. Make one with <strong>Layout ▸ Save Layout as Preset…</strong> and put one on a project with <strong>Layout ▸ Apply Layout</strong>, which keeps its artwork.</li>
+          <li><strong>Sizes:</strong> star, hide, add and remove sheet and artwork sizes.</li>
+          <li id="sync"><strong>Sync:</strong> turn on <strong>Sync through iCloud Drive</strong> on each Mac, and your layouts, sizes and settings stay the same on all of them. A change on one applies to all, so the settings sync replaces are backed up; bring one back with Import. <strong>Export…</strong> saves your layouts, sizes and settings to a file, and <strong>Import…</strong> brings them in, adding to yours or replacing them.</li>
+        </ul>
+      </section>
+
+      <section id="keys">
+        <h2>Keyboard shortcuts</h2>
+        <p>The full list is in the app: <strong>Help ▸ Keyboard Shortcuts</strong> (<kbd>⌘</kbd><kbd>/</kbd>). The ones you'll use most:</p>
+        <ul>
+          <li><kbd>⇧</kbd><kbd>⌘</kbd><kbd>A</kbd> Add Artwork · <kbd>⌘</kbd><kbd>E</kbd> Export · <kbd>⌘</kbd><kbd>P</kbd> Print</li>
+          <li><kbd>⌘</kbd><kbd>1</kbd>–<kbd>4</kbd> Sheet, Size and Copies, Bleed and Spacing, Crop Marks · <kbd>⇧</kbd><kbd>⌘</kbd><kbd>L</kbd> Landscape</li>
+          <li><kbd>⌘</kbd><kbd>+</kbd> / <kbd>⌘</kbd><kbd>−</kbd> Zoom · <kbd>⌘</kbd><kbd>0</kbd> Zoom to Fit · pinch to zoom</li>
+          <li><kbd>⌥</kbd><kbd>⌘</kbd><kbd>L</kbd> Artwork List · <kbd>⌥</kbd><kbd>⌘</kbd><kbd>M</kbd> Messages · <kbd>⌃</kbd><kbd>⌘</kbd><kbd>U</kbd> Switch Units</li>
+          <li><kbd>⌥</kbd><kbd>⌘</kbd><kbd>→</kbd> / <kbd>⌥</kbd><kbd>⌘</kbd><kbd>←</kbd> Next / Previous Sheet</li>
+        </ul>
+        <p>Everything in the settings bar is also in the Layout menu. To Tab to every button, turn on <strong>System Settings ▸ Keyboard ▸ Keyboard navigation</strong>.</p>
+      </section>
+
+      <section id="updating">
+        <h2>Updating and uninstalling</h2>
+        <div class="cmd"><pre>brew upgrade --cask repeat-and-crop</pre></div>
+        <p>Or download the latest release and replace the app in Applications. If you update while the app is open, it asks you to reopen it before adding more artwork.</p>
+        <div class="cmd" id="uninstalling"><pre>brew uninstall --cask repeat-and-crop</pre></div>
+        <p>Add <code>--zap</code> to also remove your settings, sizes and layouts. Without Homebrew, move the app to the Trash. Your projects are yours and stay where you saved them.</p>
+      </section>
+    </div>
+
+    <!-- Command line -->
+    <div class="part" id="command-line">
+      <p class="part-title">Command line</p>
+
+      <section id="cli-start">
+        <h2>Running it</h2>
+        <p>The same engine runs in Terminal as <code>repeatcrop</code> (or <code>rnc</code>), installed with the <a href="#install">Mac app</a>. It makes the same PDF the app does, from the same options and the same project files. It never asks questions, opens windows or uses the network, so scripts and AI agents can run it too.</p>
+        <div class="cmd"><pre>repeatcrop card.png --size 85x55 --bleed 3 --bleed-around -o sheet.pdf</pre></div>
+        <div class="cmd"><pre>repeatcrop a.pdf b.pdf --per-sheet 8 --marks outer,inner -o sheet.pdf</pre></div>
+        <div class="cmd"><pre>repeatcrop card.png --layout "Business cards" -o sheet.pdf</pre></div>
+        <div class="cmd"><pre>repeatcrop --project job.repeatcrop --format png --dpi 300 -o sheet.png</pre></div>
+        <ul>
+          <li>Every setting is a plain option, and sizes take names like <code>--sheet A4</code> or <code>--size "Business card"</code>.</li>
+          <li><code>--layout-json</code> and <code>--marks-json</code> print the layout and the crop marks as JSON, so a program can check the result before writing anything.</li>
+          <li>Warnings (low resolution, a file that can't be read) go to stderr as <code>warning: CODE</code>, and <code>--strict</code> turns them into exit code 1.</li>
+          <li><code>--save-project</code> writes a project you can open and finish in the app, and <code>--project</code> runs one you saved in the app.</li>
+        </ul>
+        <div class="note"><strong>Bleed</strong><span>By default the bleed is inside <code>--size</code>: <code>--size 85x55 --bleed 3</code> gives cards cut at 79 × 49 mm. Add <code>--bleed-around</code> to cut them at 85 × 55 mm with the bleed outside.</span></div>
+      </section>
+
+      <section id="cli-options">
+        <h2>Options</h2>
+        <ul>
+          <li><code>--sheet A4|210x297</code>, <code>--landscape</code>, <code>--margin 10</code>, <code>--gap 4[,4]</code>, <code>--no-center</code></li>
+          <li><code>--size 85x55</code> or <code>--per-sheet 8 [--max 85x55]</code>, <code>--no-rotate</code>, <code>--fit cover|contain</code></li>
+          <li><code>--bleed 3 [--bleed-around] [--bleed-proportional]</code>, <code>--background '#RRGGBB'|none</code></li>
+          <li><code>--copies auto|fill|N</code> (N of each artwork)</li>
+          <li><code>--marks outer,inner|none</code>, <code>--mark-style item|edge</code>: <code>outer</code> with <code>item</code> marks the corners of every item, with <code>edge</code> the page edges for a guillotine; <code>inner</code> adds crosses where items meet. <code>--mark-offset</code>, <code>--mark-length</code>, <code>--cross-size</code>, <code>--mark-weight</code>, <code>--mark-color '#000'|auto</code>, <code>--mark-outline</code></li>
+          <li><code>--layout NAME</code> starts from a saved layout</li>
+          <li><code>--format pdf|pdf-small|png|jpeg|tiff</code>, <code>--dpi 300</code></li>
+          <li><code>--save-project FILE</code>, <code>--layout-json</code>, <code>--marks-json</code>, <code>--strict</code>, <code>--validate FILE</code></li>
+        </ul>
+        <p>Lengths are millimetres unless they end in <code>in</code> (<code>3.5x2in</code>). Sizes also take a preset name, like <code>--sheet "US Letter"</code>. Run <code>repeatcrop --help</code> for every option. Exit codes: 0 done, 1 warnings with <code>--strict</code>, 2 invalid input.</p>
+      </section>
+
+      <section id="cli-presets">
+        <h2>Presets and layouts</h2>
+        <div class="cmd"><pre>repeatcrop presets list [sheets|artwork|layouts]
 repeatcrop presets add sheet "My card stock" 230x330
 repeatcrop presets add layout "Business cards" --sheet A4 --size 85x55 --bleed 3
 repeatcrop presets default layout "Business cards"
 repeatcrop presets export settings.json</pre></div>
-      <p>The command line and the app share your sizes and layouts. Run <code>repeatcrop --help</code> for every option. Exit codes: 0 done, 1 warnings with <code>--strict</code>, 2 invalid input.</p>
-    </section>
+        <p>The command line and the app share your sizes and layouts.</p>
+      </section>
 
-    <section id="updating">
-      <h2>Updating</h2>
-      <div class="cmd"><pre>brew upgrade --cask repeat-and-crop</pre></div>
-      <p>Or download the latest release and replace the app in Applications. If you update while the app is open, it asks you to reopen it before adding more artwork.</p>
-    </section>
+      <section id="claude">
+        <h2>With Claude Code</h2>
+        <p><a href="https://claude.com/claude-code">Claude Code</a> runs commands on your Mac, so it can use <code>repeatcrop</code> for you: point it at your artwork and say what you want printed. It works the same in the terminal, in the Claude desktop app's Code tab and in your editor.</p>
+        <h3>1. Install the app</h3>
+        <p><a href="#install">Install with Homebrew</a>, so <code>repeatcrop</code> is on your PATH.</p>
+        <h3>2. Add the skill</h3>
+        <p>A <em>skill</em> is a short guide that Claude Code reads when a task needs it. This one teaches it the options and the traps: "85 × 55 cards with 3 mm bleed" means the cut size, and "for my guillotine" means marks at the page edges. Claude can run <code>repeatcrop</code> without it, but gets those wrong more often.</p>
+        <div class="cmd"><pre>mkdir -p ~/.claude/skills/repeatcrop
+curl -fsSL -o ~/.claude/skills/repeatcrop/SKILL.md \
+  https://raw.githubusercontent.com/tombigel/RepeatAndCrop/main/skills/repeatcrop/SKILL.md</pre></div>
+        <p>To use it in one project only, put it in that project's <code>.claude/skills/repeatcrop/</code> folder instead. You can <a href="https://github.com/tombigel/RepeatAndCrop/blob/main/skills/repeatcrop/SKILL.md">read it on GitHub</a> first.</p>
+        <h3>3. Let it run without asking (optional)</h3>
+        <p>Claude Code asks before running a command. To allow <code>repeatcrop</code> every time, add it to <code>~/.claude/settings.json</code>:</p>
+        <div class="cmd"><pre>{
+  "permissions": {
+    "allow": ["Bash(repeatcrop:*)"]
+  }
+}</pre></div>
+        <h3>4. Ask</h3>
+        <p>Start Claude Code in the folder with your artwork and ask in your own words:</p>
+        <div class="cmd prompt"><pre data-copy="Make me a print-ready PDF with 50 of each card in front.png and back.png, 85 × 55 mm finished, 3 mm bleed, on A4, with crop marks for my guillotine.">Make me a print-ready PDF with 50 of each card in front.png and back.png, 85 × 55 mm finished, 3 mm bleed, on A4, with crop marks for my guillotine.</pre></div>
+        <p>It checks the layout first, then writes the file and tells you what it made (here: 100 cards on 13 A4 sheets):</p>
+        <div class="cmd"><pre><span class="c"># what Claude runs</span>
+repeatcrop front.png back.png --sheet A4 --size 85x55 \
+  --bleed 3 --bleed-around --copies 50 \
+  --marks outer --mark-style edge --layout-json
+repeatcrop front.png back.png --sheet A4 --size 85x55 \
+  --bleed 3 --bleed-around --copies 50 \
+  --marks outer --mark-style edge --strict -o cards.pdf</pre></div>
+        <p>Say you print double-sided, and it makes the fronts and the backs as separate files that line up. It tells you when an image is too small to print sharp at that size. Ask it to save a project too, and you can open the job in the app to check it or change it by hand.</p>
+      </section>
+    </div>
 
-    <section id="uninstalling">
-      <h2>Uninstalling</h2>
-      <div class="cmd"><pre>brew uninstall --cask repeat-and-crop</pre></div>
-      <p>Add <code>--zap</code> to also remove your settings, sizes and layouts. Without Homebrew, move the app to the Trash. Your projects are yours and stay where you saved them.</p>
-    </section>
+    <!-- Web app -->
+    <div class="part" id="web">
+      <p class="part-title">Web app</p>
 
-    <section id="privacy">
-      <h2>Privacy</h2>
-      <p>Repeat &amp; Crop makes no network connections. Your artwork never leaves your Mac. Files are opened in a separate, locked-down process, so a broken or hostile file can't take the app down. Settings sync uses your own iCloud Drive, only if you turn it on.</p>
-    </section>
+      <section id="web-start">
+        <h2>Getting started</h2>
+        <p>Open <a href="https://tombigel.github.io/repeat-and-crop-web/">the web app</a> in any modern browser; there's nothing to install. It's free, and it runs entirely on your device: your artwork is never uploaded.</p>
+        <picture class="doc-shot">
+          <source srcset="assets/web-app-dark.png" media="(prefers-color-scheme: dark)">
+          <img class="shot framed" src="assets/web-app-light.png" width="1800" height="1125" loading="lazy"
+               alt="The web app: the settings panel on the left with the result, three artworks, and the sheet and size settings; an A4 sheet with nine business cards in three designs and crop marks on the right.">
+        </picture>
+        <ol>
+          <li>Drop JPEG, PNG or PDF files on the page, or click <strong>choose files</strong>. SVG isn't supported here: export it as PDF or PNG, or use the Mac app.</li>
+          <li>Set the sheet, the size and copies, bleed and spacing, and crop marks in the panel on the left. The sheets update as you go.</li>
+          <li>Click <strong>Download PDF</strong>.</li>
+        </ol>
+        <p>Click the project name at the top to rename it; the files you save and download take its name.</p>
+      </section>
 
-    <section id="build">
-      <h2>Building from source</h2>
-      <p>You need the Xcode command line tools. There's no Xcode project; the app and the command line are one Swift binary.</p>
-      <div class="cmd"><pre>git clone --recurse-submodules https://github.com/tombigel/RepeatAndCrop.git
+      <section id="web-panel">
+        <h2>The panel</h2>
+        <p>The panel follows the Mac app's settings bar, in the same order and with the same names: <a href="#sheet">Sheet</a>, <a href="#size">Size and count</a>, <a href="#bleed">Bleed and spacing</a> and <a href="#marks">Crop marks</a>. Above them, <strong>Result</strong> shows how many sheets and copies you'll get and the cut size, and <strong>Artwork</strong> lists your files. To give a design its own number of copies, type it in the design's row; leave it at <em>auto</em> to share the sheet.</p>
+      </section>
+
+      <section id="web-download">
+        <h2>Download PDF</h2>
+        <p><strong>Download PDF</strong> makes one print-ready PDF with every sheet, at the exact sheet size. Your artwork goes in at full quality: JPEG unchanged, PNG lossless, PDF pages as vectors. Nothing is compressed or resampled. Print it at 100% scale.</p>
+      </section>
+
+      <section id="web-projects">
+        <h2>Projects and layouts</h2>
+        <ul>
+          <li><strong>Save</strong> downloads a <code>.repeatcrop</code> project with your settings and artwork, and <strong>Open…</strong> opens one. Projects from the Mac app open here, and yours open there.</li>
+          <li><strong>Layouts</strong>, at the bottom of the panel, keeps your settings under a name in this browser. Its <strong>⋯</strong> menu applies, saves, renames and deletes layouts, chooses the default, and exports or imports them as a file the Mac app reads too.</li>
+        </ul>
+        <p>The Mac app's extras, such as pages at another size or placing by hand, aren't edited here, but a project that uses them still opens and downloads as it was made.</p>
+      </section>
+
+      <section id="web-keys">
+        <h2>Zoom, keys and appearance</h2>
+        <ul>
+          <li>Pinch on a trackpad or touch screen to zoom around your fingers.</li>
+          <li><kbd>⌥</kbd><kbd>⌘</kbd><kbd>+</kbd> / <kbd>⌥</kbd><kbd>⌘</kbd><kbd>−</kbd> zoom in and out, and <kbd>⌥</kbd><kbd>⌘</kbd><kbd>0</kbd> fits the sheet (<kbd>Ctrl</kbd><kbd>Alt</kbd> on Windows and Linux). <kbd>⌘</kbd><kbd>+</kbd> stays the browser's own zoom.</li>
+          <li><kbd>Tab</kbd> moves between controls, and <kbd>Esc</kbd> closes a menu or dialog.</li>
+        </ul>
+        <p>The <strong>⋯</strong> menu at the top right chooses light, dark or the system's appearance, and links to these docs, the keyboard shortcuts, the Mac app and bug reports. The app icon at the top left opens the welcome window again.</p>
+        <picture class="doc-shot">
+          <source srcset="assets/web-welcome-dark.png" media="(prefers-color-scheme: dark)">
+          <img class="shot framed" src="assets/web-welcome-light.png" width="1800" height="1125" loading="lazy"
+               alt="The web app's welcome window: what the app does, what the Mac app adds, a note that artwork never leaves the device, a Don't show this again box and a Start button.">
+        </picture>
+      </section>
+
+      <section id="web-limits">
+        <h2>Limits</h2>
+        <p>To stay quick in a browser, the web app takes up to 20 files, 20 MB each and 100 MB in all; images up to 50 megapixels each and 200 in all; PDFs up to 20 pages. For bigger jobs, use the Mac app.</p>
+      </section>
+    </div>
+
+    <!-- Developers -->
+    <div class="part" id="dev">
+      <p class="part-title">Developers</p>
+
+      <section id="spec">
+        <h2>The spec</h2>
+        <p>Repeat &amp; Crop is defined by an open specification, <a href="https://github.com/tombigel/repeat-and-crop-spec">tombigel/repeat-and-crop-spec</a>: the project file, how sizes resolve, the layout and crop-mark algorithms, the PDF rules, the command line, presets and the security limits, with JSON Schemas and conformance fixtures.</p>
+        <p>The Mac app and the web app implement it separately and share no code; both pass every fixture. To write your own implementation, add the spec as a git submodule and run its fixtures through your layout and marks. <code>repeatcrop --layout-json</code> and <code>--marks-json</code> give you a reference to compare with.</p>
+      </section>
+
+      <section id="build">
+        <h2>Building the Mac app</h2>
+        <p>You need the Xcode command line tools. There's no Xcode project; the app and the command line are one Swift binary.</p>
+        <div class="cmd"><pre>git clone --recurse-submodules https://github.com/tombigel/RepeatAndCrop.git
 cd RepeatAndCrop
 ./Tests/run.sh
 ./build.sh</pre></div>
-      <p>See <a href="https://github.com/tombigel/RepeatAndCrop/blob/main/DEVELOPMENT.md">DEVELOPMENT.md</a> for details.</p>
-    </section>
+        <p>See <a href="https://github.com/tombigel/RepeatAndCrop/blob/main/DEVELOPMENT.md">DEVELOPMENT.md</a> for releasing and the rest.</p>
+      </section>
+
+      <section id="contributing">
+        <h2>Contributing</h2>
+        <ul>
+          <li><strong>Bugs and ideas:</strong> <a href="https://github.com/tombigel/RepeatAndCrop/issues/new?template=bug_report.yml">report a bug</a> or <a href="https://github.com/tombigel/RepeatAndCrop/issues/new?template=feature_request.yml">suggest a feature</a>, for the Mac app, the command line or the web app.</li>
+          <li><strong>Behaviour changes start in the spec:</strong> a pull request to the spec repository that changes the text, the schemas and the fixtures together. The apps follow it.</li>
+          <li><strong>The Mac app</strong> takes pull requests. Keep the core (sizes, layout, marks) free of AppKit, and run <code>./Tests/run.sh</code> before you send one.</li>
+          <li><strong>Security issues:</strong> see <a href="https://github.com/tombigel/RepeatAndCrop/blob/main/SECURITY.md">SECURITY.md</a>, and please don't open a public issue.</li>
+        </ul>
+      </section>
+    </div>
   </main>
 </div>
 

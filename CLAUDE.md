@@ -33,6 +33,8 @@ BUILD_ONLY=1 ./build.sh          # build into build/
 
 Code review fixes (3 Dec 2026): artwork checks wait for a slot without holding a thread (an `actor` limit; helper and pipes on their own threads), env budgets can only lower limits, the spare untitled window closes only at launch (`AppLaunch`), Link to the File Instead only sniffs, Print/Export use the project's window, ⌘⌫ in a text field deletes text, the status timer stops with its window, sync reads its file once, Open in New Tab arms only after files are chosen, size lists refresh on `.settingsChanged`; `EdgeColor` draws only JPEG/PNG (never PDF/SVG in the app); menu and popover switches share `Project` properties (`isLandscape`, `fitAll`, `bleedInside`, …).
 
+Docs (3 Dec 2026): `docs/docs.html` has five parts, each a deep-link target: `#general` (concepts shared by all three: sheet, size, bleed, marks, layouts, projects, privacy), `#mac` (Help menu, toolbar ? and the Help window open it: `Credits.docs()` defaults to `"mac"`), `#command-line` (named in `--help`; `#claude` sets up Claude Code), `#web` (the web app's Docs links), `#dev` (spec, building, contributing). Screenshots come in light and dark (`<picture>` with a `prefers-color-scheme: dark` source): `mac-size-*`/`mac-marks-*` from `REPEATCROP_OPEN_POPOVER` + `screencapture -o -l`, cropped; `web-app-*`/`web-welcome-*` from headless Chrome. `skills/repeatcrop/SKILL.md` is the Claude Code skill for the CLI (installed by `curl` from `main`, so keep it on main); it was tested with fresh agents with and without it: without it they got the bleed (inside by default) and guillotine marks (`--mark-style edge`) wrong.
+
 ## Next
 
 1. UX review with the user (features done: everything in the UX direction tab).

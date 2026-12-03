@@ -13,8 +13,11 @@ enum CLI {
       --sheet A4|210x297     --landscape       --margin 10     --gap 4[,4]   --no-center
       --size 85x55 | --per-sheet 8 [--max 85x55]
       --bleed 3 [--bleed-around] [--bleed-proportional]   --no-rotate   --fit cover|contain
-      --copies auto|fill|N
+                             bleed is inside --size unless --bleed-around adds it outside
+      --copies auto|fill|N   N copies of each artwork
       --marks outer,inner|none   --mark-style item|edge   --mark-offset 2
+                             outer: corner marks (item) or page-edge marks for a guillotine (edge)
+                             inner: crosses where items meet
       --mark-length 5   --cross-size 6   --mark-weight 0.25   --mark-color '#000'|auto
       --mark-outline          --background '#RRGGBB'|none
       --layout NAME          start from a layout preset
@@ -42,6 +45,7 @@ enum CLI {
 
     Lengths are mm unless they end in "in" (3.5in, 3.5x2in).
     Exit codes: 0 done, 1 warnings with --strict, 2 invalid input or failure.
+    Docs: https://tombigel.github.io/RepeatAndCrop/docs.html#command-line
     """
 
     struct Failure: Error {

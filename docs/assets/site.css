@@ -335,3 +335,15 @@ footer nav { display: flex; gap: 18px; flex-wrap: wrap; }
 }
 .stage.s-instant * { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .stage * { transition: none !important; } }
+
+/* Docs parts (General, Mac app, Command line, Web app, Developers) and screenshots in them */
+.part { margin-top: 64px; }
+.doc .part:first-of-type { margin-top: 8px; }
+.part-title { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-text); margin: 0 0 12px; padding-top: 20px; border-top: 2px solid var(--accent); }
+.doc-shot { display: block; margin: 8px 0 28px; }
+.shots { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 8px 0 28px; }
+.shot.framed { border: 1px solid var(--line); }
+@media (max-width: 600px) { .shots { grid-template-columns: 1fr; } }
+.toc > ol > li + li { margin-top: 10px; }
+.toc > ol > li > a { color: var(--text); font-weight: 600; }
+.cmd.prompt pre { white-space: pre-wrap; }
