@@ -67,6 +67,7 @@ if (stage) {
   // Points the cursor's tip at an element of the drawn window, whatever the stage's shape.
   const to = (sel) => {
     const s = stage.getBoundingClientRect(), r = stage.querySelector(sel).getBoundingClientRect();
+    if (!s.width) return;   // its tab is hidden
     at(`${((r.left + r.width * 0.55 - s.left) / s.width) * 100}%`, `${((r.top + r.height * 0.55 - s.top) / s.height) * 100}%`);
   };
   const files = (x, y) => { stage.style.setProperty('--fx', x); stage.style.setProperty('--fy', y); };
@@ -134,3 +135,36 @@ if (stage) {
   toggle?.addEventListener('click', () => setPaused(!paused));
   if (reduce.matches) { paused = true; toggle.querySelector('span').textContent = 'Play'; still(); } else play(run);
 }
+
+// Tabs (the home page's hero): click or arrow keys switch panels.
+document.querySelectorAll('[data-tabs]').forEach((box) => {
+  const tabs = [...box.querySelectorAll('[role="tab"]')];
+  const select = (tab) => {
+    tabs.forEach((t) => {
+      const on = t === tab;
+      t.setAttribute('aria-selected', on);
+      t.tabIndex = on ? 0 : -1;
+      const panel = document.getElementById(t.getAttribute('aria-controls'));
+      panel.hidden = !on;
+      panel.classList.remove('shown');
+      if (on) { void panel.offsetWidth; panel.classList.add('shown'); }   // replay its entrance
+    });
+  };
+  // A link to #mac, #web or #ai (or #agents) opens that tab.
+  const fromHash = () => {
+    const id = location.hash.slice(1) === 'agents' ? 'ai' : location.hash.slice(1);
+    const tab = tabs.find((t) => t.getAttribute('aria-controls') === id);
+    if (tab) select(tab);
+  };
+  addEventListener('hashchange', fromHash);
+  fromHash();
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => select(tab));
+    tab.addEventListener('keydown', (e) => {
+      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!d) return;
+      const next = tabs[(i + d + tabs.length) % tabs.length];
+      select(next); next.focus(); e.preventDefault();
+    });
+  });
+});

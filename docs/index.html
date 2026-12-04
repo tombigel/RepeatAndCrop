@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Repeat &amp; Crop — fill a sheet with your artwork, ready to print and cut</title>
-<meta name="description" content="A Mac app and free web app for printing cards, stickers and labels: drop in your artwork and get a print-ready PDF with as many copies as fit, bleed and crop marks.">
+<meta name="description" content="Print cards, stickers and labels: drop in your artwork and get a print-ready PDF with as many copies as fit, bleed and crop marks. A Mac app, a free web app, and a command line for Claude Code, Codex and other AI agents.">
 <meta property="og:title" content="Repeat &amp; Crop">
-<meta property="og:description" content="Fill a sheet with your artwork, add bleed and crop marks, export a print-ready PDF. Three clicks.">
+<meta property="og:description" content="Fill a sheet with your artwork, add bleed and crop marks, export a print-ready PDF. On your Mac, in your browser, or by asking your AI agent.">
 <meta property="og:image" content="https://tombigel.github.io/RepeatAndCrop/assets/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
@@ -22,8 +22,6 @@
     <a class="brand" href="./"><img src="assets/icon.png" alt="">Repeat &amp; Crop</a>
     <nav aria-label="Site">
       <a href="docs.html">Docs</a>
-      <a href="https://tombigel.github.io/repeat-and-crop-web/" target="repeat-and-crop-web">Web version</a>
-      <a href="docs.html#command-line" aria-label="Command line"><span class="long">Command line</span><span class="short">CLI</span></a>
       <a href="https://github.com/tombigel/RepeatAndCrop">GitHub</a>
     </nav>
   </div>
@@ -34,62 +32,125 @@
     <img class="icon" src="assets/icon.png" alt="Repeat &amp; Crop app icon">
     <h1>Repeat &amp; Crop</h1>
     <p class="tagline">Fill a sheet with your artwork. Print it. Cut it.</p>
-    <p class="lede">A Mac app for printing cards, stickers, labels and anything else you cut from a sheet. Drop in your artwork and it lays out as many copies as fit, adds <strong>bleed</strong> and <strong>crop marks</strong>, and makes a PDF at the exact sheet size, ready for a guillotine or scissors.</p>
-    <div class="actions">
-      <a class="btn btn-primary" href="https://github.com/tombigel/RepeatAndCrop/releases/latest">Download for Mac</a>
-      <a class="btn btn-ghost" href="docs.html">Read the docs</a>
-    </div>
-    <div class="cmd"><pre>brew tap tombigel/tap
-brew trust tombigel/tap
-brew install --cask repeat-and-crop</pre></div>
-    <p class="req">Free and open source · macOS 14 or later · Apple Silicon and Intel · Signed and notarized</p>
-    <p class="req">Not on a Mac? <a href="https://tombigel.github.io/repeat-and-crop-web/" target="repeat-and-crop-web">Try the free web version</a>: a simpler Repeat &amp; Crop that runs in your browser.</p>
-  </section>
-
-  <section class="demo-section wrap" aria-labelledby="demo-title">
-    <h2 id="demo-title" class="skip">The app</h2>
-    <div class="demo-frame">
-      <div class="stage" role="img" aria-label="Animation: three card designs are dropped on an empty sheet and eight cards fill it; bleed is added, crop marks appear along the page edges and then around each card, and the sheet is exported as a PDF.">
-        <div class="win" aria-hidden="true">
-          <div class="w-top">
-            <span class="w-lights"><i></i><i></i><i></i></span>
-            <b>Business cards</b>
-            <span class="w-tools"><span>Print</span><span class="w-export">Export</span></span>
+    <p class="lede">For cards, stickers, labels and anything else you cut from a sheet. Drop in your artwork and get as many copies as fit, with <strong>bleed</strong> and <strong>crop marks</strong>, in a PDF at the exact sheet size, ready for a guillotine or scissors. On your Mac, in your browser, or by asking an AI agent.</p>
+    <div class="get" data-tabs>
+      <div class="tabs" role="tablist" aria-label="Ways to use Repeat &amp; Crop">
+        <button type="button" role="tab" id="t-mac" aria-controls="mac" aria-selected="true">Install on Mac</button>
+        <button type="button" role="tab" id="t-web" aria-controls="web" aria-selected="false" tabindex="-1">Web app</button>
+        <button type="button" role="tab" id="t-ai" aria-controls="ai" aria-selected="false" tabindex="-1">AI on Mac</button>
+      </div>
+      <div class="panel" role="tabpanel" id="mac" aria-labelledby="t-mac">
+        <div class="demo-frame">
+          <div class="stage" role="img" aria-label="Animation: three card designs are dropped on an empty sheet and eight cards fill it; bleed is added, crop marks appear along the page edges and then around each card, and the sheet is exported as a PDF.">
+            <div class="win" aria-hidden="true">
+              <div class="w-top">
+                <span class="w-lights"><i></i><i></i><i></i></span>
+                <b>Business cards</b>
+                <span class="w-tools"><span>Print</span><span class="w-export">Export</span></span>
+              </div>
+              <div class="w-canvas">
+                <div class="sheet">
+                  <span class="drop">Drop artwork here</span>
+              <span class="c" style="--x:8.571%;--y:10.943%;--i:0"><img src="assets/cards/fern.svg" alt=""></span>
+              <span class="c" style="--x:50.952%;--y:10.943%;--i:1"><img src="assets/cards/sun.svg" alt=""></span>
+              <span class="c" style="--x:8.571%;--y:30.808%;--i:2"><img src="assets/cards/wave.svg" alt=""></span>
+              <span class="c" style="--x:50.952%;--y:30.808%;--i:3"><img src="assets/cards/fern.svg" alt=""></span>
+              <span class="c" style="--x:8.571%;--y:50.673%;--i:4"><img src="assets/cards/sun.svg" alt=""></span>
+              <span class="c" style="--x:50.952%;--y:50.673%;--i:5"><img src="assets/cards/wave.svg" alt=""></span>
+              <span class="c" style="--x:8.571%;--y:70.539%;--i:6"><img src="assets/cards/fern.svg" alt=""></span>
+              <span class="c" style="--x:50.952%;--y:70.539%;--i:7"><img src="assets/cards/sun.svg" alt=""></span>
+                  <svg class="marks" viewBox="0 0 210 297" preserveAspectRatio="none"><path d="M18 20V28 M18 269.5V277.5 M103 20V28 M103 269.5V277.5 M107 20V28 M107 269.5V277.5 M192 20V28 M192 269.5V277.5 M8 32.5H14 M196 32.5H202 M8 87.5H14 M196 87.5H202 M8 91.5H14 M196 91.5H202 M8 146.5H14 M196 146.5H202 M8 150.5H14 M196 150.5H202 M8 205.5H14 M196 205.5H202 M8 209.5H14 M196 209.5H202 M8 264.5H14 M196 264.5H202"/></svg>
+                  <svg class="marks marks-item" viewBox="0 0 210 297" preserveAspectRatio="none"><path d="M18 31.7V28.7 M17.2 32.5H14.2 M18 88.3V91.3 M17.2 87.5H14.2 M103 31.7V28.7 M103.8 32.5H106.8 M103 88.3V91.3 M103.8 87.5H106.8 M18 90.7V87.7 M17.2 91.5H14.2 M18 147.3V150.3 M17.2 146.5H14.2 M103 90.7V87.7 M103.8 91.5H106.8 M103 147.3V150.3 M103.8 146.5H106.8 M18 149.7V146.7 M17.2 150.5H14.2 M18 206.3V209.3 M17.2 205.5H14.2 M103 149.7V146.7 M103.8 150.5H106.8 M103 206.3V209.3 M103.8 205.5H106.8 M18 208.7V205.7 M17.2 209.5H14.2 M18 265.3V268.3 M17.2 264.5H14.2 M103 208.7V205.7 M103.8 209.5H106.8 M103 265.3V268.3 M103.8 264.5H106.8 M107 31.7V28.7 M106.2 32.5H103.2 M107 88.3V91.3 M106.2 87.5H103.2 M192 31.7V28.7 M192.8 32.5H195.8 M192 88.3V91.3 M192.8 87.5H195.8 M107 90.7V87.7 M106.2 91.5H103.2 M107 147.3V150.3 M106.2 146.5H103.2 M192 90.7V87.7 M192.8 91.5H195.8 M192 147.3V150.3 M192.8 146.5H195.8 M107 149.7V146.7 M106.2 150.5H103.2 M107 206.3V209.3 M106.2 205.5H103.2 M192 149.7V146.7 M192.8 150.5H195.8 M192 206.3V209.3 M192.8 205.5H195.8 M107 208.7V205.7 M106.2 209.5H103.2 M107 265.3V268.3 M106.2 264.5H103.2 M192 208.7V205.7 M192.8 209.5H195.8 M192 265.3V268.3 M192.8 264.5H195.8"/></svg>
+                </div>
+                <div class="pop"><b></b><span></span></div>
+                <div class="list"><span class="l-page"><i>✓</i>Page edges</span><span class="l-item"><i>✓</i>Around each item</span><span><i>✓</i>Crosses over the items</span></div>
+                <div class="bar">
+                  <span class="b-sheet"><svg viewBox="0 0 18 18"><path d="M4 1.75h7l3 3v11.5H4z M11 1.75v3h3"/></svg></span>
+                  <span class="b-size"><svg viewBox="0 0 18 18"><rect x="2.5" y="3.5" width="5.5" height="4" rx="1"/><rect x="10" y="3.5" width="5.5" height="4" rx="1"/><rect x="2.5" y="10.5" width="5.5" height="4" rx="1"/><rect x="10" y="10.5" width="5.5" height="4" rx="1"/></svg></span>
+                  <span class="b-bleed"><svg viewBox="0 0 18 18"><rect x="5" y="5" width="8" height="8" rx="1"/><rect x="2" y="2" width="14" height="14" rx="2" stroke-dasharray="2 2"/></svg></span>
+                  <span class="b-marks"><svg viewBox="0 0 18 18"><path d="M5 1.5v4M1.5 5h4M13 1.5v4M16.5 5h-4M5 16.5v-4M1.5 13h4M13 16.5v-4M16.5 13h-4"/></svg></span>
+                </div>
+              </div>
+            </div>
+            <div class="files" aria-hidden="true"><img src="assets/cards/fern.svg" alt=""><img src="assets/cards/sun.svg" alt=""><img src="assets/cards/wave.svg" alt=""></div>
+            <svg class="cursor" viewBox="0 0 24 34" aria-hidden="true"><path d="M2 2v26l7-6.5 4.6 10.3 4.4-2-4.5-10H22z" fill="#000" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
+            <div class="toast" aria-hidden="true">Exported “Business cards.pdf”</div>
           </div>
-          <div class="w-canvas">
-            <div class="sheet">
-              <span class="drop">Drop artwork here</span>
-          <span class="c" style="--x:8.571%;--y:10.943%;--i:0"><img src="assets/cards/fern.svg" alt=""></span>
-          <span class="c" style="--x:50.952%;--y:10.943%;--i:1"><img src="assets/cards/sun.svg" alt=""></span>
-          <span class="c" style="--x:8.571%;--y:30.808%;--i:2"><img src="assets/cards/wave.svg" alt=""></span>
-          <span class="c" style="--x:50.952%;--y:30.808%;--i:3"><img src="assets/cards/fern.svg" alt=""></span>
-          <span class="c" style="--x:8.571%;--y:50.673%;--i:4"><img src="assets/cards/sun.svg" alt=""></span>
-          <span class="c" style="--x:50.952%;--y:50.673%;--i:5"><img src="assets/cards/wave.svg" alt=""></span>
-          <span class="c" style="--x:8.571%;--y:70.539%;--i:6"><img src="assets/cards/fern.svg" alt=""></span>
-          <span class="c" style="--x:50.952%;--y:70.539%;--i:7"><img src="assets/cards/sun.svg" alt=""></span>
-              <svg class="marks" viewBox="0 0 210 297" preserveAspectRatio="none"><path d="M18 20V28 M18 269.5V277.5 M103 20V28 M103 269.5V277.5 M107 20V28 M107 269.5V277.5 M192 20V28 M192 269.5V277.5 M8 32.5H14 M196 32.5H202 M8 87.5H14 M196 87.5H202 M8 91.5H14 M196 91.5H202 M8 146.5H14 M196 146.5H202 M8 150.5H14 M196 150.5H202 M8 205.5H14 M196 205.5H202 M8 209.5H14 M196 209.5H202 M8 264.5H14 M196 264.5H202"/></svg>
-              <svg class="marks marks-item" viewBox="0 0 210 297" preserveAspectRatio="none"><path d="M18 31.7V28.7 M17.2 32.5H14.2 M18 88.3V91.3 M17.2 87.5H14.2 M103 31.7V28.7 M103.8 32.5H106.8 M103 88.3V91.3 M103.8 87.5H106.8 M18 90.7V87.7 M17.2 91.5H14.2 M18 147.3V150.3 M17.2 146.5H14.2 M103 90.7V87.7 M103.8 91.5H106.8 M103 147.3V150.3 M103.8 146.5H106.8 M18 149.7V146.7 M17.2 150.5H14.2 M18 206.3V209.3 M17.2 205.5H14.2 M103 149.7V146.7 M103.8 150.5H106.8 M103 206.3V209.3 M103.8 205.5H106.8 M18 208.7V205.7 M17.2 209.5H14.2 M18 265.3V268.3 M17.2 264.5H14.2 M103 208.7V205.7 M103.8 209.5H106.8 M103 265.3V268.3 M103.8 264.5H106.8 M107 31.7V28.7 M106.2 32.5H103.2 M107 88.3V91.3 M106.2 87.5H103.2 M192 31.7V28.7 M192.8 32.5H195.8 M192 88.3V91.3 M192.8 87.5H195.8 M107 90.7V87.7 M106.2 91.5H103.2 M107 147.3V150.3 M106.2 146.5H103.2 M192 90.7V87.7 M192.8 91.5H195.8 M192 147.3V150.3 M192.8 146.5H195.8 M107 149.7V146.7 M106.2 150.5H103.2 M107 206.3V209.3 M106.2 205.5H103.2 M192 149.7V146.7 M192.8 150.5H195.8 M192 206.3V209.3 M192.8 205.5H195.8 M107 208.7V205.7 M106.2 209.5H103.2 M107 265.3V268.3 M106.2 264.5H103.2 M192 208.7V205.7 M192.8 209.5H195.8 M192 265.3V268.3 M192.8 264.5H195.8"/></svg>
-            </div>
-            <div class="pop"><b></b><span></span></div>
-            <div class="list"><span class="l-page"><i>✓</i>Page edges</span><span class="l-item"><i>✓</i>Around each item</span><span><i>✓</i>Crosses over the items</span></div>
-            <div class="bar">
-              <span class="b-sheet"><svg viewBox="0 0 18 18"><path d="M4 1.75h7l3 3v11.5H4z M11 1.75v3h3"/></svg></span>
-              <span class="b-size"><svg viewBox="0 0 18 18"><rect x="2.5" y="3.5" width="5.5" height="4" rx="1"/><rect x="10" y="3.5" width="5.5" height="4" rx="1"/><rect x="2.5" y="10.5" width="5.5" height="4" rx="1"/><rect x="10" y="10.5" width="5.5" height="4" rx="1"/></svg></span>
-              <span class="b-bleed"><svg viewBox="0 0 18 18"><rect x="5" y="5" width="8" height="8" rx="1"/><rect x="2" y="2" width="14" height="14" rx="2" stroke-dasharray="2 2"/></svg></span>
-              <span class="b-marks"><svg viewBox="0 0 18 18"><path d="M5 1.5v4M1.5 5h4M13 1.5v4M16.5 5h-4M5 16.5v-4M1.5 13h4M13 16.5v-4M16.5 13h-4"/></svg></span>
-            </div>
+          <div class="demo-caption">
+            <span>Three designs, 85 × 55 mm with 3 mm bleed, eight to an A4 sheet, crop marks at every cut.</span>
+            <button type="button" class="copy demo-toggle"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="4" y="3" width="3" height="10" rx="1"/><rect x="9" y="3" width="3" height="10" rx="1"/></svg><span>Pause</span></button>
           </div>
         </div>
-        <div class="files" aria-hidden="true"><img src="assets/cards/fern.svg" alt=""><img src="assets/cards/sun.svg" alt=""><img src="assets/cards/wave.svg" alt=""></div>
-        <svg class="cursor" viewBox="0 0 24 34" aria-hidden="true"><path d="M2 2v26l7-6.5 4.6 10.3 4.4-2-4.5-10H22z" fill="#000" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
-        <div class="toast" aria-hidden="true">Exported “Business cards.pdf”</div>
+        <div class="mac-split">
+          <div>
+            <h3>The full app for your Mac</h3>
+            <p class="req">Free and open source · macOS 14 or later · Apple Silicon and Intel · Signed and notarized</p>
+            <a class="btn btn-primary" href="https://github.com/tombigel/RepeatAndCrop/releases/latest">Download for Mac</a>
+          </div>
+          <div>
+            <p class="or">Or install with Homebrew</p>
+            <div class="cmd"><pre>brew tap tombigel/tap
+brew trust tombigel/tap
+brew install --cask repeat-and-crop</pre></div>
+          </div>
+        </div>
       </div>
-      <div class="demo-caption">
-        <span>Three designs, 85 × 55 mm with 3 mm bleed, eight to an A4 sheet, crop marks at every cut.</span>
-        <button type="button" class="copy demo-toggle"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="4" y="3" width="3" height="10" rx="1"/><rect x="9" y="3" width="3" height="10" rx="1"/></svg><span>Pause</span></button>
+      <div class="panel" role="tabpanel" id="web" aria-labelledby="t-web" hidden>
+        <div class="web-split">
+          <a class="web-thumb" href="https://tombigel.github.io/repeat-and-crop-web/" target="repeat-and-crop-web" tabindex="-1" aria-hidden="true">
+            <picture>
+              <source srcset="assets/web-app-dark.png" media="(prefers-color-scheme: dark)">
+              <img src="assets/web-app-light.png" width="1800" height="1125" loading="lazy" alt="">
+            </picture>
+            <span class="url">tombigel.github.io/repeat-and-crop-web</span>
+          </a>
+          <div>
+            <h3>Right here in your browser</h3>
+            <p>Free, on any computer, nothing to install. Your artwork never leaves your device.</p>
+            <ul class="chips pop-in">
+              <li style="--i:0">JPEG, PNG and PDF</li>
+              <li style="--i:1">Bleed and crop marks</li>
+              <li style="--i:2">Print-ready PDF</li>
+              <li style="--i:3">Opens Mac projects</li>
+            </ul>
+            <a class="btn btn-primary" href="https://tombigel.github.io/repeat-and-crop-web/" target="repeat-and-crop-web">Open the web app</a>
+          </div>
+        </div>
+        <div class="adds">
+          <span class="adds-title">The Mac app adds</span>
+          <ul class="chips chips-plus pop-in">
+            <li style="--i:4">SVG artwork</li>
+            <li style="--i:5">Print directly</li>
+            <li style="--i:6">Image export</li>
+            <li style="--i:7">Placing by hand</li>
+            <li style="--i:8">Pages at other sizes</li>
+            <li style="--i:9">iCloud sync</li>
+            <li style="--i:10"><a href="#ai">AI agents</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="panel" role="tabpanel" id="ai" aria-labelledby="t-ai" hidden>
+        <div class="chat" role="img" aria-label="Example: you ask for 50 of each card on A4 with crop marks for a guillotine; the agent runs repeatcrop and reports 100 cards on 13 A4 sheets.">
+          <div class="msg you" aria-hidden="true">Make me a print-ready PDF with 50 of each card in front.png and back.png, 85 × 55 mm finished, 3 mm bleed, on A4, with crop marks for my guillotine.</div>
+          <div class="reply">
+          <div class="msg dots" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="msg run" aria-hidden="true"><span class="cm"># checks the layout, then writes the file</span>
+repeatcrop front.png back.png --sheet A4 --size 85x55 \
+  --bleed 3 --bleed-around --copies 50 \
+  --marks outer --mark-style edge --strict -o cards.pdf</div>
+          </div>
+          <div class="msg agent" aria-hidden="true"><span class="file">PDF</span><span>Made <b>cards.pdf</b>: 100 cards on 13 A4 sheets, cut at 85 × 55 mm with 3 mm bleed, and crop marks along the page edges for your guillotine.</span></div>
+        </div>
+        <ol class="ai-steps">
+          <li><b>Install the Mac app</b><span>It comes with the <code>repeatcrop</code> command. <a href="#mac">Install on Mac</a></span></li>
+          <li><b>Add the skill</b><span>It teaches Claude Code and Codex the options and the traps.</span><div class="cmd"><pre>repeatcrop skill install</pre></div></li>
+          <li><b>Ask</b><span>Start the agent in the folder with your artwork and say what you want printed.</span></li>
+        </ol>
+        <p class="req">Only use Claude Code? <code>/plugin install repeatcrop --marketplace tombigel/RepeatAndCrop</code> · <a href="docs.html#agents">Set up your agent</a></p>
       </div>
     </div>
   </section>
+
 
   <section class="wrap" aria-label="Features">
     <div class="features">
@@ -119,9 +180,9 @@ brew install --cask repeat-and-crop</pre></div>
         <p>JPEG, PNG, PDF and SVG artwork is placed at its exact size and never resampled, so the PDF prints as sharp as your original files. You can also export a smaller PDF to send by email, or one image per sheet.</p>
       </div>
       <div class="card">
-        <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M12 15h5"/></svg></div>
-        <h3>A command line for scripts and AI agents</h3>
-        <p>Everything the app does also works as the <code>repeatcrop</code> command, with plain options and JSON output. A script, or an AI agent such as Claude Code or Codex, can lay out and export sheets for you and gets the same PDF as the app. <a href="docs.html#agents">Add the skill</a> that teaches agents the options: <code>repeatcrop&nbsp;skill&nbsp;install</code>.</p>
+        <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h11M4 7l3-3M4 7l3 3M20 17H9M20 17l-3-3M20 17l-3 3"/></svg></div>
+        <h3>The same result everywhere</h3>
+        <p>A <code>.repeatcrop</code> project or a saved layout opens in the Mac app, the web app and the command line, and gives the same sheets in each. All three follow an <a href="docs.html#spec">open spec</a>.</p>
       </div>
     </div>
   </section>
@@ -130,27 +191,14 @@ brew install --cask repeat-and-crop</pre></div>
     <div class="wrap">
       <h2 id="how">How it works</h2>
       <ol class="steps">
-        <li><h3>Add artwork</h3><p>Drop JPEG, PNG, PDF or SVG files on the window. One design fills the sheet; several get one each.</p></li>
-        <li><h3>Set it up</h3><p>The bar at the bottom holds the sheet, the size and copies, bleed and spacing, and crop marks.</p></li>
+        <li><h3>Add artwork</h3><p>Drop JPEG, PNG, PDF or SVG files on the app or the web page. One design fills the sheet; several get one each.</p></li>
+        <li><h3>Set it up</h3><p>Choose the sheet, the size and copies, bleed and spacing, and crop marks. The sheets update as you go.</p></li>
         <li><h3>Print or export</h3><p>Print at actual size, or export a PDF for a print shop. Then cut along the marks.</p></li>
       </ol>
       <p class="center"><a class="btn btn-ghost" href="docs.html">Read the full docs</a></p>
     </div>
   </section>
 
-  <section class="web-section wrap" aria-labelledby="web-title">
-    <div class="web-text">
-      <h2 id="web-title">Also in your browser</h2>
-      <p>Not on a Mac, or just need one sheet? The free web app does the same job in any modern browser: drop in JPEG, PNG or PDF artwork, set the sheet, size, bleed and crop marks, and download the PDF. Nothing to install, and your artwork never leaves your device.</p>
-      <p><a class="btn btn-primary" href="https://tombigel.github.io/repeat-and-crop-web/" target="repeat-and-crop-web">Open the web app</a> <a class="btn btn-ghost" href="docs.html#web">Web app docs</a></p>
-    </div>
-    <a class="web-shot" href="https://tombigel.github.io/repeat-and-crop-web/" target="repeat-and-crop-web" tabindex="-1" aria-hidden="true">
-      <picture>
-        <source srcset="assets/web-app-dark.png" media="(prefers-color-scheme: dark)">
-        <img class="shot framed" src="assets/web-app-light.png" width="1800" height="1125" loading="lazy" alt="">
-      </picture>
-    </a>
-  </section>
 </main>
 
 <footer>
@@ -158,7 +206,11 @@ brew install --cask repeat-and-crop</pre></div>
     <span>Repeat &amp; Crop by <a href="https://tombigel.com">Tom Bigelajzen</a> · MIT License</span>
     <nav aria-label="Footer">
       <a href="docs.html">Docs</a>
-      <a href="https://tombigel.github.io/repeat-and-crop-web/" target="repeat-and-crop-web">Web version</a>
+      <a href="https://github.com/tombigel/RepeatAndCrop/releases/latest">Download for Mac</a>
+      <a href="https://tombigel.github.io/repeat-and-crop-web/" target="repeat-and-crop-web">Web app</a>
+      <a href="docs.html#agents">AI agents</a>
+      <a href="docs.html#command-line">Command line</a>
+      <a href="docs.html#spec">The spec</a>
       <a href="https://github.com/tombigel/RepeatAndCrop">GitHub</a>
       <a href="https://github.com/tombigel/RepeatAndCrop/blob/main/CHANGELOG.md">Changelog</a>
       <a href="https://github.com/tombigel/RepeatAndCrop/issues/new?template=bug_report.yml">Report a bug</a>
