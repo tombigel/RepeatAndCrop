@@ -108,13 +108,14 @@ final class Workspace {
     /// Made in the background (decoding or drawing a file can be slow); nil until ready.
     func thumbnail(_ art: Project.Artwork) -> CGImage? {
         _ = thumbsVersion // views redraw when a thumbnail arrives
-        let k = Self.key(art)
+        let turn = art.quarterTurn
+        let k = Self.key(art) + "@\(turn)"
         if let hit = thumbCache[art.id], hit.key == k { return hit.image }
         guard !pending.contains("t" + art.id + k), let (data, page) = picture(art) else { return nil }
         pending.insert("t" + art.id + k)
         let id = art.id
         Task.detached(priority: .utility) {
-            let image = EdgeColor.thumbnail(data: data, page: page)
+            let image = EdgeColor.thumbnail(data: data, page: page).flatMap { EdgeColor.turned($0, by: turn) }
             await MainActor.run {
                 self.thumbCache[id] = (k, image)
                 self.pending.remove("t" + id + k)
@@ -431,9 +432,9 @@ final class Workspace {
                                    artwork: w.artwork)
                 case .crashed?:
                     return Message(id: id, title: "\(name) couldn't be drawn",
-                                   detail: "Reading it failed. Replace it with a JPEG, PNG, PDF or SVG file.", artwork: w.artwork)
+                                   detail: "Reading it failed. Replace it with a JPEG, PNG, HEIC, PDF or SVG file.", artwork: w.artwork)
                 default:
-                    return Message(id: id, title: "\(name) can't be read", detail: "Replace it with a JPEG, PNG, PDF or SVG file.", artwork: w.artwork)
+                    return Message(id: id, title: "\(name) can't be read", detail: "Replace it with a JPEG, PNG, HEIC, PDF or SVG file.", artwork: w.artwork)
                 }
             case .bleedExceedsSize:
                 return Message(id: id, title: "\(name): the bleed is too large", detail: "Nothing is left to cut. Lower the bleed.", artwork: w.artwork)

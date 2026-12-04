@@ -1082,5 +1082,130 @@ do {
     check(CommandLineTool.appleScriptString("say \"hi\" \\") == "say \\\"hi\\\" \\\\", "cli: AppleScript escaping")
 }
 
+// The artwork's own turn (§4): drawn turned, CLI --turn, saved, validated, pdf-small.
+do {
+    // Upright 600 × 400: left half red, right half blue. Turned 90° clockwise, red is on top.
+    let url = scratch.appendingPathComponent("halves.png")
+    if let ctx = CGContext(data: nil, width: 600, height: 400, bitsPerComponent: 8, bytesPerRow: 0,
+                           space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) {
+        ctx.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)); ctx.fill(CGRect(x: 0, y: 0, width: 300, height: 400))
+        ctx.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1)); ctx.fill(CGRect(x: 300, y: 0, width: 300, height: 400))
+        if let image = ctx.makeImage(), let dest = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) {
+            CGImageDestinationAddImage(dest, image, nil); CGImageDestinationFinalize(dest)
+        }
+    }
+    for (turn, top, bottom) in [(90, "red", "blue"), (270, "blue", "red")] {
+        let out = scratch.appendingPathComponent("turn-\(turn).pdf")
+        let args = [url.path, "--size", "40x60", "--no-rotate", "--copies", "1", "--marks", "none", "--turn", "\(turn)"]
+        let r = cli(args + ["-o", out.path])
+        if r.code == 0, let page = CGPDFDocument(out as CFURL)?.page(at: 1),
+           let l = try? JSONDecoder().decode(Layout.self, from: cli(args + ["--layout-json"]).out), let item = l.sheets.first?.items.first,
+           let img = OutputFormat.raster(page, dpi: Int(4 * 25.4)), let px = img.dataProvider?.data, let b = CFDataGetBytePtr(px) {
+            func color(_ xmm: Double, _ ymm: Double) -> String {
+                let s = Double(img.width) / 210, o = Int(ymm * s) * img.bytesPerRow + Int(xmm * s) * (img.bitsPerPixel / 8)
+                return b[o] > 200 && b[o + 2] < 60 ? "red" : b[o + 2] > 200 && b[o] < 60 ? "blue" : "other"
+            }
+            let t = color(item.x + item.w / 2, item.y + item.h * 0.25), u = color(item.x + item.w / 2, item.y + item.h * 0.75)
+            check(t == top && u == bottom, "turn \(turn): \(top) on top, \(bottom) below: got \(t), \(u)")
+            // Turned 90, the 600 × 400 px image is 400 × 600: 40 × 60 mm at 254 dpi, no warning.
+            check(l.warnings.isEmpty, "turn \(turn): no low_dpi with the turned pixel size (\(l.warnings))")
+        } else { check(false, "turn \(turn): render failed (\(r.code)): \(r.err)") }
+    }
+    let saved = scratch.appendingPathComponent("turned.repeatcrop")
+    _ = cli([url.path, "--turn", "180", "--save-project", saved.path, "--layout-json"])
+    let back = try? Project.load(from: saved)
+    check(back?.artwork.first?.turn == 180, "--turn is saved in the project")
+    check(cli([url.path, "--turn", "45", "--layout-json"]).code != 0, "--turn 45 is refused")
+    var bad = LayoutCommand.defaultProject(art: [])
+    bad.artwork = [.init(id: "a1", name: "a", source: .init(path: "a.png"), fit: .cover, override: nil, turn: 45)]
+    check(!bad.validationErrors().isEmpty, "validate refuses turn 45")
+    bad.artwork[0].turn = 270
+    check(bad.validationErrors().isEmpty, "validate takes turn 270")
+    let json = String(decoding: (try? JSONEncoder().encode(LayoutCommand.defaultProject(art: ["x.png"]))) ?? Data(), as: UTF8.self)
+    check(!json.contains("\"turn\""), "no turn is written for an artwork that isn't turned")
+
+    // pdf-small: a 3000 × 1000 photo turned 90 is 1000 × 3000; a 10 × 30 mm box at 254 dpi
+    // needs 100 × 300 px (s = 0.1). Unturned it would need s = max(100/3000, 300/1000) = 0.3.
+    let wide = pngData(3000, 1000)
+    let box = Layout(sheets: [.init(items: [.init(artwork: "a", x: 0, y: 0, w: 10, h: 30, bleed: 0, rotation: 0)])], warnings: [])
+    func longSide(_ d: Data?) -> Int {
+        let p = d.flatMap { CGImageSourceCreateWithData($0 as CFData, nil) }.flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) } as? [CFString: Any]
+        return max(p?[kCGImagePropertyPixelWidth] as? Int ?? 0, p?[kCGImagePropertyPixelHeight] as? Int ?? 0)
+    }
+    check(longSide(OutputFormat.smaller(["a": wide], layout: box, dpi: 254, sideways: ["a"])["a"]) == 300, "pdf-small uses the turned pixel size")
+    check(longSide(OutputFormat.smaller(["a": wide], layout: box, dpi: 254)["a"]) == 900, "pdf-small without a turn")
+}
+
+// HEIF artwork (§5 *Artwork formats*, §9 no resampling).
+do {
+    struct FormatCase: Decodable { var name: String; var hex: String?; var text: String?; var format: String? }
+    if let data = try? Data(contentsOf: fixtures.appendingPathComponent("artwork-formats.json")),
+       let cases = try? JSONDecoder().decode([FormatCase].self, from: data) {
+        check(cases.count >= 15, "artwork format cases load")
+        for c in cases {
+            var bytes = Data(c.text.map { Array($0.utf8) } ?? [])
+            if let hex = c.hex {
+                var i = hex.startIndex
+                while i < hex.endIndex { let j = hex.index(i, offsetBy: 2); bytes.append(UInt8(hex[i..<j], radix: 16)!); i = j }
+            }
+            let got: String?
+            switch Inspector.kind(of: bytes) {
+            case .pdf: got = "pdf"
+            case .svg: got = "svg"
+            case .image: got = Inspector.imageFormat(of: bytes)?.rawValue
+            case nil: got = nil
+            }
+            check(got == c.format, "artwork format: \(c.name): expected \(c.format ?? "null"), got \(got ?? "null")")
+        }
+    } else { check(false, "spec/fixtures/artwork-formats.json missing; update the spec submodule") }
+
+    /// A HEIC of w × h px stored with EXIF orientation `o`: the stored top half blue, the bottom half red.
+    func heic(_ w: Int, _ h: Int, orientation o: Int) -> Data? {
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        ctx.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)); ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        ctx.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1)); ctx.fill(CGRect(x: 0, y: h / 2, width: w, height: h - h / 2))
+        let out = NSMutableData()
+        guard let image = ctx.makeImage(), let dest = CGImageDestinationCreateWithData(out, "public.heic" as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(dest, image, [kCGImagePropertyOrientation: o] as CFDictionary)
+        return CGImageDestinationFinalize(dest) ? out as Data : nil
+    }
+    if let photo = heic(640, 400, orientation: 6) {
+        check(Inspector.imageFormat(of: photo) == .heif && Project.Artwork.mimeType(of: photo) == "image/heic", "HEIC: sniffed as HEIF, type image/heic")
+        let info = Inspector.inspect(data: photo, id: "h")
+        check(info?.kind == .raster && info?.pixelWidth == 400 && info?.pixelHeight == 640, "HEIC: raster, upright after orientation 6 (400 × 640)")
+        let checked = ArtworkCheck.check(photo, page: 1)
+        let proxyFormat = checked.proxy.flatMap { Inspector.imageFormat(of: $0) }
+        check(checked.failure == nil && (proxyFormat == .jpeg || proxyFormat == .png), "HEIC: the artwork check returns a JPEG/PNG preview copy")
+
+        let url = scratch.appendingPathComponent("photo.heic")
+        try? photo.write(to: url)
+        let out = scratch.appendingPathComponent("heic.pdf")
+        let args = [url.path, "--size", "40x64", "--no-rotate", "--copies", "1", "--marks", "none"]
+        let r = cli(args + ["-o", out.path])
+        if r.code == 0, let bytes = try? Data(contentsOf: out), let page = CGPDFDocument(out as CFURL)?.page(at: 1),
+           let l = try? JSONDecoder().decode(Layout.self, from: cli(args + ["--layout-json"]).out), let item = l.sheets.first?.items.first,
+           let img = OutputFormat.raster(page, dpi: Int(4 * 25.4)), let px = img.dataProvider?.data, let b = CFDataGetBytePtr(px) {
+            check(bytes.range(of: Data("/DCTDecode".utf8)) == nil && bytes.range(of: Data("/Image".utf8)) != nil, "HEIC: embedded as a lossless image, not JPEG")
+            check(l.warnings.isEmpty, "HEIC: no warnings (\(l.warnings))")
+            // Upright (orientation 6 turns it clockwise): the stored top (blue) is on the right.
+            func rgb(_ xmm: Double, _ ymm: Double) -> (Int, Int, Int) {
+                let s = Double(img.width) / 210, x = Int(xmm * s), y = Int(ymm * s)
+                let o = y * img.bytesPerRow + x * (img.bitsPerPixel / 8)
+                return (Int(b[o]), Int(b[o + 1]), Int(b[o + 2]))
+            }
+            let left = rgb(item.x + item.w * 0.25, item.y + item.h / 2), right = rgb(item.x + item.w * 0.75, item.y + item.h / 2)
+            check(left.0 > 200 && left.2 < 60 && right.2 > 200 && right.0 < 60, "HEIC: drawn upright, red left, blue right: \(left) \(right)")
+        } else { check(false, "HEIC: render failed (\(r.code)): \(r.err)") }
+
+        // pdf-small: a scaled HEIC is always used (the PDF would hold it decoded).
+        let layout = Layout(sheets: [.init(items: [.init(artwork: "a", x: 0, y: 0, w: 10, h: 16, bleed: 0, rotation: 0)])], warnings: [])
+        let small = OutputFormat.smaller(["a": photo], layout: layout, dpi: 150)["a"] ?? photo
+        check(small != photo && Inspector.imageFormat(of: small) == .jpeg, "pdf-small: a HEIC with more pixels than needed becomes a JPEG: \(small.count) bytes, \(String(describing: Inspector.imageFormat(of: small)))")
+    } else {
+        print("· HEIC encoding isn't available here: HEIC render checks skipped")
+    }
+}
+
 print(failures == 0 ? "✓ \(passed) checks passed" : "✗ \(failures) failed, \(passed) passed")
 exit(failures == 0 ? 0 : 1)

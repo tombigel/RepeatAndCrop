@@ -81,7 +81,7 @@ struct BottomBar: View {
     @ViewBuilder private func popover(_ item: BarItem) -> some View {
         switch item {
         case .sheet: SheetMenu(project: $project, whole: $whole, workspace: workspace)
-        case .size: SizePopover(project: $project, firstArtwork: project.artwork.first.flatMap { workspace.info($0) },
+        case .size: SizePopover(project: $project, firstArtwork: project.artwork.first.flatMap { a in workspace.info(a)?.turned(for: a) },
                                 fitMatters: project.artwork.isEmpty || project.artwork.contains { ArtworkShape.fitMatters($0, in: project, info: workspace.info($0)) })
         case .spacing: SpacingPopover(project: $project)
         case .marks: MarksPopover(project: $project)

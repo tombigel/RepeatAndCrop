@@ -3,6 +3,18 @@
 
 import Foundation
 
+extension ArtworkInfo {
+    /// This info as the artwork is drawn: width and height swapped by its own quarter
+    /// turn (§4). For the app's shape helpers only; layout takes the info as inspected.
+    func turned(for art: Project.Artwork) -> ArtworkInfo {
+        guard art.isTurnedSideways else { return self }
+        var t = self
+        (t.pixelWidth, t.pixelHeight) = (pixelHeight, pixelWidth)
+        (t.pageWidth, t.pageHeight) = (pageHeight, pageWidth)
+        return t
+    }
+}
+
 enum ArtworkShape {
     /// Width : height of the artwork as drawn (upright), or nil.
     static func aspect(_ info: ArtworkInfo?) -> Double? {
@@ -17,7 +29,7 @@ enum ArtworkShape {
     static let sameShapeNote = "The artwork and the size have the same shape, so Cover and Contain are the same here. You won't see a difference."
 
     static func fitMatters(_ art: Project.Artwork, in project: Project, info: ArtworkInfo?) -> Bool {
-        guard let info, let r = aspect(info), let box = Resolver.resolve(art, in: project, info: info),
+        guard let info, let r = aspect(info.turned(for: art)), let box = Resolver.resolve(art, in: project, info: info),
               box.boxWidth > 0, box.boxHeight > 0 else { return true }
         return abs(log((box.boxWidth / box.boxHeight) / r)) > 0.005
     }
@@ -118,7 +130,7 @@ extension Project {
             if var g = old[art.id] { g.name = art.name; return g }
             var p = self
             p.grid = template.grid
-            if let info = infos[art.id] { p.adoptShape(of: info) }
+            if let info = infos[art.id] { p.adoptShape(of: info.turned(for: art)) }
             var copies = template.copies
             if copies.mode == .auto { copies.mode = .fill }
             return PageGroup(name: art.name, grid: p.grid, copies: copies, artwork: [art.id])

@@ -91,6 +91,8 @@ enum LayoutEngine {
         func count(_ w: Double, _ h: Double) -> Double {
             ((aw + gx) / (w + gx) + layoutEpsilon).rounded(.down) * ((ah + gy) / (h + gy) + layoutEpsilon).rounded(.down)
         }
+        /// 1 landscape, −1 portrait, 0 square (within 0.001 mm).
+        func shape(_ w: Double, _ h: Double) -> Int { w - h > 0.001 ? 1 : h - w > 0.001 ? -1 : 0 }
         for art in project.artwork {
             guard let info = infoByID[art.id] else {
                 warnings.append(.init(code: .loadFailed, artwork: art.id)); continue
@@ -98,7 +100,10 @@ enum LayoutEngine {
             guard let r = Resolver.resolve(art, in: project, info: info) else {
                 warnings.append(.init(code: .bleedExceedsSize, artwork: art.id)); continue
             }
-            let rotated = r.settings.rotate && count(r.boxHeight, r.boxWidth) > count(r.boxWidth, r.boxHeight)
+            // §7.1: turn when more fit; on a tie, when the box's shape doesn't match the area's.
+            let turnedCount = count(r.boxHeight, r.boxWidth), straightCount = count(r.boxWidth, r.boxHeight)
+            let rotated = r.settings.rotate && (turnedCount > straightCount
+                || (turnedCount == straightCount && shape(r.boxWidth, r.boxHeight) * shape(aw, ah) < 0))
             let o = Oriented(r, rotated: rotated)
             if o.w > aw + layoutEpsilon || o.h > ah + layoutEpsilon {
                 warnings.append(.init(code: .largerThanPrintable, artwork: art.id)); continue

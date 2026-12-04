@@ -128,6 +128,13 @@ struct Project: Codable, Equatable {
         var override: Override?
         /// This artwork's own number of copies (§7.3); only without an override.
         var copies: Int? = nil
+        /// Clockwise turn of the artwork itself (§4): 0, 90, 180 or 270; nil = 0.
+        var turn: Int? = nil
+
+        /// `turn` as 0, 90, 180 or 270 (anything else counts as 0; `validate` refuses it).
+        var quarterTurn: Int { [90, 180, 270].contains(turn ?? 0) ? turn! : 0 }
+        /// Turned a quarter: the natural size's width and height swap.
+        var isTurnedSideways: Bool { quarterTurn % 180 == 90 }
     }
 
     struct Manual: Codable, Equatable {
@@ -245,6 +252,7 @@ extension Project {
             let hasData = art.source.data != nil && art.source.type != nil
             if hasPath == hasData { errors.append("artwork '\(art.id)' needs either source.path or source.data + type") }
             if let c = art.copies, !(0...5000).contains(c) { errors.append("artwork '\(art.id)' copies must be 0 to 5000") }
+            if let t = art.turn, ![0, 90, 180, 270].contains(t) { errors.append("artwork '\(art.id)' turn must be 0, 90, 180 or 270") }
             if let o = art.override {
                 size(o.w, "artwork '\(art.id)' width")
                 size(o.h, "artwork '\(art.id)' height")

@@ -19,7 +19,7 @@ If you can't run commands where you are (a chat without a shell), work out the s
 
 Exit codes: 0 done, 1 warnings with `--strict`, 2 invalid input. Warnings go to stderr as `warning: CODE (artwork)` and are in the `--layout-json` output. What each means and what to do:
 
-- `load_failed`: a file couldn't be read (missing, or not JPEG/PNG/PDF/SVG). Without `--strict` that artwork is left out and the command still succeeds, so always check. Fix the file first.
+- `load_failed`: a file couldn't be read (missing, or not JPEG/PNG/HEIC/PDF/SVG). Without `--strict` that artwork is left out and the command still succeeds, so always check. Fix the file first.
 - `bleed_exceeds_size`: the bleed is as big as the size, so nothing is left to cut; that artwork is left out. Usually the user gave the cut size: add `--bleed-around`.
 - `larger_than_printable`: the artwork doesn't fit inside the margins either way round; it is left out. Use a bigger sheet, a smaller `--margin`, or a smaller size.
 - `low_dpi`: the image is too small to print sharp at that size. See *Low resolution*.
@@ -78,14 +78,14 @@ repeatcrop card.png --size 85x55 --save-project job.repeatcrop -o cards.pdf
 ## Options
 
 - Sheet: `--sheet A4|A3|"US Letter"|210x297`, `--landscape`, `--margin 10`, `--gap 4[,4]` (0 lets items with bleed share one cut), `--no-center`.
-- Size: `--size 85x55|"Business card"` or `--per-sheet N [--max WxH]`; `--no-rotate` (otherwise copies turn 90° when more fit); `--fit cover|contain` (cover crops to fill, contain shows all with white around).
+- Size: `--size 85x55|"Business card"` or `--per-sheet N [--max WxH]`; `--no-rotate` (otherwise copies turn 90° when more fit, and on a tie match the sheet's shape); `--fit cover|contain` (cover crops to fill, contain shows all with white around); `--turn 90|180|270` turns the artwork itself clockwise first (a sideways photo, landscape art on a portrait card).
 - Bleed: `--bleed 3`, `--bleed-around` (add it outside the size), `--bleed-proportional`; `--background '#RRGGBB'|none` fills between items.
 - Copies: `--copies auto|fill|N` (auto fills the sheet with one design, or one of each with several; N of each spreads over as many sheets as needed).
 - Crop marks: `--marks outer,inner|outer|inner|none` (outer: at the page edges for a guillotine; inner: between items), `--mark-style item|edge`, `--mark-offset 2`, `--mark-length 5`, `--cross-size 6`, `--mark-weight 0.25`, `--mark-color '#000'|auto`, `--mark-outline`.
 - Output: `--format pdf|pdf-small|png|jpeg|tiff`, `--dpi 300`, `-o FILE`.
 - Projects and checks: `--project job.repeatcrop` (run one saved in the app), `--save-project FILE`, `--layout NAME` (start from a saved layout), `--layout-json`, `--marks-json`, `--strict`, `--validate FILE`.
 
-Lengths are millimeters unless they end in `in`, for every option: `--size 3.5x2in --bleed 0.125in`. Artwork: JPEG, PNG, PDF (first page), SVG. List size names with `repeatcrop presets list sheets` or `repeatcrop presets list artwork`, saved layouts with `repeatcrop presets list layouts`. `repeatcrop --help` shows everything.
+Lengths are millimeters unless they end in `in`, for every option: `--size 3.5x2in --bleed 0.125in`. Artwork: JPEG, PNG, HEIC/HEIF (iPhone photos), PDF (first page), SVG. List size names with `repeatcrop presets list sheets` or `repeatcrop presets list artwork`, saved layouts with `repeatcrop presets list layouts`. `repeatcrop --help` shows everything.
 
 ## Layout JSON
 

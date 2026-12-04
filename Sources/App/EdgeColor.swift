@@ -50,6 +50,20 @@ enum EdgeColor {
     /// Near white: matching it changes nothing worth a notification.
     static func isWhite(_ hex: String) -> Bool { same(hex, "#FFFFFF") }
 
+    /// `image` turned clockwise by 0, 90, 180 or 270 degrees (the artwork's own turn, §4).
+    static func turned(_ image: CGImage, by degrees: Int) -> CGImage? {
+        guard degrees % 360 != 0 else { return image }
+        let sideways = degrees % 180 != 0
+        let (w, h) = sideways ? (image.height, image.width) : (image.width, image.height)
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        // y up: a clockwise turn is a negative angle.
+        ctx.translateBy(x: CGFloat(w) / 2, y: CGFloat(h) / 2)
+        ctx.rotate(by: -CGFloat(degrees) * .pi / 180)
+        ctx.draw(image, in: CGRect(x: -image.width / 2, y: -image.height / 2, width: image.width, height: image.height))
+        return ctx.makeImage()
+    }
+
     /// A small upright image of JPEG or PNG artwork (about 192 px on its long side).
     static func thumbnail(data: Data, page: Int) -> CGImage? {
         switch Inspector.kind(of: data) {
@@ -60,7 +74,7 @@ enum EdgeColor {
             let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
                                          kCGImageSourceCreateThumbnailWithTransform: true,
                                          kCGImageSourceThumbnailMaxPixelSize: size * 4]
-            return CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary)
+            return CGImageSourceCreateThumbnailAtIndex(src, Inspector.imageIndex(src), opts as CFDictionary)
         case .pdf, .svg:
             // Never drawn here: the app passes only the helper's JPEG/PNG preview copy or a
             // raster original (Workspace.picture), so no PDF or SVG is drawn in the app.

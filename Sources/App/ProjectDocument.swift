@@ -57,12 +57,12 @@ extension Project.Artwork {
         case .pdf: return "application/pdf"
         case .svg: return "image/svg+xml"
         case .image:
-            if data.starts(with: [0xFF, 0xD8, 0xFF]) { return "image/jpeg" }
-            if data.starts(with: [0x89, 0x50, 0x4E, 0x47]) { return "image/png" }
-            if data.starts(with: [0x47, 0x49, 0x46]) { return "image/gif" }
-            if data.starts(with: [0x42, 0x4D]) { return "image/bmp" }
-            if data.count > 12, data[8..<12].elementsEqual("WEBP".utf8) { return "image/webp" }
-            return nil
+            switch Inspector.imageFormat(of: data) {
+            case .jpeg: return "image/jpeg"
+            case .png: return "image/png"
+            case .heif: return data.dropFirst(8).prefix(4).elementsEqual("heic".utf8) ? "image/heic" : "image/heif"
+            case nil: return nil
+            }
         case nil: return nil
         }
     }

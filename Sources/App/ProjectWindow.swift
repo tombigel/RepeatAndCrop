@@ -30,7 +30,7 @@ struct ProjectWindow: View {
     @State private var adoptShapeOf: String?
     private let fileURL: URL?
 
-    static let artworkTypes: [UTType] = [.jpeg, .png, .pdf, .svg, .gif, .webP, .bmp]
+    static let artworkTypes: [UTType] = [.jpeg, .png, .heic, .heif, .pdf, .svg, .gif, .webP, .bmp]
 
     init(document: Binding<ProjectDocument>, fileURL: URL?) {
         _document = document
@@ -195,7 +195,7 @@ struct ProjectWindow: View {
             .onChange(of: workspace.checksVersion) {
                 if let id = adoptShapeOf, let art = document.project.artwork.first(where: { $0.id == id }), !workspace.isChecking(art) {
                     adoptShapeOf = nil
-                    if let info = workspace.info(art) { change { $0.adoptShape(of: info) } }
+                    if let info = workspace.info(art) { change { $0.adoptShape(of: info.turned(for: art)) } }
                 }
                 change { $0.syncPerArtworkGroups(infos: infos) }
             }
@@ -475,7 +475,7 @@ struct ProjectWindow: View {
             Image(systemName: "square.and.arrow.down.on.square").font(.system(size: 36)).foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             Text("Drop artwork here").font(.title3.weight(.semibold))
-            Text("JPEG, PNG, PDF or SVG").foregroundStyle(.secondary)
+            Text("JPEG, PNG, HEIC, PDF or SVG").foregroundStyle(.secondary)
             Button("Choose Files…") { replacing = nil; importing = true }
         }
         .padding(28)
@@ -498,7 +498,7 @@ struct ProjectWindow: View {
             // (a helper process), which reports artwork it refuses.
             guard let data = Inspector.read(url: url), let type = Project.Artwork.mimeType(of: data) else {
                 fileErrors.append(Message(id: "file:\(UUID().uuidString)", title: "\(name) can't be used",
-                                          detail: "Use a JPEG, PNG, PDF or SVG file under 200 MB.", artwork: nil))
+                                          detail: "Use a JPEG, PNG, HEIC, PDF or SVG file under 200 MB.", artwork: nil))
                 continue
             }
             let source = Project.Source(path: nil, page: nil, data: data.base64EncodedString(), type: type)
@@ -555,7 +555,7 @@ struct ProjectWindow: View {
         // Only sniffed here: the artwork check reads it in the helper (never in the app).
         guard let data = Inspector.read(url: url), Project.Artwork.mimeType(of: data) != nil else {
             fileErrors.append(Message(id: "link:\(UUID().uuidString)", title: "\(url.lastPathComponent) can't be used",
-                                      detail: "Use a JPEG, PNG, PDF or SVG file under 200 MB.", artwork: id))
+                                      detail: "Use a JPEG, PNG, HEIC, PDF or SVG file under 200 MB.", artwork: id))
             return
         }
         document.project.artwork[i].source = .init(path: rel, page: document.project.artwork[i].source.page, data: nil, type: nil)

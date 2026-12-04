@@ -1,5 +1,5 @@
 // The render operation (spec/SPEC.md §9) with Core Graphics. JPEG bytes go into the
-// PDF as is (DCT passthrough), PNG losslessly, PDF artwork as vector pages, SVG as
+// PDF as is (DCT passthrough), PNG losslessly, HEIF decoded and stored losslessly (Flate), PDF artwork as vector pages, SVG as
 // vector paths (AppKit's SVG image drawn into the PDF context). Nothing is resampled.
 
 import AppKit
@@ -55,18 +55,27 @@ enum PDFRenderer {
             let rotation = ((Int(p.rotationAngle) % 360) + 360) % 360
             return box.isEmpty ? nil : .page(p, box: box, rotation: rotation)
         case .image:
-            guard let provider = CGDataProvider(data: data as CFData) else { return nil }
-            let isJPEG = data.starts(with: [0xFF, 0xD8, 0xFF])
+            guard let provider = CGDataProvider(data: data as CFData), let format = Inspector.imageFormat(of: data) else { return nil }
+            let image: CGImage?
+            switch format {
             // These initializers keep the original encoding, so a PDF context writes JPEG
             // bytes unchanged and PNG losslessly.
-            let image = isJPEG
-                ? CGImage(jpegDataProviderSource: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
-                : CGImage(pngDataProviderSource: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+            case .jpeg: image = CGImage(jpegDataProviderSource: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+            case .png: image = CGImage(pngDataProviderSource: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+            case .heif:
+                // PDF has no HEIF filter: the primary image is decoded (within the pixel
+                // limits, checked from the header first) and the PDF context stores the
+                // decoded pixels with Flate, losslessly, keeping the color profile (§9).
+                guard let (w, h) = Inspector.pixelSize(of: data), w <= Double(ArtworkLimits.maxPixels), h <= Double(ArtworkLimits.maxPixels),
+                      w * h <= ArtworkLimits.maxArea,
+                      let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+                image = CGImageSourceCreateImageAtIndex(source, Inspector.imageIndex(source), [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+            }
             guard let image, image.width <= ArtworkLimits.maxPixels, image.height <= ArtworkLimits.maxPixels,
                   Double(image.width) * Double(image.height) <= ArtworkLimits.maxArea else { return nil }
             var orientation = 1
             if let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
-               let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+               let props = CGImageSourceCopyPropertiesAtIndex(source, Inspector.imageIndex(source), nil) as? [CFString: Any],
                let o = (props[kCGImagePropertyOrientation] as? NSNumber)?.intValue, (1...8).contains(o) {
                 orientation = o
             }
@@ -101,7 +110,7 @@ enum PDFRenderer {
                 failed.append(art.id)
             }
         }
-        let fits = Dictionary(project.artwork.map { ($0.id, $0.fit) }, uniquingKeysWith: { a, _ in a })
+        let fits = Dictionary(project.artwork.map { ($0.id, Look($0)) }, uniquingKeysWith: { a, _ in a })
         let w = max(1, Int((sheet.width * px).rounded())), h = max(1, Int((sheet.height * px).rounded()))
         var images: [Int: CGImage] = [:]
         var colors: [[CGColor]?] = []
@@ -154,7 +163,7 @@ enum PDFRenderer {
                 failed.append(art.id)
             }
         }
-        let fits = Dictionary(project.artwork.map { ($0.id, $0.fit) }, uniquingKeysWith: { a, _ in a })
+        let fits = Dictionary(project.artwork.map { ($0.id, Look($0)) }, uniquingKeysWith: { a, _ in a })
         var markColors: [[CGColor]?] = []
         // `auto` colors are sampled from `samples` when given (the app's preview copies:
         // the same picture, far cheaper to draw again).
@@ -193,21 +202,21 @@ enum PDFRenderer {
 
     /// Background and artwork of one sheet, in the sheet frame (mm, y down).
     private static func drawContent(_ page: Layout.Sheet, project: Project, sheet: SheetGeometry,
-                                    drawables: [String: Drawable], fits: [String: Project.Fit], in ctx: CGContext) {
+                                    drawables: [String: Drawable], fits: [String: Look], in ctx: CGContext) {
         if let bg = project.sheet.background {
             ctx.setFillColor(color(bg))
             ctx.fill(CGRect(x: sheet.margin, y: sheet.margin, width: sheet.printableWidth, height: sheet.printableHeight))
         }
         for item in page.items {
             guard let d = drawables[item.artwork] else { continue }
-            draw(d, item: item, fit: fits[item.artwork] ?? .cover, in: ctx)
+            draw(d, item: item, look: fits[item.artwork] ?? Look(), in: ctx)
         }
     }
 
     /// `marks.color` = `auto` (§9): draws the sheet at 4 px per mm, then gives each
     /// segment black or white by the luminance under it (widened by 1 mm).
     private static func autoColors(_ segments: [[Double]], page: Layout.Sheet, project: Project, sheet: SheetGeometry,
-                                   drawables: [String: Drawable], fits: [String: Project.Fit]) -> [CGColor] {
+                                   drawables: [String: Drawable], fits: [String: Look]) -> [CGColor] {
         // 4 px per mm, lowered for very large sheets so the bitmap stays under 64 MP (§13).
         let k = min(4.0, (64_000_000 / max(1, sheet.width * sheet.height)).squareRoot())
         let w = Int((sheet.width * k).rounded(.up)), h = Int((sheet.height * k).rounded(.up))
@@ -252,17 +261,29 @@ enum PDFRenderer {
         return colors
     }
 
+    /// How an artwork is drawn into its boxes: its fit and its own turn (§4).
+    struct Look {
+        var fit: Project.Fit = .cover
+        /// Clockwise degrees: 0, 90, 180 or 270.
+        var turn = 0
+        init() {}
+        init(_ art: Project.Artwork) { (fit, turn) = (art.fit, art.quarterTurn) }
+    }
+
     /// One item (§9 placement), in the sheet frame (mm, y down).
-    private static func draw(_ d: Drawable, item: Layout.Item, fit: Project.Fit, in ctx: CGContext) {
+    private static func draw(_ d: Drawable, item: Layout.Item, look: Look, in ctx: CGContext) {
+        let fit = look.fit
         let (bx, by) = (item.bleed, item.bleedV)
         let placed = CGRect(x: item.x - bx, y: item.y - by, width: item.w + 2 * bx, height: item.h + 2 * by)
         let rotated = item.rotation == 90
         let bw = rotated ? placed.height : placed.width
         let bh = rotated ? placed.width : placed.height
-        let natural = d.natural
+        // The natural size after the artwork's own turn (§9).
+        let turned = look.turn % 180 == 90
+        let natural = turned ? CGSize(width: d.natural.height, height: d.natural.width) : d.natural
         guard natural.width > 0, natural.height > 0 else { return }
         let scale = fit == .cover ? max(bw / natural.width, bh / natural.height) : min(bw / natural.width, bh / natural.height)
-        let dw = natural.width * scale, dh = natural.height * scale
+        let tw = natural.width * scale, th = natural.height * scale
 
         ctx.saveGState()
         ctx.clip(to: placed)
@@ -273,6 +294,9 @@ enum PDFRenderer {
             ctx.setFillColor(CGColor(gray: 1, alpha: 1))
             ctx.fill(CGRect(x: -bw / 2, y: -bh / 2, width: bw, height: bh))
         }
+        // The artwork's own turn, clockwise like the layout's; (dw, dh) is its drawn size before it.
+        if look.turn != 0 { ctx.rotate(by: CGFloat(look.turn) * .pi / 180) }
+        let (dw, dh) = turned ? (th, tw) : (tw, th)
         // Local frame for the artwork: origin bottom-left of the drawn rect, y up.
         ctx.translateBy(x: -dw / 2, y: dh / 2)
         ctx.scaleBy(x: 1, y: -1)
@@ -300,7 +324,7 @@ enum PDFRenderer {
             ctx.draw(image, in: raw)
 
         case .page(let page, let box, let rotation):
-            let s = dw / natural.width
+            let s = dw / d.natural.width
             ctx.scaleBy(x: s, y: s)
             let (cw, ch) = (box.width, box.height)
             // Page space (relative to the box origin) to the upright, rotated page.

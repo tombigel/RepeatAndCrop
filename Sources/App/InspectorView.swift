@@ -47,6 +47,21 @@ private struct ArtworkInspector: View {
                     Text("Contain").tag(Project.Fit.contain)
                 }
                 .pickerStyle(.segmented)
+                LabeledContent("Turn") {
+                    HStack(spacing: 6) {
+                        Button { turn(by: -90) } label: { Image(systemName: "rotate.left") }
+                            .help("Turn the artwork 90° to the left")
+                            .accessibilityLabel("Turn Left")
+                        Text("\(art.quarterTurn)°").monospacedDigit().frame(minWidth: 34)
+                            .accessibilityHidden(true)
+                        Button { turn(by: 90) } label: { Image(systemName: "rotate.right") }
+                            .help("Turn the artwork 90° to the right")
+                            .accessibilityLabel("Turn Right")
+                    }
+                    .buttonStyle(.borderless)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityValue("\(art.quarterTurn) degrees")
                 if !ArtworkShape.fitMatters(art, in: project.editing(group: project.groups.firstIndex { $0.artwork?.contains(art.id) ?? true }),
                                             info: workspace.info(art)) {
                     Text(ArtworkShape.sameShapeNote).font(.callout).foregroundStyle(.secondary)
@@ -94,6 +109,13 @@ private struct ArtworkInspector: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    /// Turns the artwork itself a quarter (§4 `turn`), clockwise for positive degrees.
+    private func turn(by degrees: Int) {
+        let t = ((project.artwork[index].quarterTurn + degrees) % 360 + 360) % 360
+        project.artwork[index].turn = t == 0 ? nil : t
+        AccessibilityNotification.Announcement("Turned to \(t) degrees").post()
     }
 
     private func embedCopy() {

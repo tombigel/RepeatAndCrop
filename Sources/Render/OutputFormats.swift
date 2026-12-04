@@ -66,7 +66,7 @@ enum OutputFormat: String, CaseIterable {
             try pdf(sources, share: 1).write(to: url, options: .atomic)
             return [url]
         case .pdfSmall:
-            let small = smaller(sources, layout: layout, dpi: dpi)
+            let small = smaller(sources, layout: layout, dpi: dpi, sideways: Set(project.artwork.filter(\.isTurnedSideways).map(\.id)))
             let r = PDFRenderer.render(project, layout: layout, marks: marks, sources: small, samples: samples,
                                        progress: progress, isCancelled: isCancelled)
             if isCancelled() { throw CancellationError() }
@@ -94,8 +94,9 @@ enum OutputFormat: String, CaseIterable {
     }
 
     /// §9.1 pdf-small: raster artwork with more pixels than it needs, scaled down and
-    /// re-encoded (JPEG, PNG with alpha), kept only when smaller.
-    static func smaller(_ sources: [String: Data], layout: Layout, dpi: Int) -> [String: Data] {
+    /// re-encoded (JPEG, PNG with alpha), kept only when smaller (HEIF: always).
+    /// `sideways`: artworks with their own turn of 90 or 270 (§4), whose pixel size swaps.
+    static func smaller(_ sources: [String: Data], layout: Layout, dpi: Int, sideways: Set<String> = []) -> [String: Data] {
         var boxes: [String: [(w: Double, h: Double)]] = [:]
         for item in layout.sheets.flatMap(\.items) {
             let (w, h) = (item.w + 2 * item.bleed, item.h + 2 * item.bleedV)
@@ -105,14 +106,14 @@ enum OutputFormat: String, CaseIterable {
         for (id, data) in sources {
             guard let list = boxes[id],
                   let src = CGImageSourceCreateWithData(data as CFData, nil),
-                  let type = CGImageSourceGetType(src) as String?,
-                  type == UTType.jpeg.identifier || type == UTType.png.identifier,
-                  let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+                  let format = Inspector.imageFormat(of: data),
+                  let props = CGImageSourceCopyPropertiesAtIndex(src, Inspector.imageIndex(src), nil) as? [CFString: Any],
                   let rawW = props[kCGImagePropertyPixelWidth] as? Double,
                   let rawH = props[kCGImagePropertyPixelHeight] as? Double, rawW > 0, rawH > 0 else { continue }
             // Upright after EXIF orientation (5–8 turn it a quarter).
             let turned = (props[kCGImagePropertyOrientation] as? Int ?? 1) >= 5
-            let px = turned ? (w: rawH, h: rawW) : (w: rawW, h: rawH)
+            // Then turned by the artwork's own turn.
+            let px = turned != sideways.contains(id) ? (w: rawH, h: rawW) : (w: rawW, h: rawH)
             let s = scale(px: px, boxes: list, dpi: dpi)
             guard isScaled(s) else { continue }
             let options: [CFString: Any] = [
@@ -120,13 +121,16 @@ enum OutputFormat: String, CaseIterable {
                 kCGImageSourceCreateThumbnailWithTransform: true,
                 kCGImageSourceThumbnailMaxPixelSize: Int((max(px.w, px.h) * s).rounded()),
             ]
-            guard let small = CGImageSourceCreateThumbnailAtIndex(src, 0, options as CFDictionary) else { continue }
+            guard let small = CGImageSourceCreateThumbnailAtIndex(src, Inspector.imageIndex(src), options as CFDictionary) else { continue }
+            // A decoded HEIF gets an alpha channel either way: it counts only when used.
             let alpha = ![.none, .noneSkipFirst, .noneSkipLast].contains(small.alphaInfo)
+                && (format != .heif || ArtworkCheck.hasTransparency(small))
             let encoded = NSMutableData()
             let outType = alpha ? UTType.png : UTType.jpeg
             guard let dest = CGImageDestinationCreateWithData(encoded, outType.identifier as CFString, 1, nil) else { continue }
             CGImageDestinationAddImage(dest, small, [kCGImageDestinationLossyCompressionQuality: 0.82] as CFDictionary)
-            if CGImageDestinationFinalize(dest), encoded.length < data.count { out[id] = encoded as Data }
+            // HEIF is always replaced: the PDF holds it decoded, far larger than its file (§9.1).
+            if CGImageDestinationFinalize(dest), encoded.length < data.count || format == .heif { out[id] = encoded as Data }
         }
         return out
     }

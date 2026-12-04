@@ -113,7 +113,7 @@
             <thead><tr><th scope="col"><span class="sr">Feature</span></th><th scope="col">Mac app</th><th scope="col">Web app</th><th scope="col">Command line and agents</th></tr></thead>
             <tbody>
               <tr><th scope="row">Runs on</th><td>macOS 14 or later</td><td>Any modern browser</td><td>macOS 14 or later, with the Mac app</td></tr>
-              <tr><th scope="row">Artwork</th><td>JPEG, PNG, PDF, SVG</td><td>JPEG, PNG, PDF</td><td>JPEG, PNG, PDF, SVG</td></tr>
+              <tr><th scope="row">Artwork</th><td>JPEG, PNG, HEIC, PDF, SVG</td><td>JPEG, PNG, PDF</td><td>JPEG, PNG, HEIC, PDF, SVG</td></tr>
               <tr><th scope="row">Output</th><td>Print; PDF, smaller PDF, or an image per sheet</td><td>PDF</td><td>PDF, smaller PDF, or an image per sheet</td></tr>
               <tr><th scope="row">Placing by hand</th><td>Yes</td><td>Read only</td><td>From a saved project</td></tr>
               <tr><th scope="row">Pages at another size</th><td>Yes</td><td>Read only</td><td>From a saved project</td></tr>
@@ -141,7 +141,7 @@
           <li><strong>Fixed size</strong> places every copy at the size you give, such as 85 × 55 mm for business cards. Common sizes (business cards, credit cards, photos, stickers) are presets.</li>
           <li><strong>Number per sheet</strong> makes them as large as fits that many on a sheet; it can be limited to a largest size.</li>
         </ul>
-        <p>Copies turn 90° when more fit that way; turn that off with <strong>Turn 90° when more fit</strong>.</p>
+        <p>Copies turn 90° when more fit that way; turn that off with <strong>Turn 90° when more fit</strong>. When both ways fit the same number, copies take the sheet's shape: portrait on a portrait sheet, landscape on a landscape one.</p>
         <ul>
           <li><strong>Auto</strong> fills the sheet with one design, or places one of each when there are several.</li>
           <li><strong>Fill the sheet</strong> always fills it.</li>
@@ -210,7 +210,7 @@
         <h2>Getting started</h2>
         <ol>
           <li>Open <strong>Repeat &amp; Crop</strong>. A new project opens with an empty sheet.</li>
-          <li>Drop JPEG, PNG, PDF or SVG files on the window, or choose <strong>File ▸ Add Artwork</strong> (<kbd>⇧</kbd><kbd>⌘</kbd><kbd>A</kbd>). One design fills the sheet; with several, you get one of each on as few sheets as possible.</li>
+          <li>Drop JPEG, PNG, HEIC, PDF or SVG files on the window, or choose <strong>File ▸ Add Artwork</strong> (<kbd>⇧</kbd><kbd>⌘</kbd><kbd>A</kbd>). One design fills the sheet; with several, you get one of each on as few sheets as possible.</li>
           <li>Use the bar at the bottom to set the sheet, the size and copies, bleed and spacing, and crop marks.</li>
           <li>Choose <strong>Print</strong> (<kbd>⌘</kbd><kbd>P</kbd>) or <strong>Export</strong> (<kbd>⌘</kbd><kbd>E</kbd>).</li>
         </ol>
@@ -259,7 +259,7 @@
 
       <section id="several">
         <h2>Several designs</h2>
-        <p>Click a design on the sheet, or in the artwork list (<kbd>⌥</kbd><kbd>⌘</kbd><kbd>L</kbd>), to change its own settings in the inspector: its fit, its own size and bleed, or its own number of copies. A design with its own number gets exactly that many; the others share the rest of the sheet.</p>
+        <p>Click a design on the sheet, or in the artwork list (<kbd>⌥</kbd><kbd>⌘</kbd><kbd>L</kbd>), to change its own settings in the inspector: its fit, its turn (the arrows turn the design itself 90° at a time, for a sideways photo or a landscape design on a portrait card), its own size and bleed, or its own number of copies. A design with its own number gets exactly that many; the others share the rest of the sheet.</p>
       </section>
 
       <section id="pages">
@@ -280,7 +280,7 @@
       <section id="output">
         <h2>Print and export</h2>
         <p><strong>Print</strong> sends the sheets to a printer at actual size. Check that the printer doesn't scale them (<strong>Scale 100%</strong>).</p>
-        <p><strong>Export</strong> saves a PDF for print, with your artwork placed exactly as given: JPEG and PNG embedded as they are, PDF and SVG artwork as vectors. It can also save a smaller PDF, with photos scaled to a resolution you choose, or one PNG, JPEG or TIFF image per sheet.</p>
+        <p><strong>Export</strong> saves a PDF for print, with your artwork placed exactly as given: JPEG and PNG embedded as they are, HEIC photos decoded and stored losslessly (PDF can't hold HEIC as is, so the PDF is larger than the photo), PDF and SVG artwork as vectors. It can also save a smaller PDF, with photos scaled to a resolution you choose, or one PNG, JPEG or TIFF image per sheet.</p>
       </section>
 
       <section id="settings">
@@ -492,6 +492,7 @@ repeatcrop front.png back.png --sheet A4 --size 85x55 \
               <tr><td><code>--copies auto|fill|N</code></td><td>One of each design, fill the sheet, or N copies of each artwork.</td></tr>
               <tr><td><code>--no-rotate</code></td><td>Don't turn copies 90° when more would fit.</td></tr>
               <tr><td><code>--fit cover|contain</code></td><td>Crop the artwork to the size, or show all of it with white around it.</td></tr>
+              <tr><td><code>--turn 0|90|180|270</code></td><td>Turn the artwork itself clockwise before it's fit to the size (a sideways photo, landscape art on a portrait card).</td></tr>
               <tr><td><code>--bleed 3</code></td><td>Bleed, inside <code>--size</code> by default. <code>--bleed-around</code> adds it outside; <code>--bleed-proportional</code> keeps the artwork's shape.</td></tr>
               <tr><td><code>--background '#RRGGBB'|none</code></td><td>Color between the items.</td></tr>
               <tr><td><code>--marks outer,inner|none</code></td><td><code>outer</code>: marks at each cut; <code>inner</code>: crosses where items meet.</td></tr>

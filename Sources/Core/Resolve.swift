@@ -140,11 +140,15 @@ enum Resolver {
         // Effective dpi: cover scales the image until it covers the box, so the smaller
         // ratio decides; contain until it fits, so the larger one does.
         var dpi: Double?
-        if let info, info.kind == .raster, let pw = info.pixelWidth, let ph = info.pixelHeight, pw > 0, ph > 0 {
+        // The pixel or natural size is turned by the artwork's own turn (§4) first.
+        let sideways = artwork.isTurnedSideways
+        if let info, info.kind == .raster, var pw = info.pixelWidth, var ph = info.pixelHeight, pw > 0, ph > 0 {
+            if sideways { swap(&pw, &ph) }
             let rx = pw / (boxW / 25.4), ry = ph / (boxH / 25.4)
             dpi = artwork.fit == .cover ? min(rx, ry) : max(rx, ry)
         } else if let info, info.kind == .vector, let d = info.imageDpi, d > 0,
-                  let iw = info.pageWidth, let ih = info.pageHeight, iw > 0, ih > 0 {
+                  var iw = info.pageWidth, var ih = info.pageHeight, iw > 0, ih > 0 {
+            if sideways { swap(&iw, &ih) }
             let kx = boxW / iw, ky = boxH / ih
             let k = artwork.fit == .cover ? max(kx, ky) : min(kx, ky)
             if k > 0 { dpi = d / k }

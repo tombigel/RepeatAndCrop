@@ -48,7 +48,7 @@ enum ArtworkCheck {
         /// The app's own file changed since it was opened (an update installed while
         /// it ran), so its helper can't be trusted to start: reopen the app.
         case appUpdated
-        /// Not a JPEG, PNG, PDF or SVG within the §13 limits.
+        /// Not a JPEG, PNG, HEIF, PDF or SVG within the §13 limits.
         case unreadable
         /// A PDF page with too many operators, forms nested too deep, or too many image pixels.
         case tooComplex
@@ -62,7 +62,7 @@ enum ArtworkCheck {
 
     struct Outcome: Equatable, Sendable {
         var info: ArtworkInfo?
-        /// Preview copy (JPEG or PNG), upright. Nil for small JPEG/PNG (the original serves).
+        /// Preview copy (JPEG or PNG), upright. Nil for small JPEG/PNG (the original serves); always set for HEIF.
         var proxy: Data?
         /// SVG only: the drawing as a one-page PDF, to place instead of the SVG.
         var pdf: Data?
@@ -218,21 +218,21 @@ enum ArtworkCheck {
     }
 
     /// A smaller upright copy of a JPEG or PNG longer than `proxyLongSide`; nil when the
-    /// original is small enough to draw as it is.
+    /// original is small enough to draw as it is. HEIF always gets a copy (JPEG or PNG,
+    /// at most `proxyLongSide`), so the app never decodes HEIF itself for the preview.
     static func rasterProxy(_ data: Data) -> Data? {
-        guard let src = CGImageSourceCreateWithData(data as CFData, nil),
-              let type = CGImageSourceGetType(src) as String?,
-              type == "public.jpeg" || type == "public.png",
-              let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+        guard let format = Inspector.imageFormat(of: data),
+              let src = CGImageSourceCreateWithData(data as CFData, nil),
+              let props = CGImageSourceCopyPropertiesAtIndex(src, Inspector.imageIndex(src), nil) as? [CFString: Any],
               let w = props[kCGImagePropertyPixelWidth] as? Int, let h = props[kCGImagePropertyPixelHeight] as? Int,
-              max(w, h) > proxyLongSide, w <= ArtworkLimits.maxPixels, h <= ArtworkLimits.maxPixels,
+              max(w, h) > proxyLongSide || format == .heif, w <= ArtworkLimits.maxPixels, h <= ArtworkLimits.maxPixels,
               Double(w) * Double(h) <= ArtworkLimits.maxArea else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceThumbnailMaxPixelSize: proxyLongSide,
         ]
-        guard let image = CGImageSourceCreateThumbnailAtIndex(src, 0, options as CFDictionary) else { return nil }
+        guard let image = CGImageSourceCreateThumbnailAtIndex(src, Inspector.imageIndex(src), options as CFDictionary) else { return nil }
         return encodeImage(image)
     }
 

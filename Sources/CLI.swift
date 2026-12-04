@@ -13,6 +13,7 @@ enum CLI {
       --sheet A4|210x297     --landscape       --margin 10     --gap 4[,4]   --no-center
       --size 85x55 | --per-sheet 8 [--max 85x55]
       --bleed 3 [--bleed-around] [--bleed-proportional]   --no-rotate   --fit cover|contain
+      --turn 0|90|180|270    turn every artwork clockwise (a sideways photo)
                              bleed is inside --size unless --bleed-around adds it outside
       --copies auto|fill|N   N copies of each artwork
       --marks outer,inner|none   --mark-style item|edge   --mark-offset 2
@@ -172,6 +173,7 @@ enum LayoutCommand {
         var bleedProportional = false
         var noRotate = false
         var fit: Project.Fit?
+        var turn: Int?
         var copies: String?
         var marks: String?
         var markStyle: Project.MarkStyle?
@@ -228,6 +230,9 @@ enum LayoutCommand {
             case "--fit":
                 guard let f = Project.Fit(rawValue: try value(a)) else { throw CLI.Failure("--fit takes cover or contain") }
                 o.fit = f
+            case "--turn":
+                guard let t = Int(try value(a)), [0, 90, 180, 270].contains(t) else { throw CLI.Failure("--turn takes 0, 90, 180 or 270") }
+                o.turn = t
             case "--copies": o.copies = try value(a)
             case "--marks": o.marks = try value(a)
             case "--mark-style":
@@ -266,7 +271,7 @@ enum LayoutCommand {
         }
         if forPreset {
             if !o.art.isEmpty { throw CLI.Failure("unexpected '\(o.art[0])'") }
-            if o.fit != nil || o.layoutJSON || o.marksJSON || o.savePath != nil || o.strict || o.output != nil
+            if o.fit != nil || o.turn != nil || o.layoutJSON || o.marksJSON || o.savePath != nil || o.strict || o.output != nil
                 || o.format != .pdf || o.dpi != 300 {
                 throw CLI.Failure("a layout holds the sheet, spacing, size, copies and marks only")
             }
@@ -328,6 +333,7 @@ enum LayoutCommand {
         }
         try applyOptions(o, to: &project, presets: presets)
         if let f = o.fit { for i in project.artwork.indices { project.artwork[i].fit = f } }
+        if let t = o.turn { for i in project.artwork.indices { project.artwork[i].turn = t == 0 ? nil : t } }
 
         // Inspect every artwork (§5).
         var infos: [ArtworkInfo] = []
@@ -352,11 +358,12 @@ enum LayoutCommand {
                 guard let first = project.artwork.first, let info = infos.first(where: { $0.id == first.id }) else {
                     throw CLI.Failure("--per-sheet without --max takes its shape from the first artwork, which could not be read")
                 }
-                let natural: (Double, Double)
+                var natural: (Double, Double)
                 switch info.kind {
                 case .vector: natural = (info.pageWidth ?? 0, info.pageHeight ?? 0)
                 case .raster: natural = ((info.pixelWidth ?? 0) * 25.4 / 300, (info.pixelHeight ?? 0) * 25.4 / 300)
                 }
+                if first.isTurnedSideways { natural = (natural.1, natural.0) }
                 (project.grid.sizing, project.grid.w, project.grid.h) = (.fitN, natural.0, natural.1)
             }
         }
