@@ -14,10 +14,17 @@ If you can't run commands where you are (a chat without a shell), work out the s
 ## How to work
 
 1. Check the layout first with `--layout-json` and the same options you'll use for the file (prints JSON, writes nothing). Count sheets and items per sheet and tell the user, for example "10 cards per A4 sheet, 2 sheets".
-2. Then write the file with `-o`. Add `--strict` so warnings fail the command (exit 1) instead of passing silently.
+2. Then write the file with `-o`. If step 1 showed no warnings, add `--strict` so a new one fails the command (exit 1) instead of passing silently. If it showed warnings, decide on them first (below); once they're fine to keep, write the file without `--strict`, since it would only fail on them again.
 3. Report what you made: the file, the sheet count and copies per sheet, any warnings, and that the sheet must print at 100% scale.
 
-Exit codes: 0 done, 1 warnings with `--strict`, 2 invalid input. Warnings go to stderr as `warning: CODE (artwork)`; `low_dpi` means the image is too small to print sharp at that size: say so and let the user decide (drop `--strict` to make it anyway). `load_failed` means a file couldn't be read (missing, or not JPEG/PNG/PDF/SVG): without `--strict` that artwork is left out and the command still succeeds, so always check stderr.
+Exit codes: 0 done, 1 warnings with `--strict`, 2 invalid input. Warnings go to stderr as `warning: CODE (artwork)` and are in the `--layout-json` output. What each means and what to do:
+
+- `load_failed`: a file couldn't be read (missing, or not JPEG/PNG/PDF/SVG). Without `--strict` that artwork is left out and the command still succeeds, so always check. Fix the file first.
+- `bleed_exceeds_size`: the bleed is as big as the size, so nothing is left to cut; that artwork is left out. Usually the user gave the cut size: add `--bleed-around`.
+- `larger_than_printable`: the artwork doesn't fit inside the margins either way round; it is left out. Use a bigger sheet, a smaller `--margin`, or a smaller size.
+- `low_dpi`: the image is too small to print sharp at that size. See *Low resolution*.
+- `svg_text`: the SVG has live text, drawn with the fonts of the Mac that makes the PDF. It is fine to make the file on the user's own Mac (the PDF then holds the glyphs); mention it, and say that if the SVG goes to another machine to be made, its text should be converted to outlines first.
+- `svg_content_removed`: the SVG had content that isn't drawn (scripts, filters, animation, external links or images). Tell the user, and check the result looks right before printing.
 
 ## Size and bleed: read this
 

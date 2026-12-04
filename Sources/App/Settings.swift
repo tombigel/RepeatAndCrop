@@ -53,7 +53,7 @@ enum AppDefaults {
 struct SettingsView: View {
     static let tabKey = "settingsTab"
     enum Tab: String, CaseIterable, Identifiable {
-        case general, layouts, sizes, sync
+        case general, layouts, sizes, sync, commandLine
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -61,6 +61,7 @@ struct SettingsView: View {
             case .layouts: return "Layouts"
             case .sizes: return "Sizes"
             case .sync: return "Sync"
+            case .commandLine: return "Terminal"
             }
         }
     }
@@ -84,6 +85,7 @@ struct SettingsView: View {
                 case .layouts: LayoutsPane()
                 case .sizes: SizesPane()
                 case .sync: Form { SettingsFileSection() }.formStyle(.grouped)
+                case .commandLine: CommandLinePane()
                 }
             }
             .navigationTitle(selected.title)
@@ -98,6 +100,7 @@ struct SettingsView: View {
         case .layouts: Image(systemName: "rectangle.stack")
         case .sizes: Image(systemName: "ruler")
         case .sync: Image(systemName: "icloud")
+        case .commandLine: Image(systemName: "terminal")
         }
     }
 }

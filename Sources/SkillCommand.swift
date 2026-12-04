@@ -66,11 +66,7 @@ enum SkillCommand {
             i += 1
         }
         if !claude && !codex { claude = true; codex = true }
-        let root = base ?? home()
-        var targets: [Target] = []
-        if claude { targets.append(Target(agent: "Claude Code", folder: root.appendingPathComponent(".claude/skills/\(name)", isDirectory: true))) }
-        if codex { targets.append(Target(agent: "Codex and other agents", folder: root.appendingPathComponent(".agents/skills/\(name)", isDirectory: true))) }
-        return targets
+        return targets(claude: claude, codex: codex, in: base)
     }
 
     static func home() -> URL {
@@ -78,19 +74,75 @@ enum SkillCommand {
         return FileManager.default.homeDirectoryForCurrentUser
     }
 
+    // MARK: One target (shared with Settings ▸ Terminal)
+
+    enum Status: Equatable {
+        case missing, current, outdated
+        case foreign   // a skill named repeatcrop that isn't ours
+    }
+
+    struct Failure: Error, LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
+
+    static func isOurs(_ text: String) -> Bool { text.hasPrefix("---") && text.contains("\nname: \(name)\n") }
+
+    static func status(_ t: Target) -> Status {
+        guard let data = try? Data(contentsOf: t.file) else { return .missing }
+        if data == Data(text.utf8) { return .current }
+        return isOurs(String(decoding: data, as: UTF8.self)) ? .outdated : .foreign
+    }
+
+    /// Writes the skill; returns the status it replaced.
+    @discardableResult
+    static func install(_ t: Target) throws -> Status {
+        let before = status(t)
+        guard before != .current else { return before }
+        try FileManager.default.createDirectory(at: t.folder, withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: t.file, options: .atomic)
+        return before
+    }
+
+    /// Removes the skill and its folder when nothing else is in it. Refuses a skill that isn't ours.
+    @discardableResult
+    static func uninstall(_ t: Target) throws -> Bool {
+        let s = status(t)
+        if s == .missing { return false }
+        if s == .foreign { throw Failure(message: "\(display(t.file)) isn't the Repeat & Crop skill; left as it is") }
+        try FileManager.default.removeItem(at: t.file)
+        let rest = (try? FileManager.default.contentsOfDirectory(atPath: t.folder.path)) ?? []
+        if rest.allSatisfy({ $0 == ".DS_Store" }) { try? FileManager.default.removeItem(at: t.folder) }
+        return true
+    }
+
+    /// The default targets: for the user, or for one project folder.
+    static func targets(claude: Bool = true, codex: Bool = true, in base: URL? = nil) -> [Target] {
+        let root = base ?? home()
+        var targets: [Target] = []
+        if claude { targets.append(Target(agent: "Claude Code", folder: root.appendingPathComponent(".claude/skills/\(name)", isDirectory: true))) }
+        if codex { targets.append(Target(agent: "Codex and other agents", folder: root.appendingPathComponent(".agents/skills/\(name)", isDirectory: true))) }
+        return targets
+    }
+
+    /// Whether Claude Code has the skill as a plugin (`repeatcrop@repeat-and-crop`).
+    static var claudePluginInstalled: Bool {
+        let file = home().appendingPathComponent(".claude/plugins/installed_plugins.json")
+        guard let data = try? Data(contentsOf: file) else { return false }
+        return String(decoding: data, as: UTF8.self).contains("\"\(name)@repeat-and-crop\"")
+    }
+
+    // MARK: CLI
+
     static func install(_ targets: [Target]) -> Int32 {
-        let data = Data(text.utf8)
         var code: Int32 = 0
         for t in targets {
-            let old = try? Data(contentsOf: t.file)
-            if old == data {
-                print("\(t.agent): up to date, \(display(t.file))")
-                continue
-            }
             do {
-                try FileManager.default.createDirectory(at: t.folder, withIntermediateDirectories: true)
-                try data.write(to: t.file, options: .atomic)
-                print("\(t.agent): \(old == nil ? "installed" : "updated"), \(display(t.file))")
+                switch try install(t) {
+                case .current: print("\(t.agent): up to date, \(display(t.file))")
+                case .missing: print("\(t.agent): installed, \(display(t.file))")
+                case .outdated, .foreign: print("\(t.agent): updated, \(display(t.file))")
+                }
             } catch {
                 code = CLI.fail("\(display(t.file)): \(error.localizedDescription)")
             }
@@ -101,22 +153,10 @@ enum SkillCommand {
     static func uninstall(_ targets: [Target]) -> Int32 {
         var code: Int32 = 0
         for t in targets {
-            guard let old = try? String(contentsOf: t.file, encoding: .utf8) else {
-                print("\(t.agent): not installed, \(display(t.folder))")
-                continue
-            }
-            // Only remove our own skill: its frontmatter names it.
-            guard old.hasPrefix("---"), old.contains("\nname: \(name)\n") else {
-                code = CLI.fail("\(display(t.file)) isn't the Repeat & Crop skill; left as it is")
-                continue
-            }
             do {
-                try FileManager.default.removeItem(at: t.file)
-                let rest = (try? FileManager.default.contentsOfDirectory(atPath: t.folder.path)) ?? []
-                if rest.allSatisfy({ $0 == ".DS_Store" }) { try? FileManager.default.removeItem(at: t.folder) }
-                print("\(t.agent): removed, \(display(t.folder))")
+                print(try uninstall(t) ? "\(t.agent): removed, \(display(t.folder))" : "\(t.agent): not installed, \(display(t.folder))")
             } catch {
-                code = CLI.fail("\(display(t.file)): \(error.localizedDescription)")
+                code = CLI.fail(error.localizedDescription)
             }
         }
         return code

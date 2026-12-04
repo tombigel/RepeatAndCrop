@@ -1068,6 +1068,18 @@ do {
     check(cli(["skill", "uninstall", "--codex"], env: env).code == 0
           && !FileManager.default.fileExists(atPath: home.appendingPathComponent(".agents/skills/repeatcrop").path), "skill: uninstall removes the folder")
     check(String(decoding: cli(["--help"]).out, as: UTF8.self).contains("repeatcrop skill"), "skill: listed in --help")
+
+    // Settings ▸ Command Line uses the same status checks.
+    let t = SkillCommand.Target(agent: "test", folder: scratch.appendingPathComponent("status/repeatcrop", isDirectory: true))
+    check(SkillCommand.status(t) == .missing, "skill status: missing")
+    check((try? SkillCommand.install(t)) == .missing && SkillCommand.status(t) == .current, "skill status: current after install")
+    try? "---\nname: repeatcrop\nold\n".write(to: t.file, atomically: true, encoding: .utf8)
+    check(SkillCommand.status(t) == .outdated, "skill status: an older version of ours")
+    try? "---\nname: other\n".write(to: t.file, atomically: true, encoding: .utf8)
+    check(SkillCommand.status(t) == .foreign && (try? SkillCommand.uninstall(t)) == nil, "skill status: not ours, not removed")
+    check(CommandLineTool.appPath(URL(fileURLWithPath: "/Applications/RepeatAndCrop.app/Contents/MacOS/RepeatAndCrop")) == "/Applications/RepeatAndCrop.app", "cli: app of a binary")
+    check(CommandLineTool.q("/a b/it's") == "'/a b/it'\\''s'", "cli: shell quoting")
+    check(CommandLineTool.appleScriptString("say \"hi\" \\") == "say \\\"hi\\\" \\\\", "cli: AppleScript escaping")
 }
 
 print(failures == 0 ? "✓ \(passed) checks passed" : "✗ \(failures) failed, \(passed) passed")

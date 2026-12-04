@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Settings ▸ Terminal: shows whether `repeatcrop` runs this app and adds `repeatcrop` and `rnc` to the PATH when missing (a writable PATH folder, else /usr/local/bin with the administrator password); installs, updates and removes the agent skill for Claude Code and for Codex and other agents, and notes when it is also installed as a Claude Code plugin.
 - Agent skill for Claude Code, Codex and other agents: `repeatcrop skill install` adds the skill that matches this version (`--claude`, `--codex`, `--project`; `repeatcrop skill` prints it, `skill uninstall` removes it); in Claude Code it also installs as a plugin (`/plugin install repeatcrop --marketplace tombigel/RepeatAndCrop`). Help ▸ Use with AI Agents… opens the setup; Homebrew mentions it after installing.
 - Project packages (spec 7e36921): `.repeatcrop` files are ZIP packages with `project.json` and the artwork under `artwork/` (stored as is). The app saves packages; each artwork is kept in the project or linked to a file in the project's folder (inspector: "Link to the File Instead…" / "Keep a Copy in the Project"). Every reading rule of §4 is checked; all of `spec/packages` opens or is refused as listed. The CLI reads packages with `--project` and writes one with `--save-project FILE.repeatcrop`.
 - Automatic mark color (`marks.color` = `auto`, `--mark-color auto`): each mark is black or white by the luminance under it; the outline takes the other color. Toggle in the Crop marks popover and in Settings.
