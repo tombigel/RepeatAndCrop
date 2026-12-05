@@ -61,7 +61,7 @@ struct CommandLinePane: View {
             } header: {
                 Text("AI agents")
             } footer: {
-                Text("The skill teaches AI agents the options and the traps (bleed, marks for a guillotine), so they make the sheet you asked for. Agents run it through the command line above. [How to set up agents](https://tombigel.github.io/RepeatAndCrop/docs.html#agents)")
+                Text("The skill teaches AI agents the options and the traps (bleed, marks for a guillotine), so they make the sheet you asked for. Agents run it through the command line above. [How to set up agents](https://crop.tombigel.com/docs.html#agents)")
                 .font(.callout).foregroundStyle(.secondary)
             }
         }

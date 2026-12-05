@@ -8,7 +8,7 @@
       "source": "./skills",
       "skills": ["./"],
       "description": "Teaches Claude Code the repeatcrop command: business cards, stickers and labels on A4/Letter sheets, bleed, crop marks for a guillotine or scissors, print-ready PDF. Needs the Repeat & Crop Mac app (brew install --cask tombigel/tap/repeat-and-crop).",
-      "homepage": "https://tombigel.github.io/RepeatAndCrop/docs.html#agents",
+      "homepage": "https://crop.tombigel.com/docs.html#agents",
       "repository": "https://github.com/tombigel/RepeatAndCrop",
       "license": "MIT",
       "category": "productivity",
