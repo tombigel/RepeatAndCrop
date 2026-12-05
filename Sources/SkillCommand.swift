@@ -74,7 +74,7 @@ enum SkillCommand {
         return FileManager.default.homeDirectoryForCurrentUser
     }
 
-    // MARK: One target (shared with Settings ▸ Terminal)
+    // MARK: One target (shared with Settings ▸ Command Line & Agents)
 
     enum Status: Equatable {
         case missing, current, outdated

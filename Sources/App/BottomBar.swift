@@ -1,6 +1,9 @@
-// The floating bottom bar (UX direction tiers 1 and 2): icon buttons, each opening
-// its settings in a popover.
+// The floating layout bar (UX direction tiers 1 and 2): icon buttons that open one
+// shared panel. The panel stays open while you work on the sheet; once it is open,
+// pointing at another icon switches to it, as in a menu bar. The bar sits along the
+// bottom or down the left side (Settings ▸ General ▸ Project window).
 
+import AppKit
 import SwiftUI
 
 enum BarItem: String, Identifiable, CaseIterable {
@@ -15,6 +18,38 @@ enum BarItem: String, Identifiable, CaseIterable {
         }
     }
 
+    /// Ends typing in a text field first, so its value is kept, then runs `body`.
+    /// (The fields read typed text when they lose focus, which has to happen while
+    /// they are still on screen.)
+    @MainActor static func endEditing(then body: @escaping @MainActor () -> Void) {
+        if let window = NSApp.keyWindow, window.firstResponder is NSText {
+            window.makeFirstResponder(nil)
+            DispatchQueue.main.async { body() }
+        } else {
+            body()
+        }
+    }
+}
+
+/// Where the layout bar sits.
+enum BarPosition: String, CaseIterable, Identifiable {
+    case bottom, left
+    var id: String { rawValue }
+    static let storageKey = "barPosition"
+
+    var label: String { self == .bottom ? "Bottom" : "Left side" }
+
+    static var current: BarPosition {
+        BarPosition(rawValue: UserDefaults.standard.string(forKey: storageKey) ?? "") ?? .bottom
+    }
+}
+
+/// The bar's buttons, by item, so the panel can point at the open one.
+private struct BarButtonAnchors: PreferenceKey {
+    static let defaultValue: [BarItem: Anchor<CGRect>] = [:]
+    static func reduce(value: inout [BarItem: Anchor<CGRect>], nextValue: () -> [BarItem: Anchor<CGRect>]) {
+        value.merge(nextValue()) { $1 }
+    }
 }
 
 struct BottomBar: View {
@@ -24,25 +59,63 @@ struct BottomBar: View {
     @Binding var whole: Project
     @Binding var open: BarItem?
     @Bindable var workspace: Workspace
+    @AppStorage(BarPosition.storageKey) private var positionRaw = BarPosition.bottom.rawValue
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// From the window edge to the bar.
+    static let edgeInset: CGFloat = 18
+    /// The bar's padding around its buttons.
+    private static let barPadding: CGFloat = 6
+    /// The panel's pointer, and the space between it and the bar.
+    private static let caret = CGSize(width: 18, height: 8)
+    private static let caretGap: CGFloat = 4
+    /// The panel keeps this far from the window edges.
+    private static let margin: CGFloat = 8
+    private var vertical: Bool { BarPosition(rawValue: positionRaw) == .left }
 
     var body: some View {
         UnitsReader { units in
-            HStack(spacing: 6) {
-                ToolButtons(workspace: workspace)
-                Divider().frame(height: 22)
-                button(.sheet, label: "Sheet", value: sheetValue(units))
-                button(.size, label: "Size and count", value: SizePhrase.describe(project, units: units))
-                button(.spacing, label: "Bleed and spacing",
-                       value: "bleed \(units.format(project.grid.bleed)), gap \(units.format(project.spacing.gapX))")
-                button(.marks, label: "Crop marks", value: MarksPreset.of(project.marks).label)
-            }
-            .padding(6)
-            .background(Color.floatingSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .floatingBorder(16)
-            .shadow(color: .black.opacity(0.15), radius: 14, y: 6)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Layout")
+            bar(units)
+                .padding(vertical ? .leading : .bottom, Self.edgeInset)
+                // Fills the canvas so the panel can be placed anywhere in it; the empty
+                // parts take no clicks.
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: vertical ? .leading : .bottom)
+                .overlayPreferenceValue(BarButtonAnchors.self) { anchors in
+                    GeometryReader { proxy in
+                        if let item = open, let anchor = anchors[item] {
+                            panel(item, button: proxy[anchor], in: proxy.size)
+                        }
+                    }
+                }
         }
+        .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: open)
+        .background {
+            // Esc closes the panel (only while it is open).
+            if open != nil {
+                Button("Close Panel") { setOpen(nil) }
+                    .keyboardShortcut(.cancelAction)
+                    .opacity(0).allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
+    }
+
+    private func bar(_ units: Units) -> some View {
+        let stack = vertical ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
+        return stack {
+            ToolButtons(workspace: workspace, vertical: vertical)
+            Divider().frame(width: vertical ? 22 : nil, height: vertical ? nil : 22)
+            button(.sheet, label: "Sheet", value: sheetValue(units))
+            button(.size, label: "Size and count", value: SizePhrase.describe(project, units: units))
+            button(.spacing, label: "Bleed and spacing",
+                   value: "bleed \(units.format(project.grid.bleed)), gap \(units.format(project.spacing.gapX))")
+            button(.marks, label: "Crop marks", value: MarksPreset.of(project.marks).label)
+        }
+        .padding(Self.barPadding)
+        .background(Color.floatingSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .floatingBorder(16)
+        .shadow(color: .black.opacity(0.15), radius: 14, y: 6)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Layout")
     }
 
     private func sheetValue(_ units: Units) -> String {
@@ -50,9 +123,13 @@ struct BottomBar: View {
         return "\(name) \(project.sheet.orientation.rawValue)"
     }
 
+    private func setOpen(_ item: BarItem?) {
+        guard item != open else { return }
+        BarItem.endEditing { open = item }
+    }
+
     private func button(_ item: BarItem, label: String, value: String) -> some View {
-        let isOpen = Binding(get: { open == item }, set: { open = $0 ? item : nil })
-        return Button { open = open == item ? nil : item } label: {
+        Button { setOpen(open == item ? nil : item) } label: {
             BarIcon(item: item)
                 .frame(width: 18, height: 18)
                 .frame(width: 36, height: 36)
@@ -62,23 +139,79 @@ struct BottomBar: View {
         .focusEffectDisabled()
         .foregroundStyle(open == item ? Color.accentColor : Color.primary)
         .background(open == item ? Color.accentColor.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 10))
+        // With the panel open, pointing at another icon switches to it (as in a menu bar).
+        .onHover { inside in if inside, open != nil, open != item { setOpen(item) } }
         .toolTip("\(label): \(value)")
         .accessibilityLabel(label)
         .accessibilityValue(open == item ? "\(value), open" : value)
-        .popover(isPresented: isOpen, arrowEdge: .top) {
-            // As narrow as each one's controls allow (long notes wrap instead of widening it).
-            Group {
-                if item == .sheet {
-                    popover(item).frame(minWidth: 220).fixedSize(horizontal: true, vertical: false)
-                } else {
-                    popover(item).frame(width: item.popoverWidth)
+        .anchorPreference(key: BarButtonAnchors.self, value: .bounds) { [item: $0] }
+    }
+
+    // MARK: The panel
+
+    /// The open panel and its pointer, placed by the open button: above it with the bar
+    /// along the bottom, to its right with the bar on the left. The panel keeps inside
+    /// the canvas; the pointer stays on the button.
+    private func panel(_ item: BarItem, button: CGRect, in size: CGSize) -> some View {
+        let reach = Self.barPadding + Self.caretGap
+        let caret = Self.caret
+        // The pointer's box (before it is turned for the left side).
+        let caretFrame = vertical
+            ? CGRect(x: button.maxX + reach, y: button.midY - caret.width / 2, width: caret.height, height: caret.width)
+            : CGRect(x: button.midX - caret.width / 2, y: button.minY - reach - caret.height, width: caret.width, height: caret.height)
+        let m = Self.margin
+        func clamp(_ v: CGFloat, _ length: CGFloat, _ room: CGFloat) -> CGFloat { max(m, min(v, room - length - m)) }
+
+        return ZStack(alignment: .topLeading) {
+            // Pins the alignment line to the canvas corner, so the guides below are
+            // canvas positions. (It draws nothing and takes no clicks.)
+            Color.clear.frame(width: size.width, height: size.height)
+            panelBody(item)
+                .alignmentGuide(.leading) { d in
+                    // The pointer overlaps the panel's border by a point, hiding it there.
+                    -(vertical ? caretFrame.maxX - 1 : clamp(button.midX - d.width / 2, d.width, size.width))
                 }
+                .alignmentGuide(.top) { d in
+                    -(vertical ? clamp(button.midY - d.height / 2, d.height, size.height) : caretFrame.minY + 1 - d.height)
+                }
+            PanelCaret(edge: vertical ? .leading : .bottom)
+                .frame(width: caretFrame.width, height: caretFrame.height)
+                .alignmentGuide(.leading) { _ in -caretFrame.minX }
+                .alignmentGuide(.top) { _ in -caretFrame.minY }
+                .allowsHitTesting(false)
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .transition(.opacity)
+    }
+
+    private func panelBody(_ item: BarItem) -> some View {
+        // As narrow as each one's controls allow (long notes wrap instead of widening it).
+        Group {
+            if item == .sheet {
+                content(item).frame(minWidth: 220).fixedSize(horizontal: true, vertical: false)
+            } else {
+                content(item).frame(width: item.popoverWidth)
             }
-            .popoverSurface()
+        }
+        .background { PanelBackground() }
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .floatingBorder(12)
+        .shadow(color: .black.opacity(0.18), radius: 16, y: 6)
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(panelTitle(item))
+    }
+
+    private func panelTitle(_ item: BarItem) -> String {
+        switch item {
+        case .sheet: return "Sheet"
+        case .size: return "Size and count"
+        case .spacing: return "Bleed and spacing"
+        case .marks: return "Crop marks"
         }
     }
 
-    @ViewBuilder private func popover(_ item: BarItem) -> some View {
+    @ViewBuilder private func content(_ item: BarItem) -> some View {
         switch item {
         case .sheet: SheetMenu(project: $project, whole: $whole, workspace: workspace)
         case .size: SizePopover(project: $project, firstArtwork: project.artwork.first.flatMap { a in workspace.info(a)?.turned(for: a) },
@@ -86,6 +219,55 @@ struct BottomBar: View {
         case .spacing: SpacingPopover(project: $project)
         case .marks: MarksPopover(project: $project)
         }
+    }
+}
+
+/// The panel's pointer: a small triangle in the panel's color, pointing at the button
+/// (down for the bottom bar, left for the side bar), with the border on its two sides.
+private struct PanelCaret: View {
+    let edge: Edge
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        PanelBackground()
+            .clipShape(CaretShape(edge: edge))
+            .overlay(CaretShape(edge: edge, open: true)
+                .stroke(contrast == .increased ? AnyShapeStyle(Color.primary.opacity(0.6)) : AnyShapeStyle(.separator),
+                        lineWidth: contrast == .increased ? 1 : 0.5))
+    }
+}
+
+/// The panel's background: the system's frosted glass (popover thickness) under a tint
+/// of the window color. The sheet under it is always white, which would turn dark mode's
+/// glass gray, so dark mode takes more tint. The system makes the glass solid with
+/// Reduce Transparency and stronger with Increase Contrast.
+private struct PanelBackground: View {
+    /// How much of the window color lies over the glass, by mode.
+    static let darkTint = 0.65
+    static let lightTint = 0.3
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.regularMaterial)
+            Color(nsColor: .windowBackgroundColor).opacity(scheme == .dark ? Self.darkTint : Self.lightTint)
+        }
+    }
+}
+
+private struct CaretShape: Shape {
+    let edge: Edge
+    /// Only the two sides, for the border (the base meets the panel).
+    var open = false
+
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let (base1, tip, base2): (CGPoint, CGPoint, CGPoint) = edge == .bottom
+            ? (CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.midX, y: r.maxY), CGPoint(x: r.maxX, y: r.minY))
+            : (CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.minX, y: r.midY), CGPoint(x: r.maxX, y: r.maxY))
+        p.move(to: base1); p.addLine(to: tip); p.addLine(to: base2)
+        if !open { p.closeSubpath() }
+        return p
     }
 }
 
@@ -263,6 +445,8 @@ extension View {
     /// The look every settings popover shares: a grouped form as tall as its content.
     func popoverForm() -> some View {
         formStyle(.grouped)
+            // The panel draws the background (see `PanelBackground`).
+            .scrollContentBackground(.hidden)
             .scrollDisabled(true)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -370,9 +554,10 @@ extension Color {
 /// around. (No single-key shortcuts: they would fire while typing in a field.)
 struct ToolButtons: View {
     @Bindable var workspace: Workspace
+    var vertical = false
 
     var body: some View {
-        HStack(spacing: 6) {
+        (vertical ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))) {
             tool(.select, symbol: "cursorarrow", filled: "cursorarrow", label: "Select and move")
             tool(.hand, symbol: "hand.raised", filled: "hand.raised.fill", label: "Hand: drag the zoomed sheet")
         }

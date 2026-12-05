@@ -253,7 +253,7 @@
           <li><em>stickers 60 × 60 mm, fill the sheet, 2 mm gap</em></li>
         </ul>
         <p>It can set the sheet size and orientation, the item size or a preset like <em>Business card</em>, the number per sheet or copies, filling the sheet, bleed, gap, margin and crop marks. Only what your sentence mentions changes; the rest stays as it is. It makes the changes at once and lists what it changed, and <kbd>⌘</kbd><kbd>Z</kbd> undoes them.</p>
-        <p>It runs on Apple's on-device model: your sentence and your artwork never leave your Mac. It's experimental, so check what it fills in. Turn it off in <strong>Settings ▸ General</strong>; the field then reads short phrases only, like <code>8 per sheet</code> or <code>40 copies</code>.</p>
+        <p>It runs on Apple's on-device model: your sentence and your artwork never leave your Mac. It's experimental, so check what it fills in. Turn it off in <strong>Settings ▸ General ▸ Project window</strong>; the field then reads short phrases only, like <code>8 per sheet</code> or <code>40 copies</code>.</p>
         <p>To have an agent such as Claude Code make the files for you instead, see <a href="#agents">AI agents</a>.</p>
       </section>
 
@@ -286,11 +286,11 @@
       <section id="settings">
         <h2>Settings and sync</h2>
         <ul>
-          <li><strong>General:</strong> units (mm, in or px), <a href="#apple-intelligence">Apple Intelligence</a>, matching the background to the artwork, and the resolution warning.</li>
+          <li><strong>General:</strong> <strong>Units</strong> (mm, in or px); <strong>Artwork</strong>: matching the background to the artwork edges, and the resolution below which artwork gets a warning; <strong>Project window</strong>: where the layout bar sits, and <a href="#apple-intelligence">Apple Intelligence</a>.</li>
           <li><strong>Layouts:</strong> the layout new projects start with; rename and delete layouts. Make one with <strong>Layout ▸ Save Layout as Preset…</strong> and put one on a project with <strong>Layout ▸ Apply Layout</strong>, which keeps its artwork.</li>
           <li><strong>Sizes:</strong> star, hide, add and remove sheet and artwork sizes.</li>
-          <li id="sync"><strong>Sync:</strong> turn on <strong>Sync through iCloud Drive</strong> on each Mac, and your layouts, sizes and settings stay the same on all of them. A change on one applies to all, so the settings sync replaces are backed up; bring one back with Import. <strong>Export…</strong> saves your layouts, sizes and settings to a file, and <strong>Import…</strong> brings them in, adding to yours or replacing them.</li>
-          <li id="settings-cli"><strong>Terminal:</strong> checks that the <a href="#command-line"><code>repeatcrop</code> command</a> runs this app, and, when it isn't on your PATH, adds it with <strong>Add to PATH</strong>: the command is part of the app, and this links it into a folder on your PATH, as Homebrew does when it installs the app (it asks for your password only when no folder on your PATH is writable). It also installs, updates and removes the <a href="#agents">skill for AI agents</a>, for Claude Code and for Codex and other agents, and copies the Claude Code plugin command.</li>
+          <li id="sync"><strong>Sync &amp; Backup:</strong> turn on <strong>Sync through iCloud Drive</strong> on each Mac, and your layouts, sizes and settings stay the same on all of them. A change on one applies to all, so the settings sync replaces are backed up; bring one back with Import. <strong>Export…</strong> saves your layouts, sizes and settings to a file, and <strong>Import…</strong> brings them in, adding to yours or replacing them.</li>
+          <li id="settings-cli"><strong>Command Line &amp; Agents:</strong> checks that the <a href="#command-line"><code>repeatcrop</code> command</a> runs this app, and, when it isn't on your PATH, adds it with <strong>Add to PATH</strong>: the command is part of the app, and this links it into a folder on your PATH, as Homebrew does when it installs the app (it asks for your password only when no folder on your PATH is writable). It also installs, updates and removes the <a href="#agents">skill for AI agents</a>, for Claude Code and for Codex and other agents, and copies the Claude Code plugin command.</li>
         </ul>
       </section>
 
@@ -385,12 +385,12 @@
         <p>An AI agent that can run commands on your Mac, such as <a href="https://claude.com/claude-code">Claude Code</a> or <a href="https://developers.openai.com/codex">Codex</a>, can lay out and export sheets for you with the <a href="#command-line"><code>repeatcrop</code> command</a>. Point it at your artwork and say what you want printed.</p>
         <div class="note"><strong>Needs</strong><span>The Mac app, which installs <code>repeatcrop</code>. The command runs on macOS only; the web app can't be used by an agent.</span></div>
         <ol class="quick">
-          <li><strong>Install the Mac app with Homebrew</strong>, so <code>repeatcrop</code> is on your PATH. Installed it from the download? <a href="#settings-cli">Settings ▸ Terminal</a> adds the command.
+          <li><strong>Install the Mac app with Homebrew</strong>, so <code>repeatcrop</code> is on your PATH. Installed it from the download? <a href="#settings-cli">Settings ▸ Command Line &amp; Agents</a> adds the command.
             <div class="cmd"><pre>brew tap tombigel/tap
 brew trust tombigel/tap
 brew install --cask repeat-and-crop</pre></div>
           </li>
-          <li><strong>Add the skill</strong> for Claude Code and Codex, or use <a href="#settings-cli">Settings ▸ Terminal</a> in the app. Only use Claude Code? <a href="#claude">Install the plugin</a> instead.
+          <li><strong>Add the skill</strong> for Claude Code and Codex, or use <a href="#settings-cli">Settings ▸ Command Line &amp; Agents</a> in the app. Only use Claude Code? <a href="#claude">Install the plugin</a> instead.
             <div class="cmd"><pre>repeatcrop skill install</pre></div>
           </li>
           <li><strong>Ask.</strong> Start the agent in the folder with your artwork and say what you want, in your own words:
@@ -464,7 +464,7 @@ repeatcrop front.png back.png --sheet A4 --size 85x55 \
 
       <section id="cli-start">
         <h2>Running it</h2>
-        <p>The Mac app's engine also runs in Terminal as <code>repeatcrop</code> (or <code>rnc</code>). It comes with the <a href="#install">Mac app</a> and runs on macOS only: Homebrew puts it on your PATH, and <a href="#settings-cli">Settings ▸ Terminal</a> adds it when you installed the app another way. It makes the same PDF the app does, from the same options and the same project files. It never asks questions, opens windows or uses the network, so scripts and <a href="#agents">AI agents</a> can run it too.</p>
+        <p>The Mac app's engine also runs in Terminal as <code>repeatcrop</code> (or <code>rnc</code>). It comes with the <a href="#install">Mac app</a> and runs on macOS only: Homebrew puts it on your PATH, and <a href="#settings-cli">Settings ▸ Command Line &amp; Agents</a> adds it when you installed the app another way. It makes the same PDF the app does, from the same options and the same project files. It never asks questions, opens windows or uses the network, so scripts and <a href="#agents">AI agents</a> can run it too.</p>
         <div class="cmd"><pre>repeatcrop card.png --size 85x55 --bleed 3 --bleed-around -o sheet.pdf</pre></div>
         <div class="cmd"><pre>repeatcrop a.pdf b.pdf --per-sheet 8 --marks outer,inner -o sheet.pdf</pre></div>
         <div class="cmd"><pre>repeatcrop card.png --layout "Business cards" -o sheet.pdf</pre></div>

@@ -11,6 +11,13 @@ struct SheetView: View {
     @Bindable var workspace: Workspace
     /// Room kept free at the bottom for the floating bar.
     var bottomInset: CGFloat = 80
+    /// Room kept free on both sides when the bar sits on the left (both, so the sheet
+    /// stays centered in the window).
+    var sideInset: CGFloat = 0
+    /// A click on the canvas off the paper (not zoomed in): closes the layout panel.
+    var offPaperClick: () -> Void = {}
+    @State private var paperFrame = CGRect.null
+    private static let space = "sheetCanvas"
     @State private var drag: (index: Int, offset: CGSize)?
 
     @State private var pinchBase: Double?
@@ -23,7 +30,7 @@ struct SheetView: View {
         let index = min(workspace.sheetIndex, count - 1)
 
         GeometryReader { proxy in
-            let room = CGSize(width: proxy.size.width - 64, height: proxy.size.height - bottomInset - 96)
+            let room = CGSize(width: proxy.size.width - 2 * sideInset - 64, height: proxy.size.height - bottomInset - 96)
             let fit = max(0.1, min(room.width / geometry.width, room.height / geometry.height))
             let scale = fit * workspace.zoom
             let size = CGSize(width: geometry.width * scale, height: geometry.height * scale)
@@ -32,6 +39,7 @@ struct SheetView: View {
             VStack(spacing: 12) {
                 if !zoomed {
                     sheet(index: index, scale: scale, size: size, geometry: geometry)
+                        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(Self.space)) }) { paperFrame = $0 }
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height - bottomInset, alignment: .center)
@@ -41,7 +49,7 @@ struct SheetView: View {
                     ScrollViewReader { reader in
                         ScrollView([.horizontal, .vertical]) {
                             sheet(index: index, scale: scale, size: size, geometry: geometry)
-                                .padding(.horizontal, 48).padding(.top, 48).padding(.bottom, bottomInset + 48)
+                                .padding(.horizontal, 48 + sideInset).padding(.top, 48).padding(.bottom, bottomInset + 48)
                                 .background(FreeScrolling { workspace.scrollView = $0 })
                                 .frame(minWidth: proxy.size.width, minHeight: proxy.size.height)
                         }
@@ -100,10 +108,14 @@ struct SheetView: View {
             .overlay(alignment: .top) {
                 if project.manual != nil { pinnedBanner.padding(.top, 14) }
             }
+            .coordinateSpace(.named(Self.space))
             .contentShape(Rectangle())
             // A click anywhere that isn't an item or a control (the paper, the canvas
             // around it) clears the selection. Items and buttons take their own clicks.
-            .onTapGesture { workspace.selection = nil }
+            .onTapGesture(coordinateSpace: .named(Self.space)) { location in
+                workspace.selection = nil
+                if workspace.zoom <= 1.001 && !paperFrame.contains(location) { offPaperClick() }
+            }
             .gesture(
                 MagnifyGesture()
                     .onChanged { value in

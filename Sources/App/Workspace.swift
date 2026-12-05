@@ -425,7 +425,7 @@ final class Workspace {
                 case .appUpdated?:
                     // One message for all of them (the same id).
                     return Message(id: "app-updated", title: "\(SettingsFile.appName) was updated while open",
-                                   detail: "Quit and reopen it to read new artwork. Your projects are safe.", artwork: nil)
+                                   detail: "Restart it to read new artwork. Your projects are saved and reopen.", artwork: nil)
                 case .tooComplex?, .tooSlow?, .tooLarge?:
                     return Message(id: id, title: "\(name) is too complex to draw",
                                    detail: "It was left out so the app stays responsive. Simplify or flatten it, or export it as a PNG.",

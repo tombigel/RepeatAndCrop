@@ -1,4 +1,4 @@
-// Settings ▸ General's "Settings" section (Export, Import, iCloud sync) and the Layouts pane.
+// Settings ▸ Sync & Backup (Export, Import, iCloud sync) and the Layouts pane.
 
 import SwiftUI
 import UniformTypeIdentifiers

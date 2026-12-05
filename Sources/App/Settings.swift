@@ -1,4 +1,5 @@
-// Settings (mock artboard 5): General (with Export, Import and iCloud sync), Layouts, Sizes.
+// Settings (mock artboard 5): General (Units, Artwork, Project window), Layouts, Sizes,
+// Sync & Backup (iCloud Drive, Export and Import), Command Line & Agents.
 
 import SwiftUI
 import UniformTypeIdentifiers
@@ -60,8 +61,8 @@ struct SettingsView: View {
             case .general: return "General"
             case .layouts: return "Layouts"
             case .sizes: return "Sizes"
-            case .sync: return "Sync"
-            case .commandLine: return "Terminal"
+            case .sync: return "Sync & Backup"
+            case .commandLine: return "Command Line & Agents"
             }
         }
     }
@@ -76,7 +77,10 @@ struct SettingsView: View {
                     .tag(t)
                     .listItemTint(.monochrome)   // plain icons, as in Help
             }
-            .navigationSplitViewColumnWidth(min: 200, ideal: 210, max: 240)
+            // The split view ignores the column width in this fixed-size window; the frame holds it,
+            // so "Command Line & Agents" fits.
+            .frame(minWidth: 222)
+            .navigationSplitViewColumnWidth(min: 222, ideal: 222, max: 240)
             .toolbar(removing: .sidebarToggle)
         } detail: {
             Group {
@@ -111,9 +115,11 @@ private struct GeneralSettings: View {
     @AppStorage(SmartField.settingKey) private var smart = true
     @AppStorage(AppDefaults.autoBackgroundKey) private var autoBackground = true
     @AppStorage(AppDefaults.lowDPIKey) private var lowDPI = 200.0
+    @AppStorage(BarPosition.storageKey) private var barPosition = BarPosition.bottom.rawValue
 
     var body: some View {
         Form {
+            // By topic: how lengths read, what the app does with artwork, the project window.
             Section("Units") {
                 Picker("Show lengths in", selection: $unit) {
                     ForEach(LengthUnit.allCases) { Text($0.label).tag($0.rawValue) }
@@ -123,25 +129,32 @@ private struct GeneralSettings: View {
                 Text("Used when lengths show in px. Projects always store millimeters. View ▸ Switch Units (⌃⌘U) goes to the next unit.")
                     .font(.callout).foregroundStyle(.secondary)
             }
-            if SmartField.isAvailable {
-                Section {
+            Section("Artwork") {
+                Toggle("Match background to artwork edges", isOn: $autoBackground)
+                Text("When every artwork has one solid edge color, the gaps are filled with it. You'll get a notification and can undo.")
+                    .font(.callout).foregroundStyle(.secondary)
+                NumberField(title: "Warn when artwork is below", value: $lowDPI, suffix: "dpi", range: 50...1200, step: 10, digits: 0)
+                Text("Artwork that prints below this may look soft; 300 dpi is ideal.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            Section("Project window") {
+                Picker("Layout bar", selection: $barPosition) {
+                    ForEach(BarPosition.allCases) { Text($0.label).tag($0.rawValue) }
+                }
+                .pickerStyle(.segmented)
+                Text("Where the bar with Sheet, Size, Bleed and Marks sits in project windows.")
+                    .font(.callout).foregroundStyle(.secondary)
+                if SmartField.isAvailable {
                     Toggle(isOn: $smart) {
                         HStack(spacing: 6) {
-                            Text("Describe jobs with Apple Intelligence")
-                            ExperimentalBadge()
+                            AppleIntelligenceMark()
+                            Text("Enable Apple Intelligence integration")
+                            ExperimentalMark()
                         }
                     }
                     Text("Describe the whole job in a sentence in the Size popover; it runs on this Mac and nothing leaves it. When off, the field there reads short phrases only.")
                         .font(.callout).foregroundStyle(.secondary)
-                } header: {
-                    HStack(spacing: 6) { AppleIntelligenceMark(); Text("Apple Intelligence") }
                 }
-            }
-            Section("While working") {
-                Toggle("Match background to artwork edges", isOn: $autoBackground)
-                Text("When every artwork has one solid edge color, the gaps are filled with it. You'll get a notification and can undo.")
-                    .font(.callout).foregroundStyle(.secondary)
-                NumberField(title: "Warn below", value: $lowDPI, suffix: "dpi", range: 50...1200, step: 10, digits: 0)
             }
         }
         .formStyle(.grouped)

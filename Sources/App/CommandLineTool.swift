@@ -1,4 +1,4 @@
-// Settings ▸ Terminal: is `repeatcrop` on the user's PATH, and does it run this app?
+// Settings ▸ Command Line & Agents: is `repeatcrop` on the user's PATH, and does it run this app?
 // Homebrew links it for the cask; otherwise the app links `repeatcrop` and `rnc` to its own
 // binary in a folder on the PATH, asking for an administrator password only when no such
 // folder is writable.

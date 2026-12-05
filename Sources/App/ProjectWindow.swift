@@ -15,6 +15,7 @@ struct ProjectWindow: View {
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
     @State private var showList = false
+    @AppStorage(BarPosition.storageKey) private var barPosition = BarPosition.bottom.rawValue
     @State private var docStatus = DocumentStatus()
     @State private var announcedSummary: String?
     @State private var showMessages = false
@@ -71,11 +72,22 @@ struct ProjectWindow: View {
         ZStack(alignment: .bottom) {
             Color.canvas
                 .ignoresSafeArea()
-                .onTapGesture { workspace.selection = nil }
+                // A click off the sheet clears the selection and closes the layout panel
+                // (clicks on the sheet leave the panel open, to watch it change).
+                .onTapGesture {
+                    workspace.selection = nil
+                    if openBar != nil { BarItem.endEditing { openBar = nil } }
+                }
                 .accessibilityHidden(true)
-            SheetView(project: $document.project, layout: layout, workspace: workspace)
+            let side = barPosition == BarPosition.left.rawValue
+            SheetView(project: $document.project, layout: layout, workspace: workspace,
+                      bottomInset: side ? 40 : 80, sideInset: side ? 70 : 0,
+                      offPaperClick: { if openBar != nil { BarItem.endEditing { openBar = nil } } })
+            // Under the bar, so the layout panel opens over it.
+            if document.project.artwork.isEmpty {
+                emptyState.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
             BottomBar(project: editing, whole: wholeProject, open: $openBar, workspace: workspace)
-                .padding(.bottom, 18)
         }
         .overlay(alignment: .bottomTrailing) {
             if !document.project.artwork.isEmpty {
@@ -86,9 +98,6 @@ struct ProjectWindow: View {
         .overlay(alignment: .topTrailing) { notifications(Array(floating.prefix(3))) }
         .overlay(alignment: .top) {
             if let busy = workspace.busy { busyBar(busy).padding(.top, 14) }
-        }
-        .overlay {
-            if document.project.artwork.isEmpty { emptyState }
         }
         .frame(minWidth: 720, minHeight: 560)
     }
@@ -118,7 +127,7 @@ struct ProjectWindow: View {
             addArtwork: { replacing = nil; importing = true },
             export: export,
             print: printSheets,
-            open: { item in openBar = openBar == item ? nil : item },
+            open: { item in BarItem.endEditing { openBar = openBar == item ? nil : item } },
             toggleArtworkList: { showList.toggle() },
             toggleMessages: { showMessages.toggle() },
             replace: { id in replacing = id; importing = true },
@@ -437,6 +446,10 @@ struct ProjectWindow: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(m.title).fontWeight(.semibold)
                         Text(m.detail).font(.callout).foregroundStyle(.secondary)
+                        if m.id == "app-updated" {
+                            Button("Restart \(SettingsFile.appName)") { AppRestart.restart() }
+                                .buttonStyle(.link)
+                        }
                         if m.id == "auto-background" {
                             Button("Remove background") {
                                 document.project.sheet.background = nil
@@ -470,16 +483,38 @@ struct ProjectWindow: View {
         .padding(16)
     }
 
+    /// A small splash for a new project: the app's icon, name and tagline (as on the website),
+    /// then where to drop artwork.
     private var emptyState: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "square.and.arrow.down.on.square").font(.system(size: 36)).foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            Text("Drop artwork here").font(.title3.weight(.semibold))
-            Text("JPEG, PNG, HEIC, PDF or SVG").foregroundStyle(.secondary)
-            Button("Choose Files…") { replacing = nil; importing = true }
+        VStack(spacing: 0) {
+            VStack(spacing: 6) {
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: 88, height: 88)
+                    .accessibilityHidden(true)
+                Text("Repeat & Crop").font(.title.weight(.bold))
+                Text("Fill a sheet with your artwork. Print it. Cut it.")
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            Divider().padding(.vertical, 20)
+            VStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    Image(systemName: "square.and.arrow.down.on.square").foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    Text("Drop artwork here").font(.headline)
+                }
+                Text("JPEG, PNG, HEIC, PDF or SVG").font(.callout).foregroundStyle(.secondary)
+                Button("Choose Files…") { replacing = nil; importing = true }
+                    .controlSize(.large)
+                    .padding(.top, 6)
+            }
         }
-        .padding(28)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .multilineTextAlignment(.center)
+        .frame(width: 280)
+        .padding(.horizontal, 28).padding(.top, 26).padding(.bottom, 24)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     /// Inspect results by artwork id, for sizing groups to their artwork.
@@ -520,7 +555,7 @@ struct ProjectWindow: View {
         }
     }
 
-    /// Settings ▸ Match background to artwork edges: when every artwork has one solid
+    /// Settings ▸ General ▸ Artwork ▸ Match background to artwork edges: when every artwork has one solid
     /// edge color and there's no background yet, use it and say so.
     /// Changes the project only when the result differs: any write to the document,
     /// even of an equal value, marks it edited ("Edited", an Undo step, an autosave),

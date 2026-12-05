@@ -17,6 +17,12 @@ struct SizePopover: View {
     var body: some View {
         UnitsReader { units in
             Form {
+                // The quickest way first: describe it, then the controls.
+                if smartEnabled && SmartField.isAvailable {
+                    SmartFieldSection(project: $project, sheets: sheetPresets, artwork: artworkPresets, units: units)
+                } else {
+                    PhraseFieldSection(project: $project, presets: artworkPresets, units: units)
+                }
                 Section("Size") {
                     Picker("Size by", selection: sizing) {
                         Text("Fixed size").tag(Project.Sizing.fixed)
@@ -47,15 +53,14 @@ struct SizePopover: View {
                 }
                 Section("Copies") {
                     Picker("Copies", selection: $project.copies.mode) {
-                        Text("Auto").tag(Project.CopiesMode.auto)
+                        // Auto says what it does for this project, instead of a note under it.
+                        Text(project.artwork.count > 1 ? "Auto (one of each)" : "Auto (fill the sheet)").tag(Project.CopiesMode.auto)
                         Text("Fill the sheet").tag(Project.CopiesMode.fill)
                         Text("Exact number").tag(Project.CopiesMode.exact)
                     }
+                    .help("Auto fills the sheet with one artwork, and makes one of each with several.")
                     if project.copies.mode == .exact {
                         CountField(title: "Copies of each", value: $project.copies.n, range: 0...5000)
-                    } else if project.copies.mode == .auto {
-                        Text("Fills the sheet with one artwork; one of each with several.")
-                            .font(.callout).foregroundStyle(.secondary)
                     }
                 }
                 Section {
@@ -69,11 +74,6 @@ struct SizePopover: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Toggle("Turn 90° when more fit", isOn: $project.grid.rotate)
-                }
-                if smartEnabled && SmartField.isAvailable {
-                    SmartFieldSection(project: $project, sheets: sheetPresets, artwork: artworkPresets, units: units)
-                } else {
-                    PhraseFieldSection(project: $project, presets: artworkPresets, units: units)
                 }
             }
             .popoverForm()
@@ -126,8 +126,8 @@ private struct PhraseFieldSection: View {
     @State private var notUnderstood = false
 
     var body: some View {
-        Section("Or type it") {
-            TextField("Size and count", text: $text, prompt: Text("85 × 55, 8 per sheet, 40 copies…"))
+        Section {
+            TextField("Size and count", text: $text, prompt: Text("Type it: 85 × 55, 8 per sheet…"))
                 .labelsHidden()
                 .onSubmit {
                     if let m = SizePhrase.parse(text, units: units, presets: presets) { take(m) } else {
@@ -182,11 +182,21 @@ private struct SmartFieldSection: View {
 
     var body: some View {
         Section {
-            // Looks like a text field: bordered box, the Apple Intelligence mark inside
-            // on the first line.
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            // A label row above the field: what it's for, that it's experimental, and (i) to learn more.
+            HStack(spacing: 6) {
                 AppleIntelligenceMark()
-                TextField("Describe the job", text: $text, prompt: Text("50 business cards with 3 mm bleed on A4"), axis: .vertical)
+                Text("Describe the job")
+                ExperimentalMark()
+                Spacer()
+                QuickTip(accessibilityLabel: "More about describing the job", arrowEdge: .trailing) {
+                    Image(systemName: "info.circle").foregroundStyle(.secondary)
+                } tip: {
+                    SmartFieldNote()
+                }
+            }
+            // The field gets the full width; bordered like a text field, with room for 3 lines.
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                TextField("Describe the job", text: $text, prompt: Text("40 cards on A4 with 3 mm bleed…"), axis: .vertical)
                     .labelsHidden()
                     .textFieldStyle(.plain)
                     .lineLimit(1...3)
@@ -221,15 +231,10 @@ private struct SmartFieldSection: View {
             } else if let result {
                 Text(result).font(.callout).foregroundStyle(failed ? .red : .secondary)
             }
-            Text("Runs on this Mac with Apple Intelligence; nothing leaves it. Check what it fills in. You can turn it off in Settings.")
-                .font(.caption).foregroundStyle(.secondary)
-        } header: {
-            HStack(spacing: 6) {
-                Text("Describe it with Apple Intelligence")
-                ExperimentalBadge()
-            }
         }
     }
+
+
 
     private func run() {
         let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -312,13 +317,113 @@ struct AppleIntelligenceMark: View {
     }
 }
 
-struct ExperimentalBadge: View {
+/// The (i) popover by the smart field: what it does, where it runs, how to turn it off.
+private struct SmartFieldNote: View {
+    @Environment(\.openSettings) private var openSettings
+    @AppStorage(SettingsView.tabKey) private var settingsTab = SettingsView.Tab.general.rawValue
+
     var body: some View {
-        Text("EXPERIMENTAL")
-            .font(.system(size: 10, weight: .bold))
-            .padding(.horizontal, 6).padding(.vertical, 2)
-            .background(Color(red: 0.42, green: 0.18, blue: 0.62), in: RoundedRectangle(cornerRadius: 4))
-            .foregroundStyle(.white)
-            .accessibilityLabel("Experimental")
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                AppleIntelligenceMark()
+                Text("Describe the job").font(.headline)
+                ExperimentalMark(tip: false)
+            }
+            Text("Say the whole job in a sentence, like “40 business cards on A4 with 3 mm bleed and guillotine marks”. You'll see what will change before anything does.")
+            Text("It runs on Apple Intelligence on this Mac; your words and artwork never leave it. It's experimental, so check what it fills in. You can turn it off in Settings.")
+                .foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button("Open Settings…") {
+                    settingsTab = SettingsView.Tab.general.rawValue
+                    openSettings()
+                }
+            }
+        }
+        .font(.callout)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: 280)
+        .padding(14)
+    }
+}
+
+/// "Experimental" as a small purple flask; VoiceOver reads "Experimental", and so does its tip,
+/// shown quickly on hover or on click.
+struct ExperimentalMark: View {
+    var tip = true
+
+    var body: some View {
+        if tip {
+            QuickTip(accessibilityLabel: "Experimental", arrowEdge: .bottom) { flask } tip: {
+                Text("Experimental").font(.callout).padding(.horizontal, 10).padding(.vertical, 6)
+            }
+        } else {
+            flask.help("Experimental").accessibilityLabel("Experimental")
+        }
+    }
+
+    private var flask: some View {
+        Image(systemName: "flask.fill")
+            .font(.caption)
+            .foregroundStyle(Color(red: 0.55, green: 0.30, blue: 0.80))
+    }
+}
+
+/// A small control whose tip opens in a popover a moment after the pointer rests on it (system
+/// tooltips take over a second) and on click. It stays while the pointer is on the control or the
+/// tip, so the tip's own buttons can be reached; a click keeps it open until the next click.
+struct QuickTip<Label: View, Tip: View>: View {
+    let accessibilityLabel: String
+    var arrowEdge: Edge = .bottom
+    @ViewBuilder let label: () -> Label
+    @ViewBuilder let tip: () -> Tip
+
+    @State private var shown = false
+    @State private var pinned = false
+    @State private var overLabel = false
+    @State private var overTip = false
+    @State private var timer: Task<Void, Never>?
+    @State private var closedAt = Date.distantPast
+    @State private var closedPinned = false
+
+    var body: some View {
+        Button {
+            timer?.cancel()
+            // A click on the control while the tip is open first closes the tip (a click outside
+            // a popover does), then lands here. Opened by a click: this click closes it.
+            // Opened by hover: this click keeps it open.
+            let justClosed = Date().timeIntervalSince(closedAt) < 0.4
+            if (shown && pinned) || (justClosed && closedPinned) {
+                pinned = false
+                shown = false
+            } else {
+                pinned = true
+                shown = true
+            }
+        } label: {
+            label().contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(accessibilityLabel)
+        .onHover { overLabel = $0; update() }
+        .popover(isPresented: Binding(get: { shown }, set: {
+                     shown = $0
+                     if !$0 { closedPinned = pinned; pinned = false; closedAt = Date() }
+                 }),
+                 arrowEdge: arrowEdge) {
+            tip().onHover { overTip = $0; update() }
+        }
+    }
+
+    private func update() {
+        timer?.cancel()
+        let over = overLabel || overTip
+        guard over != shown, !pinned else { return }
+        // Open after a short rest; close after a short grace, so moving onto the tip keeps it.
+        timer = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(over ? 250 : 200))
+            guard !Task.isCancelled, !pinned else { return }
+            shown = overLabel || overTip
+        }
     }
 }

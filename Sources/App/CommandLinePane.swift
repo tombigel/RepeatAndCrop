@@ -1,4 +1,4 @@
-// Settings ▸ Terminal: check that `repeatcrop` runs this app and add it when it's missing,
+// Settings ▸ Command Line & Agents: check that `repeatcrop` runs this app and add it when it's missing,
 // and install, update or remove the agent skill for Claude Code and for Codex and other agents.
 
 import AppKit

@@ -1069,7 +1069,7 @@ do {
           && !FileManager.default.fileExists(atPath: home.appendingPathComponent(".agents/skills/repeatcrop").path), "skill: uninstall removes the folder")
     check(String(decoding: cli(["--help"]).out, as: UTF8.self).contains("repeatcrop skill"), "skill: listed in --help")
 
-    // Settings ▸ Command Line uses the same status checks.
+    // Settings ▸ Command Line & Agents uses the same status checks.
     let t = SkillCommand.Target(agent: "test", folder: scratch.appendingPathComponent("status/repeatcrop", isDirectory: true))
     check(SkillCommand.status(t) == .missing, "skill status: missing")
     check((try? SkillCommand.install(t)) == .missing && SkillCommand.status(t) == .current, "skill status: current after install")
