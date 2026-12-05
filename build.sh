@@ -9,14 +9,15 @@
 # keychain (or SIGN_ID="Developer ID Application: Name (TEAMID)"), otherwise signs
 # ad hoc, which only runs on this Mac. Notarizing needs a notarytool keychain
 # profile, created once with:
-#   xcrun notarytool store-credentials RepeatAndCrop --apple-id you@example.com --team-id TEAMID
-# (override the profile name with NOTARY_PROFILE=...).
+#   xcrun notarytool store-credentials OpenWithPopup --apple-id you@example.com --team-id TEAMID
+# One profile serves every app signed by the same team; the default is the maintainer's,
+# shared with ChooseWith (named before its rename). Override it with NOTARY_PROFILE=...
 set -euo pipefail
 cd "${0:A:h}"
 
 APP=build/RepeatAndCrop.app
 DEST="$HOME/Applications/RepeatAndCrop.app"
-NOTARY_PROFILE="${NOTARY_PROFILE:-RepeatAndCrop}"
+NOTARY_PROFILE="${NOTARY_PROFILE:-OpenWithPopup}"
 ./tools/embed-skill.sh
 SOURCES=(Sources/**/*.swift)
 

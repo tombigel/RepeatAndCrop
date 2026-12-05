@@ -44,11 +44,13 @@ Behavior changes start in the spec repository, never here first.
 
 `build.sh` signs with your **Developer ID Application** certificate if it's in the keychain (or set `SIGN_ID`), with the hardened runtime. Without one it signs ad hoc, which only runs on the Mac that built it.
 
-Store notary credentials once:
+Store notary credentials once (one profile works for every app signed by the same team):
 
 ```bash
-xcrun notarytool store-credentials RepeatAndCrop --apple-id you@example.com --team-id TEAMID
+xcrun notarytool store-credentials OpenWithPopup --apple-id you@example.com --team-id TEAMID
 ```
+
+`OpenWithPopup` is the default profile name, shared with ChooseWith. To use another, set `NOTARY_PROFILE=name` for `build.sh` and `release.sh`.
 
 Then:
 
