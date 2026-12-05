@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2 — 5 Dec 2026
+
+- The website moved to crop.tombigel.com: the app's Help and About links, Settings ▸ Command Line & Agents, `repeatcrop --help` and the Homebrew install note point there.
+
 ## 1.0.1 — 5 Dec 2026
 
 - `repeatcrop --version` showed "dev" when run through a link, as Homebrew installs `repeatcrop` and `rnc`; it now finds the app through the link. The release checks the version through a link too.
