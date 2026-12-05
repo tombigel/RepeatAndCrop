@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 — 5 Dec 2026
+
+- `repeatcrop --version` showed "dev" when run through a link, as Homebrew installs `repeatcrop` and `rnc`; it now finds the app through the link. The release checks the version through a link too.
+
 ## 1.0.0 — 5 Dec 2026
 
 - New project splash: the empty sheet shows the app icon, name and tagline above "Drop artwork here".

@@ -56,6 +56,9 @@ spctl --assess --type execute "$APP" || die "Gatekeeper rejected the app"
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")" == "$VERSION" ]] \
   || die "version in the zip doesn't match"
 "$APP/Contents/MacOS/RepeatAndCrop" --version | grep -q "$VERSION" || die "CLI version doesn't match"
+# Through a link too, as Homebrew installs repeatcrop and rnc.
+ln -s "$APP/Contents/MacOS/RepeatAndCrop" "$CHECK/rnc"
+"$CHECK/rnc" --version | grep -q "$VERSION" || die "CLI version through a link doesn't match"
 rm -rf "$CHECK"
 SHA=$(shasum -a 256 "$ZIP" | cut -d' ' -f1)
 print "Verified $ZIP\nSHA-256 $SHA"
