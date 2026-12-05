@@ -2,7 +2,7 @@
 
 **Fill a sheet with your artwork, add bleed and crop marks, export a print-ready PDF. Three clicks.**
 
-[Website and docs](https://crop.tombigel.com/) · [Web version](https://tombigel.github.io/repeat-and-crop-web/) (simpler, runs in your browser)
+[Website and docs](https://crop.tombigel.com/) · [Web version](https://web.crop.tombigel.com/) (simpler, runs in your browser)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/demo-dark.gif">
