@@ -30,6 +30,6 @@ cask "repeat-and-crop" do
   caveats <<~EOS
     To let AI agents such as Claude Code and Codex use the repeatcrop command, add its skill:
       repeatcrop skill install
-    More: https://tombigel.github.io/RepeatAndCrop/docs.html#agents
+    More: https://crop.tombigel.com/docs.html#agents
   EOS
 end

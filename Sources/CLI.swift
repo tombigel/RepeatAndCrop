@@ -49,8 +49,8 @@ enum CLI {
 
     Lengths are mm unless they end in "in" (3.5in, 3.5x2in).
     Exit codes: 0 done, 1 warnings with --strict, 2 invalid input or failure.
-    Docs: https://tombigel.github.io/RepeatAndCrop/docs.html#command-line
-    With AI agents: https://tombigel.github.io/RepeatAndCrop/docs.html#agents
+    Docs: https://crop.tombigel.com/docs.html#command-line
+    With AI agents: https://crop.tombigel.com/docs.html#agents
     """
 
     struct Failure: Error {
