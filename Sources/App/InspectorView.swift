@@ -62,8 +62,13 @@ private struct ArtworkInspector: View {
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityValue("\(art.quarterTurn) degrees")
-                if !ArtworkShape.fitMatters(art, in: project.editing(group: project.groups.firstIndex { $0.artwork?.contains(art.id) ?? true }),
-                                            info: workspace.info(art)) {
+                let shown = project.editing(group: project.groups.firstIndex { $0.artwork?.contains(art.id) ?? true })
+                if Resolver.resolve(art, in: shown, info: workspace.info(art))?.autoTurned == true {
+                    Text("Turned 90° to match its size. To keep it as is, turn off Match artwork orientation in Size and copies.")
+                        .font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !ArtworkShape.fitMatters(art, in: shown, info: workspace.info(art)) {
                     Text(ArtworkShape.sameShapeNote).font(.callout).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -137,7 +142,7 @@ private struct ArtworkInspector: View {
             let g = project.grid
             project.artwork[index].override = on
                 ? .init(sizing: .fixed, w: g.w, h: g.h, preset: g.preset, perSheet: g.perSheet, bleed: g.bleed,
-                        bleedModel: g.bleedModel, rotate: g.rotate, qty: 0)
+                        bleedModel: g.bleedModel, rotate: g.rotate, qty: 0, autoTurn: g.autoTurn)
                 : nil
         })
     }

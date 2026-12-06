@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0 — 7 Dec 2026
+
+- Match artwork orientation (spec `autoTurn`, on by default): artwork whose shape doesn't match its box, like a portrait photo in a landscape box, is turned 90° inside the box so more of it shows. The layout doesn't change, and artwork you turned yourself stays as you turned it. Switch it off with Match artwork orientation in the Size and copies popover or Layout ▸ Match Artwork Orientation (saved with the project and in layouts), or `--no-auto-turn` on the command line. The inspector notes when an artwork is turned this way. Effective dpi, Cover/Contain, the preview, automatic mark colors and the smaller PDF use the turned size; `--layout-json` marks such items with `"autoTurned": true`.
+
 ## 1.0.2 — 5 Dec 2026
 
 - The website moved to crop.tombigel.com: the app's Help and About links, Settings ▸ Command Line & Agents, `repeatcrop --help` and the Homebrew install note point there.

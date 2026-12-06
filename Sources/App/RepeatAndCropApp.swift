@@ -195,6 +195,8 @@ struct ProjectCommands: Commands {
                     Text("Contain (Whole Artwork)").tag(Project.Fit.contain)
                 }
                 Toggle("Turn 90° When More Fit", isOn: p.grid.rotate)
+                Toggle("Match Artwork Orientation", isOn: p.matchArtworkOrientation)
+                    .help(SizePopover.turnToMatchHelp)
                 Toggle("Size Includes Bleed", isOn: p.bleedInside)
                 Toggle("Keep Bleed Proportions", isOn: p.keepBleedProportions)
                 Toggle("Center on the Sheet", isOn: p.spacing.center)

@@ -209,7 +209,10 @@ enum PDFRenderer {
         }
         for item in page.items {
             guard let d = drawables[item.artwork] else { continue }
-            draw(d, item: item, look: fits[item.artwork] ?? Look(), in: ctx)
+            var look = fits[item.artwork] ?? Look()
+            // §6 *Effective turn*: an artwork without its own turn may be turned to match its box.
+            if look.turn == 0, item.autoTurned == true { look.turn = 90 }
+            draw(d, item: item, look: look, in: ctx)
         }
     }
 

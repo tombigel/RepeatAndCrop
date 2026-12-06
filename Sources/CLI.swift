@@ -14,6 +14,7 @@ enum CLI {
       --size 85x55 | --per-sheet 8 [--max 85x55]
       --bleed 3 [--bleed-around] [--bleed-proportional]   --no-rotate   --fit cover|contain
       --turn 0|90|180|270    turn every artwork clockwise (a sideways photo)
+      --no-auto-turn         don't turn artwork whose shape doesn't match its box
                              bleed is inside --size unless --bleed-around adds it outside
       --copies auto|fill|N   N copies of each artwork
       --marks outer,inner|none   --mark-style item|edge   --mark-offset 2
@@ -172,6 +173,7 @@ enum LayoutCommand {
         var bleedAround = false
         var bleedProportional = false
         var noRotate = false
+        var noAutoTurn = false
         var fit: Project.Fit?
         var turn: Int?
         var copies: String?
@@ -227,6 +229,7 @@ enum LayoutCommand {
             case "--bleed-around": o.bleedAround = true
             case "--bleed-proportional": o.bleedProportional = true
             case "--no-rotate": o.noRotate = true
+            case "--no-auto-turn": o.noAutoTurn = true
             case "--fit":
                 guard let f = Project.Fit(rawValue: try value(a)) else { throw CLI.Failure("--fit takes cover or contain") }
                 o.fit = f
@@ -447,6 +450,7 @@ enum LayoutCommand {
         }
         if o.bleedProportional { project.grid.bleedProportional = true }
         if o.noRotate { project.grid.rotate = false }
+        if o.noAutoTurn { project.grid.autoTurn = false }
         if let c = o.copies {
             switch c {
             case "auto": project.copies.mode = .auto

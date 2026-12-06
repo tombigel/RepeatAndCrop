@@ -157,7 +157,7 @@ enum LayoutEngine {
                                    x: roundMM(p.x + dx + offset + bl), y: roundMM(p.y + dy + offset + bt),
                                    w: roundMM(p.item.w - 2 * bl), h: roundMM(p.item.h - 2 * bt),
                                    bleed: roundMM(bl), bleedY: abs(bl - bt) > 0.0005 ? roundMM(bt) : nil,
-                                   rotation: p.item.rotation)
+                                   rotation: p.item.rotation, autoTurned: p.item.resolved.autoTurned ? true : nil)
             }
             sheets.append(Layout.Sheet(items: items))
         }

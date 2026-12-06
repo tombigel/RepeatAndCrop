@@ -16,9 +16,13 @@ struct Layout: Codable, Equatable {
         /// Bleed on the top and bottom as placed, when it differs from `bleed` (§7.5).
         var bleedY: Double? = nil
         var rotation: Int
+        /// True when the artwork is turned to match its box (§6 *Effective turn*, step 2); absent otherwise.
+        var autoTurned: Bool? = nil
 
-        init(artwork: String, x: Double, y: Double, w: Double, h: Double, bleed: Double, bleedY: Double? = nil, rotation: Int) {
+        init(artwork: String, x: Double, y: Double, w: Double, h: Double, bleed: Double, bleedY: Double? = nil, rotation: Int,
+             autoTurned: Bool? = nil) {
             (self.artwork, self.x, self.y, self.w, self.h, self.bleed, self.bleedY, self.rotation) = (artwork, x, y, w, h, bleed, bleedY, rotation)
+            self.autoTurned = autoTurned
         }
 
         /// Top and bottom bleed (absent `bleedY` = `bleed`).

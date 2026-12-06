@@ -29,6 +29,8 @@ struct JobRequest: Equatable {
     var fit: Project.Fit?
     /// Turn items 90° when more fit.
     var rotate: Bool?
+    /// Turn artwork whose shape doesn't match its box (`grid.autoTurn`).
+    var autoTurn: Bool?
     var gap: Double?
     var margin: Double?
     var cropMarks: String?
@@ -68,6 +70,7 @@ struct JobRequest: Equatable {
         if has("proportion", "aspect", "ratio", "shape", "distort", "stretch") { r.keepProportions = keepProportions }
         if has("cover", "contain", "whole", "entire", "cropping", "don't crop", "do not crop", "not cropped", "uncropped") { r.fit = fit }
         if has("rotat", "turn", "90°", "90 degree", "sideways") { r.rotate = rotate }
+        if has("match the box", "match its box", "match their box", "turn to match", "auto turn", "auto-turn", "artwork orientation", "match orientation", "match the orientation") { r.autoTurn = autoTurn }
         if gap != nil, let g = stated.length(near: ["gap", "spac", "apart"]) { r.gap = g }
         if margin != nil, let m = stated.length(near: ["margin"]) { r.margin = m }
         if has("mark", "guillotine", "cross", "cutter") { r.cropMarks = cropMarks }
@@ -136,6 +139,10 @@ struct JobRequest: Equatable {
         if let rotate {
             project.grid.rotate = rotate
             changes.append(rotate ? "Turn 90° when more fit" : "Don't turn items")
+        }
+        if let autoTurn {
+            project.matchArtworkOrientation = autoTurn
+            changes.append(autoTurn ? "Match artwork orientation" : "Don't match artwork orientation")
         }
         if let g = gap, (0...1000).contains(g) {
             project.spacing.gapX = g
@@ -273,6 +280,8 @@ enum SmartField {
                 - Fit: Cover fills the item and may crop the artwork's edges; Contain shows the whole artwork \
                 and never crops ("don't crop", "show all of it").
                 - Turn 90°: items may be rotated when more fit on the sheet ("rotate", "turn sideways").
+                - Match artwork orientation: artwork whose shape doesn't match its item (a portrait photo on a \
+                landscape card) is turned so more of it shows ("auto turn").
                 - Crop marks: none, guillotine (lines at the sheet edges), every card (marks at each item's \
                 corners), or crosses (between items).
                 """)
@@ -285,7 +294,7 @@ enum SmartField {
                               perSheet: job.perSheet, copies: job.copies, fillSheet: job.fillSheet,
                               bleed: job.bleed, bleedInside: job.bleedInside, keepProportions: job.keepProportions,
                               fit: job.fit.flatMap { $0.lowercased().contains("contain") ? .contain : $0.lowercased().contains("cover") ? .cover : nil },
-                              rotate: job.rotate, gap: job.gap, margin: job.margin, cropMarks: job.cropMarks).grounded(in: text)
+                              rotate: job.rotate, autoTurn: job.autoTurn, gap: job.gap, margin: job.margin, cropMarks: job.cropMarks).grounded(in: text)
         }
         #endif
         return nil
@@ -326,6 +335,8 @@ struct SmartJob {
     var fit: String?
     @Guide(description: "true if items may be turned 90°, false if the user says not to rotate them; only if stated")
     var rotate: Bool?
+    @Guide(description: "true if artwork may be turned to match its item's shape, false if the user says not to; only if stated")
+    var autoTurn: Bool?
     @Guide(description: "Gap between items in millimeters")
     var gap: Double?
     @Guide(description: "Margin around the sheet in millimeters")

@@ -36,15 +36,19 @@ struct SizeSettings: Equatable {
     var bleedModel: Project.BleedModel
     var rotate: Bool
     var proportional = false
+    /// §6 *Effective turn* step 2 is allowed (`autoTurn` absent or true).
+    var autoTurn = true
 
     init(_ g: Project.Grid) {
         (sizing, w, h, perSheet, bleed, bleedModel, rotate) = (g.sizing, g.w, g.h, g.perSheet, g.bleed, g.bleedModel, g.rotate)
         proportional = g.bleedProportional ?? false
+        autoTurn = g.autoTurn != false
     }
 
     init(_ o: Project.Override) {
         (sizing, w, h, perSheet, bleed, bleedModel, rotate) = (o.sizing, o.w, o.h, o.perSheet, o.bleed, o.bleedModel, o.rotate)
         proportional = o.bleedProportional ?? false
+        autoTurn = o.autoTurn != false
     }
 
     /// §6 bleed per axis, unrotated: `bx` left and right, `by` top and bottom.
@@ -94,6 +98,10 @@ struct ResolvedArtwork: Equatable {
     var bleed: Double { max(bleedX, bleedY) }
     /// Raster artwork, and vector artwork with `imageDpi`.
     var dpi: Double?
+    /// §6 *Effective turn*: 0, 90, 180 or 270, clockwise.
+    var turn = 0
+    /// The turn came from step 2 (the artwork's shape doesn't match its box).
+    var autoTurned = false
 }
 
 enum Resolver {
@@ -137,11 +145,13 @@ enum Resolver {
         }
         guard trimW > layoutEpsilon, trimH > layoutEpsilon else { return nil }
 
+        let (turn, autoTurned) = effectiveTurn(artwork, info: info, settings: g, boxWidth: boxW, boxHeight: boxH)
+
         // Effective dpi: cover scales the image until it covers the box, so the smaller
         // ratio decides; contain until it fits, so the larger one does.
         var dpi: Double?
-        // The pixel or natural size is turned by the artwork's own turn (§4) first.
-        let sideways = artwork.isTurnedSideways
+        // The pixel or natural size is turned by the effective turn first.
+        let sideways = turn % 180 == 90
         if let info, info.kind == .raster, var pw = info.pixelWidth, var ph = info.pixelHeight, pw > 0, ph > 0 {
             if sideways { swap(&pw, &ph) }
             let rx = pw / (boxW / 25.4), ry = ph / (boxH / 25.4)
@@ -154,6 +164,20 @@ enum Resolver {
             if k > 0 { dpi = d / k }
         }
         return ResolvedArtwork(artwork: artwork, settings: g, boxWidth: boxW, boxHeight: boxH,
-                               trimWidth: trimW, trimHeight: trimH, bleedX: bx, bleedY: by, dpi: dpi)
+                               trimWidth: trimW, trimHeight: trimH, bleedX: bx, bleedY: by, dpi: dpi,
+                               turn: turn, autoTurned: autoTurned)
+    }
+
+    /// §6 *Effective turn*: the artwork's own turn; else a quarter turn when `autoTurn` is on
+    /// and the artwork (before any turn) and its unrotated box are one landscape, one portrait.
+    static func effectiveTurn(_ artwork: Project.Artwork, info: ArtworkInfo?, settings g: SizeSettings,
+                              boxWidth bw: Double, boxHeight bh: Double) -> (turn: Int, autoTurned: Bool) {
+        if artwork.quarterTurn != 0 { return (artwork.quarterTurn, false) }
+        guard g.autoTurn, let info else { return (0, false) }
+        let (w, h) = info.kind == .raster ? (info.pixelWidth, info.pixelHeight) : (info.pageWidth, info.pageHeight)
+        guard let w, let h, w > 0, h > 0 else { return (0, false) }
+        let art = w > h * 1.001 ? 1 : h > w * 1.001 ? -1 : 0
+        let box = bw - bh > 0.001 ? 1 : bh - bw > 0.001 ? -1 : 0
+        return art * box < 0 ? (90, true) : (0, false)
     }
 }

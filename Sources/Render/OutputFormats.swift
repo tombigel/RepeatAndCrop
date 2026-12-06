@@ -96,11 +96,15 @@ enum OutputFormat: String, CaseIterable {
     /// §9.1 pdf-small: raster artwork with more pixels than it needs, scaled down and
     /// re-encoded (JPEG, PNG with alpha), kept only when smaller (HEIF: always).
     /// `sideways`: artworks with their own turn of 90 or 270 (§4), whose pixel size swaps.
+    /// Items turned to match their box (`autoTurned`, §6) swap their box instead.
     static func smaller(_ sources: [String: Data], layout: Layout, dpi: Int, sideways: Set<String> = []) -> [String: Data] {
         var boxes: [String: [(w: Double, h: Double)]] = [:]
         for item in layout.sheets.flatMap(\.items) {
             let (w, h) = (item.w + 2 * item.bleed, item.h + 2 * item.bleedV)
-            boxes[item.artwork, default: []].append(item.rotation % 180 == 0 ? (w, h) : (h, w))
+            // In the artwork's own orientation: swapped back for rotation 90, and swapped again
+            // for an artwork turned to match its box (§6), which is the same as swapping its pixels.
+            let swapped = (item.rotation % 180 != 0) != (item.autoTurned == true)
+            boxes[item.artwork, default: []].append(swapped ? (h, w) : (w, h))
         }
         var out = sources
         for (id, data) in sources {

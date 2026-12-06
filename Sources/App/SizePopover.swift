@@ -74,6 +74,8 @@ struct SizePopover: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Toggle("Turn 90° when more fit", isOn: $project.grid.rotate)
+                    Toggle("Match artwork orientation", isOn: $project.matchArtworkOrientation)
+                        .help(Self.turnToMatchHelp)
                 }
             }
             .popoverForm()
@@ -94,6 +96,8 @@ struct SizePopover: View {
     }
 
     static let artworkShapeTag = "\u{1}artwork"
+    static let turnToMatchHelp = "A portrait design in a landscape size, or the other way round, is turned so more of it shows."
+
 
     private var preset: Binding<String> {
         Binding(get: { project.grid.preset ?? "" }, set: { name in

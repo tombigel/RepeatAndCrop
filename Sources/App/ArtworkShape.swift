@@ -6,8 +6,11 @@ import Foundation
 extension ArtworkInfo {
     /// This info as the artwork is drawn: width and height swapped by its own quarter
     /// turn (§4). For the app's shape helpers only; layout takes the info as inspected.
-    func turned(for art: Project.Artwork) -> ArtworkInfo {
-        guard art.isTurnedSideways else { return self }
+    func turned(for art: Project.Artwork) -> ArtworkInfo { turned(by: art.quarterTurn) }
+
+    /// Width and height swapped for a quarter turn (90 or 270).
+    func turned(by degrees: Int) -> ArtworkInfo {
+        guard degrees % 180 == 90 else { return self }
         var t = self
         (t.pixelWidth, t.pixelHeight) = (pixelHeight, pixelWidth)
         (t.pageWidth, t.pageHeight) = (pageHeight, pageWidth)
@@ -29,7 +32,8 @@ enum ArtworkShape {
     static let sameShapeNote = "The artwork and the size have the same shape, so Cover and Contain are the same here. You won't see a difference."
 
     static func fitMatters(_ art: Project.Artwork, in project: Project, info: ArtworkInfo?) -> Bool {
-        guard let info, let r = aspect(info.turned(for: art)), let box = Resolver.resolve(art, in: project, info: info),
+        // Drawn with its effective turn (§6): its own, or turned to match its box.
+        guard let info, let box = Resolver.resolve(art, in: project, info: info), let r = aspect(info.turned(by: box.turn)),
               box.boxWidth > 0, box.boxHeight > 0 else { return true }
         return abs(log((box.boxWidth / box.boxHeight) / r)) > 0.005
     }
@@ -200,6 +204,12 @@ extension Project {
     var keepBleedProportions: Bool {
         get { grid.bleedProportional ?? false }
         set { grid.bleedProportional = newValue ? true : nil }
+    }
+    /// Match artwork orientation (§6 *Effective turn*): on unless `autoTurn` is false, which is
+    /// the only value written.
+    var matchArtworkOrientation: Bool {
+        get { grid.autoTurn != false }
+        set { grid.autoTurn = newValue ? nil : false }
     }
     var hasBackground: Bool {
         get { sheet.background != nil }

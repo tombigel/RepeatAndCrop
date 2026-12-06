@@ -69,6 +69,8 @@ struct Project: Codable, Equatable {
         var rotate: Bool
         /// §6: bleed per axis, keeping the size's proportions. Absent means false.
         var bleedProportional: Bool? = nil
+        /// §6 *Effective turn*: turn artwork whose shape doesn't match its box. Absent means true.
+        var autoTurn: Bool? = nil
     }
 
     struct Override: Codable, Equatable {
@@ -82,6 +84,7 @@ struct Project: Codable, Equatable {
         var rotate: Bool
         var qty: Int
         var bleedProportional: Bool? = nil
+        var autoTurn: Bool? = nil
     }
 
     enum CopiesMode: String, Codable { case auto, fill, exact }

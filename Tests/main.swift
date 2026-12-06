@@ -32,7 +32,7 @@ func compareLayout(_ name: String, _ actual: Layout, _ expected: Layout) {
         check(items.count == sheet.items.count, "\(name): sheet \(s) has \(items.count) items, expected \(sheet.items.count)")
         for (i, e) in sheet.items.enumerated() where i < items.count {
             let a = items[i]
-            let ok = a.artwork == e.artwork && a.rotation == e.rotation
+            let ok = a.artwork == e.artwork && a.rotation == e.rotation && (a.autoTurned ?? false) == (e.autoTurned ?? false)
                 && near(a.x, e.x) && near(a.y, e.y) && near(a.w, e.w) && near(a.h, e.h) && near(a.bleed, e.bleed) && near(a.bleedV, e.bleedV)
             check(ok, "\(name): sheet \(s) item \(i) is \(a), expected \(e)")
         }
@@ -613,6 +613,14 @@ do {
     check(JobRequest(bleedInside: false, fit: .contain, rotate: false).grounded(in: "bleed around the size, don't crop the art, no rotating")
           == JobRequest(wantsBleed: true, bleedInside: false, fit: .contain, rotate: false), "smart field: bleed around, contain, no rotation")
     check(JobRequest(rotate: true).grounded(in: "90 x 50 cards") == JobRequest(), "smart field: a 90 in a size isn't rotation")
+    check(JobRequest(autoTurn: false).grounded(in: "don't turn photos to match the box") == JobRequest(autoTurn: false)
+          && JobRequest(autoTurn: false).grounded(in: "A4, 85 x 55") == JobRequest()
+          && JobRequest(autoTurn: false).grounded(in: "A4 in landscape orientation") == JobRequest()
+          && JobRequest(autoTurn: false).grounded(in: "don't match artwork orientation") == JobRequest(autoTurn: false),
+          "smart field: match artwork orientation only when said (a sheet's orientation isn't it)")
+    var turnOff = LayoutCommand.defaultProject(art: [])
+    let turnChanges = JobRequest(autoTurn: false).apply(to: &turnOff, sheets: [], artwork: [], units: mm)
+    check(turnOff.grid.autoTurn == false && turnChanges == ["Don't match artwork orientation"], "smart field applies turn to match the box: \(turnChanges)")
     // Numbers come from the text with its units, whatever the model made of them.
     let inches = JobRequest(itemWidth: 78.2, itemHeight: 58.4, bleed: 3.2).grounded(in: "cards 3.5 x 2 inches with 1/8 inch bleed")
     check(abs((inches.itemWidth ?? 0) - 88.9) < 1e-9 && abs((inches.itemHeight ?? 0) - 50.8) < 1e-9 && abs((inches.bleed ?? 0) - 3.175) < 1e-9,
@@ -1134,6 +1142,45 @@ do {
     }
     check(longSide(OutputFormat.smaller(["a": wide], layout: box, dpi: 254, sideways: ["a"])["a"]) == 300, "pdf-small uses the turned pixel size")
     check(longSide(OutputFormat.smaller(["a": wide], layout: box, dpi: 254)["a"]) == 900, "pdf-small without a turn")
+}
+
+// Auto turn (§6 *Effective turn*): the same landscape halves in a portrait box, no own turn.
+do {
+    let url = scratch.appendingPathComponent("halves.png")
+    let args = [url.path, "--size", "40x60", "--no-rotate", "--copies", "1", "--marks", "none"]
+    let on = try? JSONDecoder().decode(Layout.self, from: cli(args + ["--layout-json"]).out)
+    let off = try? JSONDecoder().decode(Layout.self, from: cli(args + ["--no-auto-turn", "--layout-json"]).out)
+    check(on?.sheets.first?.items.first?.autoTurned == true && on?.warnings.isEmpty == true,
+          "auto turn: landscape art in a portrait box is autoTurned, dpi from the turned size")
+    check(off.map { $0.sheets[0].items[0].autoTurned == nil && $0.warnings.map(\.code) == [.lowDPI] } == true,
+          "--no-auto-turn: not turned, low_dpi from the unturned size")
+    let same = try? JSONDecoder().decode(Layout.self, from: cli([url.path, "--size", "60x40", "--no-rotate", "--copies", "1", "--layout-json"]).out)
+    check(same?.sheets.first?.items.first?.autoTurned == nil, "auto turn: art with its box's shape isn't turned")
+    let own = try? JSONDecoder().decode(Layout.self, from: cli(args + ["--turn", "180", "--layout-json"]).out)
+    check(own?.sheets.first?.items.first?.autoTurned == nil, "auto turn: an artwork with its own turn isn't turned again")
+    // Drawn like --turn 90: red on top.
+    let out = scratch.appendingPathComponent("auto-turn.pdf")
+    if cli(args + ["-o", out.path]).code == 0, let page = CGPDFDocument(out as CFURL)?.page(at: 1), let item = on?.sheets.first?.items.first,
+       let img = OutputFormat.raster(page, dpi: Int(4 * 25.4)), let px = img.dataProvider?.data, let b = CFDataGetBytePtr(px) {
+        func color(_ xmm: Double, _ ymm: Double) -> String {
+            let s = Double(img.width) / 210, o = Int(ymm * s) * img.bytesPerRow + Int(xmm * s) * (img.bitsPerPixel / 8)
+            return b[o] > 200 && b[o + 2] < 60 ? "red" : b[o + 2] > 200 && b[o] < 60 ? "blue" : "other"
+        }
+        let t = color(item.x + item.w / 2, item.y + item.h * 0.25), u = color(item.x + item.w / 2, item.y + item.h * 0.75)
+        check(t == "red" && u == "blue", "auto turn: drawn turned clockwise, red on top: got \(t), \(u)")
+    } else { check(false, "auto turn: render failed") }
+    // Saving: written only when off.
+    let saved = scratch.appendingPathComponent("no-auto-turn.repeatcrop")
+    _ = cli([url.path, "--no-auto-turn", "--save-project", saved.path, "--layout-json"])
+    check((try? Project.load(from: saved))?.grid.autoTurn == false, "--no-auto-turn is saved as autoTurn false")
+    let json = String(decoding: (try? JSONEncoder().encode(LayoutCommand.defaultProject(art: ["x.png"]))) ?? Data(), as: UTF8.self)
+    check(!json.contains("autoTurn"), "autoTurn isn't written while on")
+    // pdf-small: an autoTurned item counts its box swapped, like a turned image.
+    let wide = pngData(3000, 1000)
+    let box = Layout(sheets: [.init(items: [.init(artwork: "a", x: 0, y: 0, w: 10, h: 30, bleed: 0, rotation: 0, autoTurned: true)])], warnings: [])
+    let small = OutputFormat.smaller(["a": wide], layout: box, dpi: 254)["a"]
+    let p = small.flatMap { CGImageSourceCreateWithData($0 as CFData, nil) }.flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) } as? [CFString: Any]
+    check(max(p?[kCGImagePropertyPixelWidth] as? Int ?? 0, p?[kCGImagePropertyPixelHeight] as? Int ?? 0) == 300, "pdf-small: autoTurned item uses the turned size")
 }
 
 // HEIF artwork (§5 *Artwork formats*, §9 no resampling).

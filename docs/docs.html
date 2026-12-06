@@ -143,6 +143,7 @@
           <li><strong>Number per sheet</strong> makes them as large as fits that many on a sheet; it can be limited to a largest size.</li>
         </ul>
         <p>Copies turn 90° when more fit that way; turn that off with <strong>Turn 90° when more fit</strong>. When both ways fit the same number, copies take the sheet's shape: portrait on a portrait sheet, landscape on a landscape one.</p>
+        <p>A design whose shape doesn't match its size, such as a portrait photo in a landscape size, is turned inside its box so more of it shows: larger with <strong>Contain</strong>, less cut off with <strong>Cover</strong>. Turn that off with <strong>Match artwork orientation</strong>. A design you turned yourself stays as you set it.</p>
         <ul>
           <li><strong>Auto</strong> fills the sheet with one design, or places one of each when there are several.</li>
           <li><strong>Fill the sheet</strong> always fills it.</li>
@@ -240,7 +241,7 @@
         </div>
         <ul>
           <li><strong>Sheet:</strong> your favorite sizes come first; star a size to add it. Every size is under <strong>All sizes</strong>. <strong>Add custom size…</strong> takes a width and height, and can keep it under a name.</li>
-          <li><strong>Size and copies:</strong> you can also type what you want, like <code>8 per sheet</code>, <code>40 copies</code> or <code>3.5 x 2 in</code>.</li>
+          <li><strong>Size and copies:</strong> you can also type what you want, like <code>8 per sheet</code>, <code>40 copies</code> or <code>3.5 x 2 in</code>. <strong>Match artwork orientation</strong> (on by default) turns artwork whose shape doesn't match its box, like a portrait photo in a landscape box, so more of it shows. It doesn't move the copies; turn it off to keep every design as it is.</li>
           <li><strong>Bleed and spacing:</strong> when all your artwork has one solid edge color, the app sets the background color for you, tells you, and you can undo.</li>
         </ul>
       </section>
@@ -260,7 +261,7 @@
 
       <section id="several">
         <h2>Several designs</h2>
-        <p>Click a design on the sheet, or in the artwork list (<kbd>⌥</kbd><kbd>⌘</kbd><kbd>L</kbd>), to change its own settings in the inspector: its fit, its turn (the arrows turn the design itself 90° at a time, for a sideways photo or a landscape design on a portrait card), its own size and bleed, or its own number of copies. A design with its own number gets exactly that many; the others share the rest of the sheet.</p>
+        <p>Click a design on the sheet, or in the artwork list (<kbd>⌥</kbd><kbd>⌘</kbd><kbd>L</kbd>), to change its own settings in the inspector: its fit, its turn (the arrows turn the design itself 90° at a time, for a sideways photo or a landscape design on a portrait card; a design you turn here is never turned again to match its box), its own size and bleed, or its own number of copies. A design with its own number gets exactly that many; the others share the rest of the sheet.</p>
       </section>
 
       <section id="pages">
@@ -511,6 +512,7 @@ repeatcrop front.png back.png --sheet A4 --size 85x55 \
               <tr><td><code>--no-rotate</code></td><td>Don't turn copies 90° when more would fit.</td></tr>
               <tr><td><code>--fit cover|contain</code></td><td>Crop the artwork to the size, or show all of it with white around it.</td></tr>
               <tr><td><code>--turn 0|90|180|270</code></td><td>Turn the artwork itself clockwise before it's fit to the size (a sideways photo, landscape art on a portrait card).</td></tr>
+              <tr><td><code>--no-auto-turn</code></td><td>Don't turn artwork whose shape doesn't match its box. By default a portrait photo in a landscape box is turned 90° so more of it shows; <code>--layout-json</code> marks those items <code>"autoTurned": true</code>.</td></tr>
               <tr><td><code>--bleed 3</code></td><td>Bleed, inside <code>--size</code> by default. <code>--bleed-around</code> adds it outside; <code>--bleed-proportional</code> keeps the artwork's shape.</td></tr>
               <tr><td><code>--background '#RRGGBB'|none</code></td><td>Color between the items.</td></tr>
               <tr><td><code>--marks outer,inner|none</code></td><td><code>outer</code>: marks at each cut; <code>inner</code>: crosses where items meet.</td></tr>

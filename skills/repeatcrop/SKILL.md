@@ -78,7 +78,7 @@ repeatcrop card.png --size 85x55 --save-project job.repeatcrop -o cards.pdf
 ## Options
 
 - Sheet: `--sheet A4|A3|"US Letter"|210x297`, `--landscape`, `--margin 10`, `--gap 4[,4]` (0 lets items with bleed share one cut), `--no-center`.
-- Size: `--size 85x55|"Business card"` or `--per-sheet N [--max WxH]`; `--no-rotate` (otherwise copies turn 90° when more fit, and on a tie match the sheet's shape); `--fit cover|contain` (cover crops to fill, contain shows all with white around); `--turn 90|180|270` turns the artwork itself clockwise first (a sideways photo, landscape art on a portrait card).
+- Size: `--size 85x55|"Business card"` or `--per-sheet N [--max WxH]`; `--no-rotate` (otherwise copies turn 90° when more fit, and on a tie match the sheet's shape); `--fit cover|contain` (cover crops to fill, contain shows all with white around); `--turn 90|180|270` turns the artwork itself clockwise first (a sideways photo, landscape art on a portrait card). Artwork whose shape doesn't match its box (a portrait photo on a landscape card) is turned 90° automatically so more of it shows; the layout doesn't change, `--layout-json` marks those items `"autoTurned": true`, and `--no-auto-turn` turns that off (the apps call it **Match artwork orientation**).
 - Bleed: `--bleed 3`, `--bleed-around` (add it outside the size), `--bleed-proportional`; `--background '#RRGGBB'|none` fills between items.
 - Copies: `--copies auto|fill|N` (auto fills the sheet with one design, or one of each with several; N of each spreads over as many sheets as needed).
 - Crop marks: `--marks outer,inner|outer|inner|none` (outer: at the page edges for a guillotine; inner: between items), `--mark-style item|edge`, `--mark-offset 2`, `--mark-length 5`, `--cross-size 6`, `--mark-weight 0.25`, `--mark-color '#000'|auto`, `--mark-outline`.
@@ -89,7 +89,7 @@ Lengths are millimeters unless they end in `in`, for every option: `--size 3.5x2
 
 ## Layout JSON
 
-`--layout-json` prints `{"sheets": [{"items": [{"artwork", "x", "y", "w", "h", "bleed", "rotation"}]}], "warnings": [...]}`. Positions are in mm from the sheet's top left; `w`/`h` are the cut size; `rotation` is 0 or 90. Count `len(sheets)` and `len(items)` per sheet to describe the result, for example:
+`--layout-json` prints `{"sheets": [{"items": [{"artwork", "x", "y", "w", "h", "bleed", "rotation"}]}], "warnings": [...]}`. Positions are in mm from the sheet's top left; `w`/`h` are the cut size; `rotation` is 0 or 90; `"autoTurned": true` means the artwork is turned inside its box to match its shape. Count `len(sheets)` and `len(items)` per sheet to describe the result, for example:
 
 ```bash
 repeatcrop card.png --size 85x55 --layout-json | python3 -c 'import json,sys; d=json.load(sys.stdin); print(len(d["sheets"]), "sheets:", [len(s["items"]) for s in d["sheets"]], d["warnings"])'
