@@ -13,6 +13,9 @@ enum Credits {
     static func docs(_ section: String? = "mac") -> URL {
         URL(string: "https://crop.tombigel.com/docs.html" + (section.map { "#" + $0 } ?? ""))!
     }
+    /// Credits for third-party code and assets, with the full license texts: the docs page's section,
+    /// the same one the docs menu links to.
+    static var acknowledgements: URL { docs("acknowledgements") }
     static let repo = URL(string: "https://github.com/tombigel/RepeatAndCrop")!
     static let releaseNotes = URL(string: "https://github.com/tombigel/RepeatAndCrop/releases")!
     static let bugReport = URL(string: "https://github.com/tombigel/RepeatAndCrop/issues/new?template=bug_report.yml")!
@@ -43,6 +46,8 @@ enum Credits {
         text.append(NSAttributedString(string: websiteName, attributes: [.font: font, .link: website, .paragraphStyle: para]))
         text.append(NSAttributedString(string: " · ", attributes: plain))
         text.append(NSAttributedString(string: "GitHub", attributes: [.font: font, .link: repo, .paragraphStyle: para]))
+        text.append(NSAttributedString(string: " · ", attributes: plain))
+        text.append(NSAttributedString(string: "Acknowledgements", attributes: [.font: font, .link: acknowledgements, .paragraphStyle: para]))
         return text
     }
 }

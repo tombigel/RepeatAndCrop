@@ -46,7 +46,7 @@ The Mac app and the `repeatcrop` command line bundle no third-party code, fonts 
 
 Build-time tools (Swift, Xcode's `actool`, and for the demo GIFs, Google Chrome and ffmpeg) are not shipped.
 
-The web app's open-source packages (pdf-lib, its standard fonts with Adobe's font metrics, UPNG.js, pako, tslib) are credited on the docs site under [Acknowledgements](https://crop.tombigel.com/docs.html#acknowledgements). Add any new dependency or asset there and here when it comes in.
+The web app's open-source packages (pdf-lib, its standard fonts with Adobe's font metrics, UPNG.js, pako, tslib) are credited on the docs site under [Acknowledgements](https://crop.tombigel.com/docs.html#acknowledgements), with their full license texts; the About window in both apps links there. Add any new dependency or asset there (table and full text) and here when it comes in; `Tests/run.sh` fails if a package in that table has no full license text.
 
 ## License
 

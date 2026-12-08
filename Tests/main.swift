@@ -1254,5 +1254,27 @@ do {
     }
 }
 
+// Acknowledgements: the About window links to the docs page's section, and that section carries
+// the full license text of every package in its table (the web app's About links there too).
+do {
+    check(Credits.acknowledgements.absoluteString == "https://crop.tombigel.com/docs.html#acknowledgements",
+          "acknowledgements: About links to the docs page's section")
+    let page = (try? String(contentsOf: root.appendingPathComponent("docs/docs.html"), encoding: .utf8)) ?? ""
+    let section = page.components(separatedBy: "<section id=\"acknowledgements\">").dropFirst().first ?? ""
+    let body = section.components(separatedBy: "</section>").first ?? ""
+    check(!body.isEmpty, "acknowledgements: docs.html has the section")
+    let tbody = body.components(separatedBy: "<tbody>").dropFirst().first?.components(separatedBy: "</tbody>").first ?? ""
+    let packages = tbody.components(separatedBy: "<tr><td>").dropFirst().compactMap { row -> String? in
+        guard let a = row.range(of: "\">"), let b = row.range(of: "</a>") else { return nil }
+        return String(row[a.upperBound..<b.lowerBound])
+    }
+    check(packages.count >= 6, "acknowledgements: the web app's packages are listed (\(packages.count))")
+    for name in packages {
+        check(body.contains("<summary>\(name)</summary><pre>"), "acknowledgements: docs.html has the full license text for \(name)")
+    }
+    check(body.contains("Adobe Core 14 AFM") && body.contains("zlib (pako"), "acknowledgements: the AFM and zlib texts are there")
+}
+
 print(failures == 0 ? "✓ \(passed) checks passed" : "✗ \(failures) failed, \(passed) passed")
 exit(failures == 0 ? 0 : 1)
+

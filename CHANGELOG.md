@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- About now has an Acknowledgements link to the docs page's Acknowledgements, which now also carries the full license texts of the web app's open-source packages.
 - Accessibility: VoiceOver now names the two color wells "Background color" and "Mark color" (both were just "Color"); the Experimental flask uses the system purple, which adapts to dark mode and Increase Contrast.
 - Website: buttons with white text keep 4.5:1 contrast in light and dark mode, links inside text are underlined, wide tables scroll inside the page at 320 px, boxes that scroll sideways take keyboard focus, Copy announces "Copied" to screen readers, and the home page's headings are in order. The accessibility statement was updated.
 
