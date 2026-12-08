@@ -10,6 +10,7 @@ Swift implementation (app + `repeatcrop`/`rnc` CLI in one binary) of the API in 
 - Security (spec §13): treat every input as untrusted, enforce the limits, no network, no scripts from SVG/PDF, project paths can't escape the project folder.
 - PDF output must not resample (spec §9): embed JPEG bytes as is, PNG losslessly, place PDF pages as vectors (Core Graphics / PDFKit).
 - Text is US English (color, center, favorite, gray, millimeter, canceled). That includes the API (`favorites`, `presets favorite|unfavorite`); `PresetsFile` still reads `favourites` from files written before 1.0.
+- Acknowledgements: every open-source or licensed code, font or graphic that requires attribution is credited in README.md (Acknowledgements) and `docs/docs.html#acknowledgements`, which also lists the web app's packages. Update them whenever a dependency or asset is added or changed, in any of the three repos.
 - Commit only when asked; don't touch `tombigel/homebrew-tap` outside `release.sh`.
 
 ## Commands

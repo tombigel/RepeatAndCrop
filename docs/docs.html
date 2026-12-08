@@ -88,6 +88,7 @@
           <li><a href="#spec">The spec</a></li>
           <li><a href="#build">Building the Mac app</a></li>
           <li><a href="#contributing">Contributing</a></li>
+          <li><a href="#acknowledgements">Acknowledgements</a></li>
         </ol>
       </li>
     </ol>
@@ -585,6 +586,29 @@ cd RepeatAndCrop
           <li><strong>The Mac app</strong> takes pull requests. Keep the core (sizes, layout, marks) free of AppKit, and run <code>./Tests/run.sh</code> before you send one.</li>
           <li><strong>Security issues:</strong> see <a href="https://github.com/tombigel/RepeatAndCrop/blob/main/SECURITY.md">SECURITY.md</a>, and please don't open a public issue.</li>
         </ul>
+      </section>
+
+      <section id="acknowledgements">
+        <h2>Acknowledgements</h2>
+        <p>Repeat &amp; Crop is made by Tom Bigelajzen. These are the open-source and licensed pieces it uses that call for credit.</p>
+        <h3>Web app</h3>
+        <p>The web app bundles these packages. Their full license texts are served with it, in <a href="https://web.crop.tombigel.com/third-party-notices.txt">third-party-notices.txt</a> (also linked from its About window).</p>
+        <table class="opts">
+          <thead><tr><th scope="col">Package</th><th scope="col">License</th><th scope="col">Copyright</th></tr></thead>
+          <tbody>
+            <tr><td><a href="https://github.com/Hopding/pdf-lib">pdf-lib</a> 1.17.1</td><td>MIT</td><td>© 2019 Andrew Dillon</td></tr>
+            <tr><td><a href="https://github.com/Hopding/standard-fonts">@pdf-lib/standard-fonts</a> 1.0.0</td><td>MIT; the Adobe Core 14 font metrics inside it are under the Adobe PostScript AFM License</td><td>© 2018 Andrew Dillon; metrics © 1985–1997 Adobe Systems Incorporated</td></tr>
+            <tr><td><a href="https://github.com/Hopding/upng">@pdf-lib/upng</a> (UPNG.js) 1.0.1</td><td>MIT</td><td>© 2017 Photopea</td></tr>
+            <tr><td><a href="https://github.com/nodeca/pako">pako</a> 1.0.11</td><td>MIT and Zlib</td><td>© 2014–2017 Vitaly Puzrin and Andrei Tuputcyn; zlib © 1995–2013 Jean-loup Gailly and Mark Adler</td></tr>
+            <tr><td><a href="https://github.com/microsoft/tslib">tslib</a> 1.14.1</td><td>0BSD</td><td>© Microsoft Corporation</td></tr>
+            <tr><td><a href="https://vite.dev">Vite</a>'s module preload helper</td><td>MIT</td><td>© 2019-present VoidZero Inc. and Vite contributors</td></tr>
+          </tbody>
+        </table>
+        <h3>Mac app and command line</h3>
+        <p>No third-party code is bundled: the app and the command line are built only on Apple's system frameworks (SwiftUI, AppKit, Core Graphics, PDFKit, ImageIO and Foundation, including Foundation Models where available), which come with macOS. Settings and menu icons are SF Symbols, used in the app under Apple's terms for SF Symbols. The app icon is the project's own.</p>
+        <h3>This website</h3>
+        <p>Text, styles, scripts, screenshots, the demo and the sample artwork are the project's own, and the site uses your system's fonts. Nothing is loaded from other sites.</p>
+        <p>The spec, the Mac app and this site are MIT licensed. Spotted something missing here? <a href="https://github.com/tombigel/RepeatAndCrop/issues/new?template=bug_report.yml">Let us know</a>.</p>
       </section>
     </div>
   </main>

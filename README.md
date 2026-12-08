@@ -40,6 +40,14 @@ This installs the app and the `repeatcrop` command line (also `rnc`). Requires m
 
 The behavior is defined in a separate, public spec: [tombigel/repeat-and-crop-spec](https://github.com/tombigel/repeat-and-crop-spec). This repository is the Swift implementation (app and CLI in one binary); it shares no code with other implementations, and both are checked against the spec's conformance fixtures. See [DEVELOPMENT.md](DEVELOPMENT.md).
 
+## Acknowledgements
+
+The Mac app and the `repeatcrop` command line bundle no third-party code, fonts or images. They use only Apple's system frameworks (SwiftUI, AppKit, Core Graphics, PDFKit, ImageIO, Foundation, Foundation Models where available), which ship with macOS, and SF Symbols for settings and menu icons, under Apple's terms for SF Symbols. The app icon, the website's styles, scripts, screenshots, demo and sample artwork are the project's own; the site uses system fonts and loads nothing from other sites.
+
+Build-time tools (Swift, Xcode's `actool`, and for the demo GIFs, Google Chrome and ffmpeg) are not shipped.
+
+The web app's open-source packages (pdf-lib, its standard fonts with Adobe's font metrics, UPNG.js, pako, tslib) are credited on the docs site under [Acknowledgements](https://crop.tombigel.com/docs.html#acknowledgements). Add any new dependency or asset there and here when it comes in.
+
 ## License
 
 MIT. See [LICENSE](LICENSE). Security: see [SECURITY.md](SECURITY.md).
