@@ -37,6 +37,7 @@
           <li><a href="#layouts">Layouts</a></li>
           <li><a href="#projects">Projects</a></li>
           <li><a href="#privacy">Privacy</a></li>
+          <li><a href="#accessibility">Accessibility</a></li>
         </ol>
       </li>
       <li><a href="#mac">Mac app</a>
@@ -187,8 +188,27 @@
 
       <section id="privacy">
         <h2>Privacy</h2>
-        <p>Your artwork and projects never leave your computer. The Mac app and the command line make no network connections, and files are opened in a separate, locked-down process, so a broken or hostile file can't take the app down. Settings sync uses your own iCloud Drive, only if you turn it on.</p>
-        <p>The web app runs entirely in your browser: nothing you add is uploaded. It counts visits anonymously, with no cookies and nothing about your artwork or settings.</p>
+        <p>Repeat &amp; Crop is made by Tom Bigelajzen. Questions: <a href="https://github.com/tombigel/RepeatAndCrop/issues/new?template=bug_report.yml">open an issue on GitHub</a>.</p>
+        <ul>
+          <li>Your artwork and projects stay on your device. The Mac app and the command line make no network connections; the web app uploads nothing.</li>
+          <li>The web app keeps your work and settings in your browser's storage, so a reload brings them back. They aren't sent anywhere.</li>
+          <li>The web app counts visits with <a href="https://www.goatcounter.com/help/gdpr">GoatCounter</a>, which keeps only totals, not your IP address. No cookies.</li>
+          <li>The websites are hosted on GitHub Pages, whose servers see your IP address (<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>).</li>
+          <li>Settings sync uses your own iCloud Drive, only if you turn it on.</li>
+        </ul>
+        <p>Repeat &amp; Crop is free and provided as is, without warranty. Check a proof before you print a large run.</p>
+      </section>
+
+      <section id="accessibility">
+        <h2>Accessibility</h2>
+        <p>Repeat &amp; Crop aims to meet WCAG 2.1 level AA (Israeli Standard IS 5568).</p>
+        <ul>
+          <li><strong>Web app:</strong> works with a keyboard and screen readers, has labeled controls and announced progress, reflows down to 320 px, and supports zoom, light and dark mode. Colors and target sizes are checked.</li>
+          <li><strong>Mac app:</strong> standard macOS controls with VoiceOver labels and keyboard shortcuts. A full VoiceOver review is in progress.</li>
+          <li><strong>This site:</strong> plain, structured pages that respect Reduce Motion and dark mode.</li>
+          <li><strong>Known gap:</strong> the sheet preview is a picture; its contents are also given as text.</li>
+        </ul>
+        <p>If something doesn't work for you, <a href="https://github.com/tombigel/RepeatAndCrop/issues/new?template=bug_report.yml">open an issue on GitHub</a> and it will be fixed. Last reviewed 8 Dec 2026.</p>
       </section>
     </div>
 
