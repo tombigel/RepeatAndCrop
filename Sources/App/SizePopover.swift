@@ -369,7 +369,8 @@ struct ExperimentalMark: View {
     private var flask: some View {
         Image(systemName: "flask.fill")
             .font(.caption)
-            .foregroundStyle(Color(red: 0.55, green: 0.30, blue: 0.80))
+            // System purple adapts to light, dark and Increase Contrast.
+            .foregroundStyle(.purple)
     }
 }
 

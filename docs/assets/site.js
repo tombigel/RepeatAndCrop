@@ -13,6 +13,12 @@ function commandText(pre) {
   return clone.textContent.split('\n').map((l) => l.trimEnd()).filter(Boolean).join('\n');
 }
 
+// Screen readers hear "Copied" through a polite live region (WCAG 4.1.3).
+const copyStatus = document.createElement('p');
+copyStatus.className = 'sr-only';
+copyStatus.setAttribute('role', 'status');
+document.body.appendChild(copyStatus);
+
 document.querySelectorAll('.cmd').forEach((block) => {
   const pre = block.querySelector('pre');
   const btn = document.createElement('button');
@@ -25,8 +31,10 @@ document.querySelectorAll('.cmd').forEach((block) => {
       await navigator.clipboard.writeText(commandText(pre));
       btn.classList.add('done');
       btn.innerHTML = doneIcon + '<span>Copied</span>';
+      copyStatus.textContent = 'Copied';
     } catch {
       btn.querySelector('span').textContent = 'Press ⌘C';
+      copyStatus.textContent = 'Press Command C to copy';
       const range = document.createRange();
       range.selectNodeContents(pre);
       getSelection().removeAllRanges();
@@ -35,6 +43,7 @@ document.querySelectorAll('.cmd').forEach((block) => {
     setTimeout(() => {
       btn.classList.remove('done');
       btn.innerHTML = copyIcon + '<span>Copy</span>';
+      copyStatus.textContent = '';
     }, 1800);
   });
   block.appendChild(btn);
@@ -168,3 +177,24 @@ document.querySelectorAll('[data-tabs]').forEach((box) => {
     });
   });
 });
+
+// Boxes that scroll sideways (long commands, wide tables) take keyboard focus,
+// so they can be scrolled with the arrow keys (WCAG 2.1.1). Only while they overflow.
+const scrollers = [...document.querySelectorAll('.cmd pre, .table-scroll')];
+function markScrollers() {
+  for (const el of scrollers) {
+    if (el.scrollWidth > el.clientWidth + 1) {
+      el.tabIndex = 0;
+      if (el.classList.contains('table-scroll')) {
+        el.setAttribute('role', 'region');
+        const heading = el.closest('section')?.querySelector('h2');
+        el.setAttribute('aria-label', (heading ? heading.textContent + ': ' : '') + 'table, scrolls sideways');
+      }
+    } else {
+      el.removeAttribute('tabindex');
+      if (el.classList.contains('table-scroll')) { el.removeAttribute('role'); el.removeAttribute('aria-label'); }
+    }
+  }
+}
+markScrollers();
+addEventListener('resize', markScrollers);

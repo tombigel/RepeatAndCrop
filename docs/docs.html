@@ -201,11 +201,11 @@
 
       <section id="accessibility">
         <h2>Accessibility</h2>
-        <p>Repeat &amp; Crop aims to meet WCAG 2.1 level AA (Israeli Standard IS 5568).</p>
+        <p>Repeat &amp; Crop aims to meet WCAG 2.1 level AA.</p>
         <ul>
-          <li><strong>Web app:</strong> works with a keyboard and screen readers, has labeled controls and announced progress, reflows down to 320 px, and supports zoom, light and dark mode. Colors and target sizes are checked.</li>
-          <li><strong>Mac app:</strong> standard macOS controls with VoiceOver labels and keyboard shortcuts. A full VoiceOver review is in progress.</li>
-          <li><strong>This site:</strong> plain, structured pages that respect Reduce Motion and dark mode.</li>
+          <li><strong>Web app:</strong> works with a keyboard and screen readers, has labeled controls and announced progress, reflows down to 320 px, and supports zoom, light and dark mode. Checked with automated tests (axe) and by keyboard in light and dark mode; testing with VoiceOver and NVDA is still to come.</li>
+          <li><strong>Mac app:</strong> standard macOS controls with VoiceOver labels and keyboard shortcuts. A full VoiceOver and dark-mode review is in progress.</li>
+          <li><strong>This site:</strong> plain, structured pages with a skip link and underlined links, checked with axe in light and dark mode, that reflow down to 320 px and respect Reduce Motion.</li>
           <li><strong>Known gap:</strong> the sheet preview is a picture; its contents are also given as text.</li>
         </ul>
         <p>If something doesn't work for you, <a href="https://github.com/tombigel/RepeatAndCrop/issues/new?template=bug_report.yml">open an issue on GitHub</a> and it will be fixed. Last reviewed 8 Dec 2026.</p>
@@ -613,6 +613,7 @@ cd RepeatAndCrop
         <p>Repeat &amp; Crop is made by Tom Bigelajzen. These are the open-source and licensed pieces it uses that call for credit.</p>
         <h3>Web app</h3>
         <p>The web app bundles these packages. Their full license texts are served with it, in <a href="https://web.crop.tombigel.com/third-party-notices.txt">third-party-notices.txt</a> (also linked from its About window).</p>
+        <div class="table-scroll">
         <table class="opts">
           <thead><tr><th scope="col">Package</th><th scope="col">License</th><th scope="col">Copyright</th></tr></thead>
           <tbody>
@@ -624,6 +625,7 @@ cd RepeatAndCrop
             <tr><td><a href="https://vite.dev">Vite</a>'s module preload helper</td><td>MIT</td><td>© 2019-present VoidZero Inc. and Vite contributors</td></tr>
           </tbody>
         </table>
+        </div>
         <h3>Mac app and command line</h3>
         <p>No third-party code is bundled: the app and the command line are built only on Apple's system frameworks (SwiftUI, AppKit, Core Graphics, PDFKit, ImageIO and Foundation, including Foundation Models where available), which come with macOS. Settings and menu icons are SF Symbols, used in the app under Apple's terms for SF Symbols. The app icon is the project's own.</p>
         <h3>This website</h3>

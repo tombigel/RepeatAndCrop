@@ -44,5 +44,5 @@ Auto turn (7 Dec 2026, spec 411d719, §6 *Effective turn*): `autoTurn` on `Grid`
 ## Next
 
 1. UX review with the user (features done: everything in the UX direction tab).
-2. App polish: the unit-switch key (⌃⌘U, documented), dark-mode and VoiceOver passes on every screen.
+2. App polish: the unit-switch key (⌃⌘U, documented), dark-mode and VoiceOver passes on every screen (needs Tom's Mac; the 8 Dec 2026 code review found only the two unnamed color wells and the fixed-color flask, both fixed). The docs site passes axe (WCAG 2.1 AA + best practice) in light, dark and at 320 px as of 8 Dec 2026; keep `--accent-fill` behind white text and links in running text underlined.
 3. A `render` fixture in the spec (PDF structure), then a check against it here.

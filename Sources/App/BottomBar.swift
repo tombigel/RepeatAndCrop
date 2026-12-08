@@ -302,6 +302,7 @@ struct SpacingPopover: View {
                 Toggle("Background color", isOn: hasBackground)
                 if project.sheet.background != nil {
                     ColorPicker("Color", selection: background, supportsOpacity: false)
+                        .accessibilityLabel("Background color")
                 }
             }
         }
@@ -420,6 +421,7 @@ struct MarksPopover: View {
                     Toggle("Automatic color (black or white)", isOn: autoColor)
                     if project.marks.color != "auto" {
                         ColorPicker("Color", selection: color, supportsOpacity: false)
+                            .accessibilityLabel("Mark color")
                     }
                     Toggle("White outline", isOn: $project.marks.outline)
                 }
